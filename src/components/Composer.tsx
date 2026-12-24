@@ -56,6 +56,7 @@ const SEND =
 export default function Composer({
   room,
   title,
+  direct,
   members,
   replyTo,
   editing,
@@ -68,6 +69,8 @@ export default function Composer({
   room: string;
   /** What the room or person is called. */
   title: string;
+  /** Is this a conversation with one person? */
+  direct: boolean;
   /** People who can be mentioned. */
   members: Member[];
   replyTo: Quote | null;
@@ -644,6 +647,7 @@ export default function Composer({
       {asking && (
         <PollDialog
           title={title}
+          direct={direct}
           onClose={() => setAsking(false)}
           onCreate={(question, poll) => {
             send({

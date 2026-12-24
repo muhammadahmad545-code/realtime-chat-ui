@@ -675,6 +675,7 @@ export default function RoomView({ name }: { name: string }) {
             key={editing?._id ?? 'new'}
             room={name}
             title={title}
+            direct={direct}
             members={direct ? [] : (room?.members ?? [])}
             replyTo={quote}
             editing={editing}

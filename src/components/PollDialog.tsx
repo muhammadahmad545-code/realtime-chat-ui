@@ -8,11 +8,13 @@ const MAX_ANSWERS = 10;
 /** Writes a question with answers to choose from. */
 export default function PollDialog({
   title,
+  direct,
   onClose,
   onCreate,
 }: {
-  /** Where it is sent to. */
+  /** Where it is sent to: a room, or the other person. */
   title: string;
+  direct: boolean;
   onClose: () => void;
   onCreate: (question: string, poll: NewPoll) => void;
 }) {
@@ -94,7 +96,9 @@ export default function PollDialog({
           <span className="font-semibold">Allow more than one answer</span>
         </label>
         <p className="text-soft text-sm">
-          Everyone in {title} can see who voted for what.
+          {direct
+            ? `You and ${title} can both see who voted for what.`
+            : `Everyone in ${title} can see who voted for what.`}
         </p>
         {error && (
           <p role="alert" className="text-danger">

@@ -258,3 +258,48 @@ test('a report about the only owner is in the inbox, and leads to it', async ({
   await reports.getByRole('button', { name: 'Close report' }).click();
   await expect(reports).toHaveCount(0);
 });
+
+test('a poll between two people', async ({ browser }) => {
+  const [ann, bob] = await Promise.all([
+    person(browser, 'ann'),
+    person(browser, 'bob'),
+  ]);
+  const { name } = await ann.api<{ name: string }>('POST', '/direct', {
+    username: bob.username,
+  });
+  await ann.api('POST', '/chat/send', { room: name, content: 'Hi' });
+  await Promise.all(
+    [ann, bob].map(async ({ page }) => {
+      await page.goto(`/chat/${name}`);
+      await expect(messagesIn(page).getByText('Hi')).toBeVisible();
+    }),
+  );
+  await ann.page
+    .getByRole('button', { name: 'Add a picture or a poll' })
+    .click();
+  await ann.page.getByRole('button', { name: 'Poll', exact: true }).click();
+  const dialog = ann.page.getByRole('dialog', { name: 'New poll' });
+  await expect(dialog).toContainText(
+    `You and ${bob.username} can both see who voted for what.`,
+  );
+  await expect(dialog).not.toContainText('Everyone');
+  await dialog.getByLabel('Question').fill('Tea or coffee?');
+  await dialog.getByLabel('Answer 1').fill('Tea');
+  await dialog.getByLabel('Answer 2').fill('Coffee');
+  await dialog.getByRole('button', { name: 'Send poll' }).click();
+  await messagesIn(bob.page).getByRole('button', { name: /^Tea/ }).click();
+  await expect(
+    messagesIn(ann.page).getByRole('button', { name: 'Tea 1 vote' }),
+  ).toBeVisible();
+  await messagesIn(ann.page).getByText('One person voted').click();
+  await expect(ann.page.getByRole('dialog', { name: 'Votes' })).toContainText(
+    bob.username,
+  );
+  await ann.page.keyboard.press('Escape');
+  const menu = await actionsFor(ann.page, 'Tea or coffee?');
+  await menu.getByRole('button', { name: 'End poll' }).click();
+  await confirm(ann.page, 'End poll');
+  await expect(
+    messagesIn(bob.page).getByText('This poll has ended'),
+  ).toBeVisible();
+});
