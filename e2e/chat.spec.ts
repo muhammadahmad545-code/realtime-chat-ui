@@ -147,7 +147,7 @@ test('unread messages are counted in the list and the tab title', async ({
   await send('a');
   await send('b');
   await expect(link).toContainText('2 unread');
-  await expect(page).toHaveTitle(`(2) #${two} · Nest Chat`);
+  await expect(page).toHaveTitle(`(2) #${two} · Realtime Chat`);
   await page.reload();
   await expect(link).toContainText('2 unread');
   await link.click();

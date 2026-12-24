@@ -34,7 +34,7 @@ export default function RoomList({ current }: { current?: string }) {
       <header className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <h1 className="mb-3 flex items-center gap-2.5 text-xl font-extrabold">
           <img src="/icon.svg" alt="" className="size-8" />
-          Nest Chat
+          Realtime Chat
         </h1>
         <form onSubmit={open} className="relative">
           <Search
@@ -141,7 +141,7 @@ function RoomLink({
     <NavLink
       to={`/chat/${name}`}
       className={`block rounded-xl px-3 py-2.5 transition-colors ${
-        open ? 'bg-robin' : 'hover:bg-field'
+        open ? 'bg-tint' : 'hover:bg-field'
       }`}
     >
       <span className="flex items-baseline gap-2">
@@ -169,7 +169,7 @@ function RoomLink({
             </span>
           )}
           {unread > 0 && (
-            <span className="bg-yolk text-on-yolk min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-bold">
+            <span className="bg-accent text-on-accent min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-bold">
               {unread > 99 ? '99+' : unread}
               <span className="sr-only"> unread</span>
             </span>

@@ -1,7 +1,7 @@
 import { Camera } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import NestPicture from '../components/NestPicture';
+import ChatPicture from '../components/ChatPicture';
 import { request } from '../lib/api';
 import { preparePicture } from '../lib/picture';
 import { useSession } from '../lib/session';
@@ -21,8 +21,8 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
 
   useEffect(() => {
     document.title = isNew
-      ? 'Create an account · Nest Chat'
-      : 'Sign in · Nest Chat';
+      ? 'Create an account · Realtime Chat'
+      : 'Sign in · Realtime Chat';
   }, [isNew]);
 
   if (session) return <Navigate to={from} replace />;
@@ -76,8 +76,8 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
 
   return (
     <main className="flex min-h-dvh flex-col md:flex-row">
-      <div className="bg-robin flex shrink-0 flex-col items-center justify-center overflow-hidden px-6 pt-6 md:w-[52%] md:p-10">
-        <NestPicture className="h-40 md:h-auto md:w-full md:max-w-xl" />
+      <div className="bg-tint flex shrink-0 flex-col items-center justify-center overflow-hidden px-6 pt-6 md:w-[52%] md:p-10">
+        <ChatPicture className="h-40 md:h-auto md:w-full md:max-w-xl" />
         <p className="mt-6 hidden max-w-md text-center text-3xl leading-tight font-extrabold text-balance md:block">
           Open a room and talk. Everyone in it hears you right away.
         </p>
@@ -87,7 +87,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
         <form onSubmit={submit} noValidate className="w-full max-w-sm">
           <p className="mb-6 flex items-center gap-2.5 text-lg font-extrabold">
             <img src="/icon.svg" alt="" className="size-8" />
-            Nest Chat
+            Realtime Chat
           </p>
           <h1 className="mb-5 text-3xl font-extrabold">
             {isNew ? 'Create an account' : 'Sign in'}
@@ -95,7 +95,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
           {notice && !error && (
             <p
               role="status"
-              className="bg-yolk text-on-yolk mb-4 rounded-xl px-4 py-2.5"
+              className="bg-accent text-on-accent mb-4 rounded-xl px-4 py-2.5"
             >
               {notice}
             </p>

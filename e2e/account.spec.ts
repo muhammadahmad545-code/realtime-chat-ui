@@ -56,7 +56,7 @@ test('an old or forged sign-in goes back to the sign-in page', async ({
 }) => {
   await signUp(page, unique('ann'));
   await page.evaluate(() => {
-    const key = 'nest-chat.session';
+    const key = 'realtime-chat.session';
     const saved = JSON.parse(localStorage.getItem(key)!);
     localStorage.setItem(key, JSON.stringify({ ...saved, token: 'x.y.z' }));
   });

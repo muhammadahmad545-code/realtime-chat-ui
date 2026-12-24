@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { imageUrl } from '../lib/api';
 import type { User } from '../lib/types';
 
-/** Colours of real eggs: robin, hen, quail, emu, blackbird, heron, turkey, cetti's warbler. */
-const SHELLS = [
+/** Background and letter colours. */
+const COLOURS = [
   ['#8fd3d6', '#0b3a3e'],
   ['#dba980', '#3d1f08'],
   ['#e9dcbc', '#4a3a17'],
@@ -14,15 +14,16 @@ const SHELLS = [
   ['#a8503a', '#fff1ec'],
 ] as const;
 
-function shellOf(name: string) {
+/** The same name always gets the same colours. */
+function coloursOf(name: string) {
   let hash = 7;
   for (const char of name.toLowerCase()) {
     hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   }
-  return { hash, colours: SHELLS[hash % SHELLS.length]! };
+  return COLOURS[hash % COLOURS.length]!;
 }
 
-/** The person's picture, or a speckled egg with their first letter. */
+/** The person's picture, or their first letter on a colour. */
 export default function Avatar({
   user,
   size = 40,
@@ -45,8 +46,7 @@ export default function Avatar({
     );
   }
 
-  const { hash, colours } = shellOf(user.username);
-  const [shell, ink] = colours;
+  const [background, ink] = coloursOf(user.username);
   return (
     <svg
       viewBox="0 0 40 40"
@@ -54,21 +54,7 @@ export default function Avatar({
       className="shrink-0 rounded-full"
       aria-hidden="true"
     >
-      <rect width="40" height="40" fill={shell} />
-      <g fill={ink} opacity="0.28">
-        {Array.from({ length: 9 }, (_, i) => {
-          const angle = i * 2.4 + (hash % 7);
-          const reach = 13 + ((hash >>> i) % 6);
-          return (
-            <circle
-              key={i}
-              cx={20 + Math.cos(angle) * reach}
-              cy={20 + Math.sin(angle) * reach}
-              r={0.7 + ((hash >>> (i + 3)) % 3) * 0.45}
-            />
-          );
-        })}
-      </g>
+      <rect width="40" height="40" fill={background} />
       <text
         x="20"
         y="20.5"

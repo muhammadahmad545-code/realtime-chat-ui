@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { User } from './types';
 
-const KEY = 'nest-chat.session';
+const KEY = 'realtime-chat.session';
 
 export interface Session {
   token: string;

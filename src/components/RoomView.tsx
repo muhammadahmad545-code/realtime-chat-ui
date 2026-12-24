@@ -134,7 +134,7 @@ export default function RoomView({ room }: { room: string }) {
         {!connected && (
           <p
             role="status"
-            className="bg-yolk text-on-yolk px-5 py-1.5 text-sm font-medium"
+            className="bg-accent text-on-accent px-5 py-1.5 text-sm font-medium"
           >
             Connecting…
           </p>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const KEY = 'nest-chat.theme';
+const KEY = 'realtime-chat.theme';
 
 /** Light or dark. index.html applies the saved choice before the page is drawn. */
 export function useTheme() {

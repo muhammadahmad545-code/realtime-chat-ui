@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <title>Nest Chat</title>
+    <title>Realtime Chat</title>
     <meta
       name="description"
       content="Group chat rooms with live messages, pictures, typing and read receipts."
@@ -16,7 +16,7 @@
     <script>
       // Set the theme before the first paint, so dark mode never flashes white.
       try {
-        const saved = localStorage.getItem('nest-chat.theme');
+        const saved = localStorage.getItem('realtime-chat.theme');
         const dark = saved
           ? saved === 'dark'
           : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -26,7 +26,7 @@
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Nest Chat needs JavaScript to run.</noscript>
+    <noscript>Realtime Chat needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

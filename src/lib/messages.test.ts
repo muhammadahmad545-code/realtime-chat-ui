@@ -122,7 +122,7 @@ describe('links', () => {
   });
 
   it('keeps brackets that belong to the address', () => {
-    const wiki = 'https://en.wikipedia.org/wiki/Nest_(bird)';
+    const wiki = 'https://en.wikipedia.org/wiki/Java_(software)';
     expect(links(`${wiki} is good`)).toEqual([wiki]);
   });
 
