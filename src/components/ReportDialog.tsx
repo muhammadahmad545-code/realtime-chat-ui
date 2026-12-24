@@ -1,20 +1,30 @@
 import { useState, type FormEvent } from 'react';
 import { useChat } from '../lib/chat';
-import type { Message } from '../lib/types';
+import { listNames } from '../lib/messages';
+import type { Message, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
 import Dialog from './Dialog';
 
 export default function ReportDialog({
   message,
+  room,
   onClose,
 }: {
   message: Message;
+  room: RoomDetails;
   onClose: () => void;
 }) {
-  const { call } = useChat();
+  const { me, call } = useChat();
   const { attempt } = useUi();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const others = room.members.filter(
+    ({ user, role }) =>
+      role !== 'member' &&
+      user.username !== me.username &&
+      user.username !== message.sender,
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -35,8 +45,9 @@ export default function ReportDialog({
     <Dialog title="Report this message" onClose={onClose}>
       <form onSubmit={submit}>
         <p className="text-soft mb-4">
-          The owner and admins of #{message.room} will see the message and your
-          name. {message.name} is not told who reported it.
+          {others.length > 0
+            ? `${listNames(others.map(({ user }) => user.name))} will see the message and your name. ${message.name} is not told about the report.`
+            : `Only ${message.name} runs #${room.name}, so this report goes to them and they see your name. You can also block them or leave the room.`}
         </p>
         <label className="label" htmlFor="reason">
           What is wrong with it?{' '}

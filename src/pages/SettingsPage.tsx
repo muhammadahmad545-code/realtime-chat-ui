@@ -15,6 +15,7 @@ import RecoveryCode from '../components/RecoveryCode';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
 import { longDate, timeAgo } from '../lib/dates';
+import { useBlock } from '../lib/direct';
 import {
   canNotify,
   notificationsOn,
@@ -24,7 +25,7 @@ import {
 import { preparePicture } from '../lib/picture';
 import { useSession } from '../lib/session';
 import { useTheme, type Theme } from '../lib/theme';
-import type { Profile } from '../lib/types';
+import type { Profile, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 
@@ -58,6 +59,12 @@ export default function SettingsPage() {
             text="How much each room tells you is set in the room itself."
           >
             <Notifications />
+          </Section>
+          <Section
+            title="Blocked people"
+            text="They cannot message you directly or invite you."
+          >
+            <Blocked />
           </Section>
           <Section
             title="Password"
@@ -308,6 +315,44 @@ function Notifications() {
   );
 }
 
+function Blocked() {
+  const block = useBlock();
+  const { data, error, reload } = useLoad<User[]>('/users/me/blocked', {
+    events: ['blocked'],
+  });
+  if (error) return <Problem text={error} onRetry={reload} />;
+  if (!data) return <p className="text-soft">Loading…</p>;
+  if (!data.length) {
+    return (
+      <p className="text-soft">
+        Nobody. To block someone, press their picture in a room.
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-3">
+      {data.map((user) => (
+        <li key={user.username} className="flex items-center gap-3">
+          <Avatar user={user} size={36} />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate font-medium">{user.name}</span>
+            <span className="text-soft block truncate text-sm">
+              @{user.username}
+            </span>
+          </span>
+          <button
+            className="button-quiet px-3 text-sm"
+            aria-label={`Unblock ${user.name}`}
+            onClick={() => void block(user, false)}
+          >
+            Unblock
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PasswordForm() {
   const { call } = useChat();
   const { toast } = useUi();
@@ -532,8 +577,8 @@ function DeleteAccount() {
     <>
       <p className="text-soft mb-4">
         Your profile and picture are deleted. Your messages stay in the rooms
-        without your name. Rooms you own go to their longest-serving admin or
-        member.
+        and conversations without your name. Rooms you own go to their
+        longest-serving admin or member.
       </p>
       <button
         className="button-quiet text-danger"

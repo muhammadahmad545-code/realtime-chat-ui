@@ -201,6 +201,14 @@ test('notifications follow the choice made for the room', async ({
   await send(`Three @${bob.username}`);
   await expect.poll(shown).toHaveLength(2);
   expect((await shown())[1]).toContain('Three');
+
+  // The first direct message from someone.
+  const { name } = await ann.api<{ name: string }>('POST', '/direct', {
+    username: bob.username,
+  });
+  await ann.api('POST', '/chat/send', { room: name, content: 'Only you' });
+  await expect.poll(shown).toHaveLength(3);
+  expect((await shown())[2]).toBe(`${ann.username}: Only you`);
 });
 
 test('pictures can be sent and opened, and emoji added', async ({

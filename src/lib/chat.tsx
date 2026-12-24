@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
 import { showNotification } from './desktop-notifications';
+import { isDirect } from './messages';
 import { useSession, type Session } from './session';
 import type {
   Message,
@@ -22,6 +23,7 @@ import type {
   Quote,
   RoomInfo,
   RoomSummary,
+  User,
 } from './types';
 import { useUi } from './ui';
 
@@ -68,6 +70,13 @@ const REMOVED: Record<RemovedReason, string> = {
   banned: 'You were removed for good from',
   deleted: 'The owner deleted',
 };
+
+/** Someone's new name or picture in the conversation with them. */
+export const withPerson = <T extends { person: User | null }>(
+  room: T,
+  user: User,
+): T =>
+  room.person?.username === user.username ? { ...room, person: user } : room;
 
 /** The live connection and everything the pages share. */
 export function ChatProvider({
@@ -177,15 +186,18 @@ export function ChatProvider({
     });
 
     // Several changes at the same moment need only one request.
-    socket.on('rooms', () => {
+    const loadSoon = () => {
       clearTimeout(reload);
       reload = window.setTimeout(loadRooms, 80);
-    });
+    };
+    socket.on('rooms', loadSoon);
     socket.on(
       'room',
       ({ name, lastMessage }: { name: string; lastMessage: Message }) => {
         const room = roomsNow.current?.find((r) => r.name === name);
         const isNew = lastMessage.sender !== me && reading.current !== name;
+        // The first message of a conversation, or one that was hidden.
+        if (!room) loadSoon();
         setRooms((list) => {
           const old = list?.find((r) => r.name === name);
           if (!list || !old) return list;
@@ -200,9 +212,11 @@ export function ChatProvider({
             ...list.filter((r) => r !== old),
           ];
         });
-        if (isNew && room?.notify === 'all') {
+        if (isNew && (room?.notify ?? 'all') === 'all') {
           showNotification(
-            `${lastMessage.name} in #${name}`,
+            isDirect(name)
+              ? lastMessage.name
+              : `${lastMessage.name} in #${name}`,
             lastMessage.content || 'Sent a picture',
             `room-${name}`,
             () => open(name),
@@ -220,7 +234,9 @@ export function ChatProvider({
           ) ?? null,
       );
     });
-    socket.on('room:update', (info: RoomInfo) => patchRoom(info.name, info));
+    socket.on('room:update', (info: Partial<RoomInfo> & { name: string }) =>
+      patchRoom(info.name, info),
+    );
     socket.on('online', ({ room, count }: { room: string; count: number }) =>
       patchRoom(room, { online: count }),
     );
@@ -259,6 +275,7 @@ export function ChatProvider({
     socket.on('profile', (user: Profile) => {
       // Also reaches your own other tabs and devices.
       if (user.username === me) setUser(user);
+      setRooms((list) => list?.map((room) => withPerson(room, user)) ?? null);
     });
     socket.connect();
     return () => {

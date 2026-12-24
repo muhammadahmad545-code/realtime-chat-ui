@@ -137,10 +137,10 @@ export async function makeRoom(
 export const messagesIn = (page: Page) =>
   page.getByRole('list', { name: 'Messages', exact: true });
 export const box = (page: Page) =>
-  page.getByRole('textbox', { name: /^Message #/ });
+  page.getByRole('textbox', { name: /^Message / });
 export const roomLink = (page: Page, room: string) =>
   page
-    .getByRole('region', { name: 'Your rooms' })
+    .getByRole('region', { name: 'Your chats' })
     .getByRole('link', { name: new RegExp(room) });
 
 /** Opens a room and waits until it is live. */

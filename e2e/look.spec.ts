@@ -44,12 +44,21 @@ async function setUp() {
     'GET',
     `/rooms/${room}/invite`,
   );
-  return { ann, room, code };
+  const cat = await account('cat');
+  const { name: direct } = await bob.api<{ name: string }>('POST', '/direct', {
+    username: ann.username,
+  });
+  await bob.api('POST', '/chat/send', {
+    room: direct,
+    content: 'Only for you',
+  });
+  await ann.api('PUT', `/users/me/blocked/${cat.username}`);
+  return { ann, bob, room, code, direct };
 }
 
 /** Goes through every screen and calls `check` on each. */
 async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
-  const { ann, room, code } = await setUp();
+  const { ann, bob, room, code, direct } = await setUp();
   for (const path of ['/', '/login', '/register', '/recover']) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
@@ -89,6 +98,7 @@ async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
   await check('inbox');
   await page.goto('/settings');
   await expect(page.getByText('This device,')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Unblock/ })).toBeVisible();
   await check('settings');
   await page.goto(`/chat/${room}`);
   await live(page);
@@ -110,6 +120,22 @@ async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
   await panel.getByRole('button', { name: /bob-/ }).click();
   await expect(page.getByText('Here since')).toBeVisible();
   await check('profile card');
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New message' }).first().click();
+  await page.getByRole('searchbox').last().fill(bob.username);
+  await expect(
+    page.getByRole('button', { name: `Message ${bob.username}` }),
+  ).toBeVisible();
+  await check('new message');
+  await page.goto(`/chat/${direct}`);
+  await expect(messagesIn(page).getByText('Only for you')).toBeVisible();
+  await check('direct message');
+  await page
+    .getByRole('button', { name: `About ${bob.username}` })
+    .first()
+    .click();
+  await check('about a person');
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -158,6 +184,10 @@ test('the chosen colours are remembered', async ({ page }) => {
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/dark/);
+  // On every page, not only in the settings.
+  await page.goto('/discover');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
 test('a dialog keeps the keyboard inside and gives focus back', async ({

@@ -88,6 +88,8 @@ export default function RoomSettings({
         </p>
       </section>
 
+      {staff && <Reports room={room.name} onJump={onJump} />}
+
       <section>
         <label className="label" htmlFor="notify">
           Tell me about
@@ -107,12 +109,6 @@ export default function RoomSettings({
       </section>
 
       {staff && <EditRoom room={room} owner={owner} />}
-      {staff && (
-        <section>
-          <h3 className="mb-2 text-lg font-bold">Reports</h3>
-          <Reports room={room.name} onJump={onJump} />
-        </section>
-      )}
       {staff && <Bans room={room.name} />}
 
       <section className="border-line border-t pt-4">
@@ -203,7 +199,9 @@ function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
 function Bans({ room }: { room: string }) {
   const { call } = useChat();
   const { attempt } = useUi();
-  const { data, reload } = useLoad<User[]>(`/rooms/${room}/bans`);
+  const { data, reload } = useLoad<User[]>(`/rooms/${room}/bans`, {
+    events: ['member:left'],
+  });
   if (!data?.length) return null;
   return (
     <section>

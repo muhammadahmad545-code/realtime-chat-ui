@@ -1,19 +1,19 @@
 import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CreateRoomDialog from '../components/CreateRoomDialog';
 import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
-import { toRoomName } from '../lib/messages';
+import { keepPlaces, toRoomName } from '../lib/messages';
 import type { FoundRoom } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDebounced } from '../lib/useDebounced';
 import { useLoad } from '../lib/useLoad';
 
 export default function DiscoverPage() {
-  const { call } = useChat();
+  const { call, socket, connection } = useChat();
   const { attempt } = useUi();
   const navigate = useNavigate();
   const [text, setText] = useState('');
@@ -21,7 +21,16 @@ export default function DiscoverPage() {
   const query = useDebounced(text.trim());
   const { data, error, current, reload } = useLoad<FoundRoom[]>(
     `/discover?q=${encodeURIComponent(query)}`,
+    { events: ['discover'], merge: keepPlaces },
   );
+  // The server tells only the people who are looking at this page.
+  useEffect(() => {
+    if (!connection) return;
+    socket.emit('browse', { on: true });
+    return () => {
+      if (socket.connected) socket.emit('browse', { on: false });
+    };
+  }, [socket, connection]);
 
   const join = async (room: FoundRoom) => {
     const joined =

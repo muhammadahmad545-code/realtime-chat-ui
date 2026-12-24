@@ -110,7 +110,8 @@ export default function LandingPage() {
               </h2>
               <p className="text-soft mt-4 max-w-md text-lg">
                 Nobody else can see that the room exists. Send a link or invite
-                someone by name, and replace the link whenever you want.
+                someone by name, and replace the link whenever you want. For one
+                person there are direct messages.
               </p>
             </div>
           </section>

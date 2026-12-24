@@ -59,8 +59,8 @@ export default function InboxPage() {
           <div>
             <h2 className="text-xl font-bold">Nothing here yet</h2>
             <p className="text-soft mt-1 max-w-md">
-              When someone writes your @name, answers you or invites you to a
-              room, you find it here.
+              When someone writes your @name, answers you, invites you to a room
+              or reports a message in a room you run, you find it here.
             </p>
           </div>
         )}
@@ -80,7 +80,11 @@ export default function InboxPage() {
                     <Link
                       className="font-semibold after:absolute after:inset-0"
                       to={`/chat/${notice.room}`}
-                      state={{ jump: notice.messageId }}
+                      state={
+                        notice.type === 'report'
+                          ? { panel: 'about' }
+                          : { jump: notice.messageId }
+                      }
                     >
                       #{notice.room}
                     </Link>

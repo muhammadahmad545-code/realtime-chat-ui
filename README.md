@@ -2,16 +2,16 @@
 
 [![CI](https://github.com/muhammadahmad545-code/realtime-chat-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadahmad545-code/realtime-chat-ui/actions/workflows/ci.yml)
 
-A real-time group chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [realtime-chat-api](https://github.com/muhammadahmad545-code/realtime-chat-api) (NestJS and MongoDB).
+A real-time chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [realtime-chat-api](https://github.com/muhammadahmad545-code/realtime-chat-api) (NestJS and MongoDB).
 
 ![A room with answers, reactions, a mention and the people in it](docs/screenshots/chat.png)
 
-| Dark colours | Find a room |
-|---|---|
-| ![The same room in dark colours](docs/screenshots/chat-dark.png) | ![Public rooms](docs/screenshots/discover.png) |
+| Dark colours                                                     | A direct message                                                  | Find a room                                    |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
+| ![The same room in dark colours](docs/screenshots/chat-dark.png) | ![A conversation between two people](docs/screenshots/direct.png) | ![Public rooms](docs/screenshots/discover.png) |
 
-| Start page | Phone: a room | Phone: your rooms |
-|---|---|---|
+| Start page                                | Phone: a room                                         | Phone: your rooms                                          |
+| ----------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
 | ![Start page](docs/screenshots/start.png) | ![A room on a phone](docs/screenshots/phone-chat.png) | ![Your rooms on a phone](docs/screenshots/phone-rooms.png) |
 
 The people and messages in the screenshots are samples. The app itself starts empty.
@@ -19,16 +19,19 @@ The people and messages in the screenshots are samples. The app itself starts em
 ## What it does
 
 - **Rooms**: public rooms anyone can find and join, or private rooms that only invited people know about. Invite someone by name or with a link that you can replace.
+- **Direct messages**: write to one person without a room, from their profile or by searching for their name. Hide a conversation, or block someone you do not want to hear from.
 - **Messages**: text, pictures, emoji, answers, reactions, editing, deleting and pins. Search finds old messages and jumps to them. Languages written from right to left, such as Urdu, are shown correctly.
 - **Live details**: who is online, who is typing, and who has seen your message.
-- **Notifications**: an inbox for mentions, answers and invitations, unread counts, and desktop notifications if you want them. For each room you choose every message, only mentions, or nothing.
+- **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and desktop notifications if you want them. For each room you choose every message, only mentions, or nothing.
 - **Running a room**: make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the room to someone else.
 - **Your account**: picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Anything you missed is loaded.
+- **Always current**: rooms, people, reports and lists change on screen as they happen, without reloading.
 - **Comfort**: light and dark colours, half-written messages are kept while you look at another room, and everything works with a keyboard.
 
 ### What it does not do
 
+- Messages are not end-to-end encrypted. Other people cannot read a private room or a direct message, but whoever runs the server could.
 - No voice or video calls. Group calls need a media server and a relay that cost money to run reliably.
 - No previews of links, because fetching any address a user types is a security risk for the server.
 - Desktop notifications only appear while the app is open in a tab.
@@ -60,6 +63,7 @@ If the server runs somewhere else, copy `.env.example` to `.env` and set `VITE_A
 ## How it works
 
 - `src/lib/chat.tsx` holds the one live connection, your rooms, the inbox and the messages waiting to be sent.
+- A conversation between two people is a room for two without an owner, so it works with the same code. `src/lib/useLoad.ts` loads everything else and keeps it current: on live events, after a lost connection, and when you come back to the tab.
 - `src/lib/useRoom.ts` opens a room. It starts listening before it loads the history, so nothing sent in between is missed.
 - Each message gets an id in the browser before it is sent. If the answer gets lost, sending it again with the same id gives back the saved message instead of a second one.
 - Pictures are made smaller in the browser before upload. This also removes hidden details such as where a photo was taken (animated GIFs are sent unchanged).

@@ -1,6 +1,12 @@
-import { Bell, Compass, MessagesSquare, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  Compass,
+  MessagesSquare,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import Avatar from './Avatar';
 
@@ -97,6 +103,11 @@ export default function Shell({
   );
 }
 
+/** Given to a page that was opened from inside another one: what to go back to. */
+export interface CameFrom {
+  back?: string;
+}
+
 /** A normal scrolling page inside the app. */
 export function Page({
   title,
@@ -107,9 +118,20 @@ export function Page({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const { state } = useLocation() as { state: CameFrom | null };
+  const navigate = useNavigate();
   return (
     <main className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12 sm:px-8 sm:pt-10">
+        {state?.back && (
+          <button
+            className="button-plain -ml-3 mb-3 max-w-full"
+            onClick={() => navigate(-1)}
+          >
+            <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">Back to {state.back}</span>
+          </button>
+        )}
         <div className="mb-5 flex items-center justify-between gap-3">
           <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
           {action}

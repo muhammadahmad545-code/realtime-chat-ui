@@ -1,4 +1,24 @@
-import type { Message } from './types';
+import type { FoundRoom, Message, User } from './types';
+
+/** A conversation between two people is a room whose name starts like this. */
+export const isDirect = (room: string) => room.startsWith('dm.');
+
+/** What to call a room or a conversation. */
+export const titleOf = (room: { name: string; person: User | null }) =>
+  room.person ? room.person.name : `#${room.name}`;
+
+/** The sender of messages whose account is gone. */
+export const GONE = '[deleted]';
+
+/**
+ * A newer list of public rooms, without moving the rooms someone may be about to click:
+ * they keep their places, and new ones come first.
+ */
+export function keepPlaces(old: FoundRoom[], next: FoundRoom[]): FoundRoom[] {
+  const place = new Map(old.map((room, i) => [room.name, i]));
+  const at = (room: FoundRoom) => place.get(room.name) ?? -1;
+  return next.toSorted((a, b) => at(a) - at(b));
+}
 
 /** Joins two lists of messages: each one once, oldest first. */
 export function mergeMessages(a: Message[], b: Message[]): Message[] {

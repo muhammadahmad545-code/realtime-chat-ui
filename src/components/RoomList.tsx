@@ -1,10 +1,13 @@
-import { BellOff, Lock, Plus, Search } from 'lucide-react';
+import { BellOff, Lock, Plus, Search, SquarePen } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { shortTime } from '../lib/dates';
+import { titleOf } from '../lib/messages';
 import type { RoomSummary } from '../lib/types';
+import Avatar from './Avatar';
 import CreateRoomDialog from './CreateRoomDialog';
+import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
 import RoomTile from './RoomTile';
 
@@ -12,29 +15,40 @@ export default function RoomList({ current }: { current?: string }) {
   const { me, rooms, roomsError, loadRooms } = useChat();
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
-  const wanted = text.trim().toLowerCase().replace(/^#/, '');
-  const found = (rooms ?? []).filter(
-    (room) =>
-      room.name.includes(wanted) ||
-      room.description.toLowerCase().includes(wanted),
+  const [writing, setWriting] = useState(false);
+  const wanted = text.trim().toLowerCase().replace(/^[#@]/, '');
+  const found = (rooms ?? []).filter(({ name, description, person }) =>
+    (person ? [person.name, person.username] : [name, description]).some(
+      (words) => words.toLowerCase().includes(wanted),
+    ),
   );
 
   return (
     <section
-      aria-label="Your rooms"
+      aria-label="Your chats"
       className="bg-side flex h-full min-w-0 flex-col"
     >
       <header className="px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">Chats</h1>
-          <button
-            className="icon-button -mr-2"
-            onClick={() => setCreating(true)}
-            aria-label="Create a room"
-            title="Create a room"
-          >
-            <Plus size={22} />
-          </button>
+          <div className="-mr-2 flex">
+            <button
+              className="icon-button"
+              onClick={() => setWriting(true)}
+              aria-label="New message"
+              title="New message"
+            >
+              <SquarePen size={20} />
+            </button>
+            <button
+              className="icon-button"
+              onClick={() => setCreating(true)}
+              aria-label="Create a room"
+              title="Create a room"
+            >
+              <Plus size={22} />
+            </button>
+          </div>
         </div>
         {(rooms?.length ?? 0) > 0 && (
           <div className="relative mt-2">
@@ -48,8 +62,8 @@ export default function RoomList({ current }: { current?: string }) {
               className="field pl-10"
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Search your rooms"
-              aria-label="Search your rooms"
+              placeholder="Search your chats"
+              aria-label="Search your chats"
               maxLength={60}
               autoComplete="off"
             />
@@ -74,8 +88,8 @@ export default function RoomList({ current }: { current?: string }) {
         {rooms?.length === 0 && (
           <div className="px-2">
             <p className="text-soft">
-              You are not in a room yet. Join one that is open to everyone, or
-              start your own.
+              Nothing here yet. Join a room that is open to everyone, start your
+              own, or write to someone you know.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link to="/discover" className="button">
@@ -87,12 +101,15 @@ export default function RoomList({ current }: { current?: string }) {
               >
                 Create one
               </button>
+              <button className="button-quiet" onClick={() => setWriting(true)}>
+                Message someone
+              </button>
             </div>
           </div>
         )}
         {rooms && rooms.length > 0 && found.length === 0 && (
           <p className="text-soft px-2">
-            None of your rooms match.{' '}
+            None of your chats match.{' '}
             <Link to="/discover" className="link">
               Look in all public rooms
             </Link>
@@ -111,15 +128,18 @@ export default function RoomList({ current }: { current?: string }) {
         </ul>
       </div>
       {creating && <CreateRoomDialog onClose={() => setCreating(false)} />}
+      {writing && <NewMessageDialog onClose={() => setWriting(false)} />}
     </section>
   );
 }
 
-function preview({ lastMessage }: RoomSummary, me: string) {
+function preview({ lastMessage, person }: RoomSummary, me: string) {
   if (!lastMessage) return 'No messages yet';
   if (lastMessage.deleted) return 'Message deleted';
-  const sender = lastMessage.sender === me ? 'You' : lastMessage.name;
-  return `${sender}: ${lastMessage.content || 'sent a picture'}`;
+  const mine = lastMessage.sender === me;
+  // With one other person it is clear who wrote it.
+  if (person && !mine) return lastMessage.content || 'Sent a picture';
+  return `${mine ? 'You' : lastMessage.name}: ${lastMessage.content || 'sent a picture'}`;
 }
 
 function RoomLink({
@@ -131,7 +151,7 @@ function RoomLink({
   me: string;
   open: boolean;
 }) {
-  const { name, lastMessage, unread, mentions, online } = room;
+  const { name, person, lastMessage, unread, mentions, online } = room;
   // A quiet room still counts, but does not shout.
   const loud = room.notify === 'all' || mentions > 0;
   return (
@@ -142,7 +162,11 @@ function RoomLink({
       }`}
     >
       <span className="relative">
-        <RoomTile room={room} size={44} />
+        {person ? (
+          <Avatar user={person} size={44} />
+        ) : (
+          <RoomTile room={room} size={44} />
+        )}
         {/* More than just yourself. */}
         {online > 1 && (
           <span
@@ -155,9 +179,9 @@ function RoomLink({
           <span
             className={`truncate ${unread ? 'font-extrabold' : 'font-semibold'}`}
           >
-            #{name}
+            {titleOf(room)}
           </span>
-          {room.visibility === 'private' && (
+          {room.visibility === 'private' && !person && (
             <Lock
               size={13}
               className="text-soft shrink-0"
@@ -183,7 +207,11 @@ function RoomLink({
           className={`flex items-center gap-2 text-sm ${open ? '' : 'text-soft'}`}
         >
           <span className="truncate">{preview(room, me)}</span>
-          {online > 0 && <span className="sr-only">, {online} online</span>}
+          {online > (person ? 1 : 0) && (
+            <span className="sr-only">
+              , {person ? 'online' : `${online} online`}
+            </span>
+          )}
           {unread > 0 && (
             <span
               className={`ml-auto min-w-5 shrink-0 rounded-full px-1.5 text-center text-xs leading-5 font-bold ${loud ? 'bg-accent text-on-accent' : 'bg-field text-ink'}`}

@@ -55,6 +55,8 @@ export interface RoomInfo {
   capacity: number;
   memberCount: number;
   createdAt: string;
+  /** The other person, when this is a direct conversation. */
+  person: User | null;
 }
 export interface Membership {
   role: Role;
@@ -81,6 +83,8 @@ export interface Member {
 }
 export interface RoomDetails extends RoomInfo, Membership {
   members: Member[];
+  /** You blocked the person you are writing with. */
+  blocked: boolean;
 }
 
 export interface Notice {

@@ -1,0 +1,71 @@
+import { useId, useState, type ReactNode } from 'react';
+import type { User } from '../lib/types';
+import { useDebounced } from '../lib/useDebounced';
+import { useLoad } from '../lib/useLoad';
+import Avatar from './Avatar';
+
+/** Finds people by name. What can be done with each of them is up to the caller. */
+export default function PeopleSearch({
+  label,
+  autoFocus,
+  children,
+}: {
+  label: string;
+  autoFocus?: boolean;
+  children: (user: User) => ReactNode;
+}) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const query = useDebounced(text.trim());
+  const { data, error } = useLoad<User[]>(
+    query.length > 1 ? `/users?q=${encodeURIComponent(query)}` : null,
+  );
+  const people = text.trim().length > 1 ? data : null;
+  return (
+    <>
+      <form onSubmit={(event) => event.preventDefault()} role="search">
+        <label className="label" htmlFor={id}>
+          {label}
+        </label>
+        <input
+          id={id}
+          className="field"
+          type="search"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Name or username"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoFocus={autoFocus}
+        />
+      </form>
+      {error && (
+        <p role="alert" className="text-danger py-1 text-sm">
+          {error}
+        </p>
+      )}
+      <ul className="mt-2 space-y-1" aria-label="People found">
+        {people?.map((user) => (
+          <li
+            key={user.username}
+            className="relative flex items-center gap-2.5 py-1"
+          >
+            <Avatar user={user} size={34} />
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate font-medium">{user.name}</span>
+              <span className="text-soft block truncate text-sm">
+                @{user.username}
+              </span>
+            </span>
+            {children(user)}
+          </li>
+        ))}
+      </ul>
+      {people?.length === 0 && (
+        <p role="status" className="text-soft py-1 text-sm">
+          Nobody found with that name. They need an account first.
+        </p>
+      )}
+    </>
+  );
+}

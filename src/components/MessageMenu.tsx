@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useState, type CSSProperties } from 'react';
+import { isDirect } from '../lib/messages';
 import type { Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import Dialog from './Dialog';
@@ -62,6 +63,7 @@ export default function MessageMenu({
   const [allEmoji, setAllEmoji] = useState(false);
   const mine = message.sender === me;
   const staff = role !== 'member';
+  const direct = isDirect(message.room);
   const style = placeNextTo(anchor);
   const reacted = (emoji: string) =>
     !!message.reactions.find((r) => r.emoji === emoji)?.users.includes(me);
@@ -132,11 +134,15 @@ export default function MessageMenu({
       {message.content &&
         item(Copy, 'Copy text', () => void copy(message.content))}
       {mine && !muted && item(Pencil, 'Edit', () => actions.edit(message))}
-      {staff &&
+      {(staff || direct) &&
         (message.pinned
           ? item(PinOff, 'Unpin', () => actions.pin(message, false))
           : item(Pin, 'Pin', () => actions.pin(message, true)))}
-      {!mine && item(Flag, 'Report', () => actions.report(message))}
+      {/* An owner deals with it directly; between two people there is nobody to tell. */}
+      {!mine &&
+        !direct &&
+        role !== 'owner' &&
+        item(Flag, 'Report', () => actions.report(message))}
       {(mine || staff) &&
         item(Trash2, 'Delete', () => actions.remove(message), true)}
     </Dialog>

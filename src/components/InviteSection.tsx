@@ -1,24 +1,17 @@
-import { Copy, RefreshCw } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Copy, RefreshCw, Share2 } from 'lucide-react';
+import { useState } from 'react';
 import { useChat } from '../lib/chat';
 import type { RoomDetails, User } from '../lib/types';
 import { useCopy, useUi } from '../lib/ui';
-import { useDebounced } from '../lib/useDebounced';
 import { useLoad } from '../lib/useLoad';
-import Avatar from './Avatar';
+import PeopleSearch from './PeopleSearch';
 
 /** Find someone and invite them; the people who run the room also get a link. */
 export default function InviteSection({ room }: { room: RoomDetails }) {
   const { call } = useChat();
   const { attempt } = useUi();
-  const [text, setText] = useState('');
-  const query = useDebounced(text.trim());
-  const { data } = useLoad<User[]>(
-    query.length > 1 ? `/users?q=${encodeURIComponent(query)}` : null,
-  );
   const [invited, setInvited] = useState<string[]>([]);
   const here = new Set(room.members.map((m) => m.user.username));
-  const people = text.trim().length > 1 ? data : null;
 
   const invite = async (user: User) => {
     const sent = await attempt(
@@ -34,55 +27,23 @@ export default function InviteSection({ room }: { room: RoomDetails }) {
 
   return (
     <section aria-label="Invite people">
-      <form
-        onSubmit={(event: FormEvent) => event.preventDefault()}
-        role="search"
-      >
-        <label className="label" htmlFor="invite">
-          Invite someone
-        </label>
-        <input
-          id="invite"
-          className="field"
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Name or username"
-          autoComplete="off"
-          autoCapitalize="none"
-        />
-      </form>
-      <ul className="mt-2 space-y-1" aria-label="People found">
-        {people?.map((user) => (
-          <li key={user.username} className="flex items-center gap-2.5 py-1">
-            <Avatar user={user} size={34} />
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate font-medium">{user.name}</span>
-              <span className="text-soft block truncate text-sm">
-                @{user.username}
-              </span>
-            </span>
-            {here.has(user.username) ? (
-              <span className="text-soft text-sm">Is here</span>
-            ) : invited.includes(user.username) ? (
-              <span className="text-soft text-sm">Invited</span>
-            ) : (
-              <button
-                className="button-quiet px-3 text-sm"
-                onClick={() => void invite(user)}
-                aria-label={`Invite ${user.name}`}
-              >
-                Invite
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {people?.length === 0 && (
-        <p className="text-soft py-1 text-sm">
-          Nobody found with that name. They need an account first.
-        </p>
-      )}
+      <PeopleSearch label="Invite someone">
+        {(user) =>
+          here.has(user.username) ? (
+            <span className="text-soft text-sm">Is here</span>
+          ) : invited.includes(user.username) ? (
+            <span className="text-soft text-sm">Invited</span>
+          ) : (
+            <button
+              className="button-quiet px-3 text-sm"
+              onClick={() => void invite(user)}
+              aria-label={`Invite ${user.name}`}
+            >
+              Invite
+            </button>
+          )
+        }
+      </PeopleSearch>
       {room.role !== 'member' && <InviteLink room={room.name} />}
     </section>
   );
@@ -133,6 +94,22 @@ function InviteLink({ room }: { room: string }) {
         >
           <Copy size={19} />
         </button>
+        {'share' in navigator && (
+          <button
+            className="icon-button"
+            // Closing the list of apps without choosing one is not a problem.
+            onClick={() =>
+              void navigator
+                .share({ title: `Join #${room}`, url: link })
+                .catch(() => {})
+            }
+            disabled={!link}
+            aria-label="Send link"
+            title="Send link"
+          >
+            <Share2 size={19} />
+          </button>
+        )}
         <button
           className="icon-button"
           onClick={() => void renew()}
@@ -144,7 +121,8 @@ function InviteLink({ room }: { room: string }) {
         </button>
       </div>
       <p className="text-soft mt-1.5 text-sm">
-        Anyone with an account and this link can join.
+        Copy it and send it to people however you like. Anyone with an account
+        and this link can join.
       </p>
     </div>
   );

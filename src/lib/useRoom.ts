@@ -6,7 +6,7 @@ import {
   type RefObject,
 } from 'react';
 import { ApiError } from './api';
-import { useChat } from './chat';
+import { useChat, withPerson } from './chat';
 import { applyUpdate, catchUp, mergeMessages } from './messages';
 import type { Member, Message, RoomDetails, RoomInfo, User } from './types';
 
@@ -124,9 +124,15 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
         if (!event.online) stopTyping(event.username);
         changeMember(event.username, (m) => ({ ...m, online: event.online }));
       },
-      'room:update': (info: RoomInfo) => {
+      'room:update': (info: Partial<RoomInfo>) => {
         if (info.name === name) setRoom((old) => old && { ...old, ...info });
       },
+      blocked: (event: { username: string; blocked: boolean }) =>
+        setRoom((old) =>
+          old?.person?.username === event.username
+            ? { ...old, blocked: event.blocked }
+            : old,
+        ),
       typing: (event: { room: string; username: string; typing: boolean }) => {
         if (event.room !== name) return;
         stopTyping(event.username);
@@ -148,6 +154,7 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
       profile: (user: User) => {
         const { username, avatar } = user;
         changeMember(username, (m) => ({ ...m, user }));
+        setRoom((old) => old && withPerson(old, user));
         setMessages((list) =>
           list.map((m) =>
             m.sender === username ? { ...m, avatar, name: user.name } : m,

@@ -1,30 +1,73 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from './api';
 import { useChat } from './chat';
 
-/** Loads something from the server, again when the address changes or on `reload`. */
-export function useLoad<T>(path: string | null) {
-  const { call } = useChat();
+interface Options<T> {
+  /** Live events that mean the answer has changed. */
+  events?: readonly string[];
+  /** Puts a newer answer into the one on screen. */
+  merge?: (old: T, next: T) => T;
+}
+
+/**
+ * Loads something from the server and keeps it up to date: again when the address
+ * changes, on its live events, after a lost connection, and when you come back to the tab.
+ */
+export function useLoad<T>(path: string | null, options: Options<T> = {}) {
+  const { call, socket, connection } = useChat();
   const [state, setState] = useState<{
     path: string | null;
     data: T | null;
     error: string;
   }>({ path: null, data: null, error: '' });
   const [round, setRound] = useState(0);
+  const events = options.events?.join(' ') ?? '';
+  const merge = useRef(options.merge);
+  useEffect(() => {
+    merge.current = options.merge;
+  });
 
+  // The first connection is made while the first answer loads, so it is not a change.
+  const reconnects = Math.max(connection, 1);
   useEffect(() => {
     if (path === null) return;
     const abort = new AbortController();
     call<T>(path, { signal: abort.signal })
-      .then((data) => setState({ path, data, error: '' }))
+      .then((next) =>
+        setState(({ path: before, data }) => ({
+          path,
+          data:
+            merge.current && data !== null && before === path
+              ? merge.current(data, next)
+              : next,
+          error: '',
+        })),
+      )
       .catch((error: Error) => {
-        if (!abort.signal.aborted) {
-          setState({ path, data: null, error: error.message });
-        }
+        if (abort.signal.aborted) return;
+        const status = error instanceof ApiError ? error.status : 0;
+        const refused = status >= 400 && status < 500 && status !== 429;
+        setState((old) =>
+          // Without a connection, what is on screen is better than nothing.
+          !refused && old.path === path && old.data !== null
+            ? old
+            : { path, data: null, error: error.message },
+        );
       });
     return () => abort.abort();
-  }, [path, round, call]);
+  }, [path, round, reconnects, call]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  useEffect(() => {
+    const names = events ? events.split(' ') : [];
+    names.forEach((name) => socket.on(name, reload));
+    window.addEventListener('focus', reload);
+    return () => {
+      names.forEach((name) => socket.off(name, reload));
+      window.removeEventListener('focus', reload);
+    };
+  }, [socket, events, reload]);
+
   // While another address loads, the old answer stays on screen.
   return {
     data: state.data,

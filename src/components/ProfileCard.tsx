@@ -1,6 +1,9 @@
+import { Ban, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { clockTime, longDate } from '../lib/dates';
+import { useBlock, useOpenDirect } from '../lib/direct';
+import { titleOf } from '../lib/messages';
 import type { Profile, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
@@ -31,7 +34,14 @@ export default function ProfileCard({
     data: person,
     error,
     reload,
-  } = useLoad<Profile>(`/users/${encodeURIComponent(username)}`);
+  } = useLoad<Profile & { blocked: boolean }>(
+    `/users/${encodeURIComponent(username)}`,
+    { events: ['profile', 'blocked'] },
+  );
+  const openDirect = useOpenDirect();
+  const block = useBlock();
+  // In the conversation with them, these are already there.
+  const direct = room?.person?.username === username;
   const member = room?.members.find((m) => m.user.username === username);
   const manage =
     room && member && RANK[room.role] > RANK[member.role] ? member : null;
@@ -70,9 +80,35 @@ export default function ProfileCard({
             Here since {longDate(person.since)}
           </p>
           {username === me.username && (
-            <Link to="/settings" className="button-quiet mt-4">
+            <Link
+              to="/settings"
+              state={{ back: room ? titleOf(room) : 'the room' }}
+              className="button-quiet mt-4"
+            >
               Edit your profile
             </Link>
+          )}
+          {username !== me.username && !direct && (
+            <div className="mt-5 flex flex-wrap gap-2">
+              {!person.blocked && (
+                <button
+                  className="button"
+                  onClick={async () => {
+                    if (await openDirect(username)) onClose();
+                  }}
+                >
+                  <MessageCircle size={18} aria-hidden="true" />
+                  Message
+                </button>
+              )}
+              <button
+                className="button-quiet"
+                onClick={() => void block(person, !person.blocked)}
+              >
+                <Ban size={18} aria-hidden="true" />
+                {person.blocked ? 'Unblock' : 'Block'}
+              </button>
+            </div>
           )}
         </>
       )}

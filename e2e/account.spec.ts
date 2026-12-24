@@ -50,9 +50,9 @@ test('from the start page to an account, out and in again', async ({
   );
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('You are not in a room yet')).toBeVisible();
+  await expect(page.getByText('Nothing here yet')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('You are not in a room yet')).toBeVisible();
+  await expect(page.getByText('Nothing here yet')).toBeVisible();
 });
 
 test('sign-up explains what is wrong', async ({ page }) => {

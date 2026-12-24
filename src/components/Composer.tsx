@@ -30,6 +30,7 @@ const now = () => performance.now();
 /** Writes a new message, an answer, or a changed version of one (`editing`). */
 export default function Composer({
   room,
+  title,
   members,
   replyTo,
   editing,
@@ -40,6 +41,9 @@ export default function Composer({
   onSent,
 }: {
   room: string;
+  /** What the room or person is called. */
+  title: string;
+  /** People who can be mentioned. */
   members: Member[];
   replyTo: Quote | null;
   editing: Message | null;
@@ -226,7 +230,7 @@ export default function Composer({
     }
   };
 
-  const label = editing ? 'Edit your message' : `Message #${room}`;
+  const label = editing ? 'Edit your message' : `Message ${title}`;
   return (
     <form
       className="relative px-3 pt-1 pb-3 sm:px-5 sm:pb-4"

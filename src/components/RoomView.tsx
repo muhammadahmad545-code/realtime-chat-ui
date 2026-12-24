@@ -16,14 +16,17 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
-import { listNames, seenBy, toRows } from '../lib/messages';
-import type { Message } from '../lib/types';
+import { useBlock } from '../lib/direct';
+import { GONE, isDirect, listNames, seenBy, toRows } from '../lib/messages';
+import type { Message, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useRoom, type Problem } from '../lib/useRoom';
+import Avatar from './Avatar';
 import Composer from './Composer';
 import CreateRoomDialog from './CreateRoomDialog';
 import MessageItem, { OutgoingItem } from './MessageItem';
@@ -45,6 +48,21 @@ const toQuote = (message: Message) => ({
   deleted: false,
 });
 
+const isWide = () => matchMedia('(min-width: 80rem)').matches;
+const onResize = (change: () => void) => {
+  window.addEventListener('resize', change);
+  return () => window.removeEventListener('resize', change);
+};
+
+/** Kept in the browser's history, so the back button of a phone closes the panel. */
+interface RoomState {
+  panel?: PanelName | null;
+  /** Opening the panel added a step to go back over. */
+  pushed?: boolean;
+  /** A message to show first. */
+  jump?: string | null;
+}
+
 export default function RoomView({ name }: { name: string }) {
   const chat = useChat();
   const { me, connected, socket, call, outbox, setReading } = chat;
@@ -54,9 +72,21 @@ export default function RoomView({ name }: { name: string }) {
   const r = useRoom(name, stick);
   const { room, messages, hasNewer, markSeen, loadOlder, loadNewer } = r;
 
-  const [panel, setPanel] = useState<PanelName | null>(() =>
-    matchMedia('(min-width: 80rem)').matches ? 'people' : null,
-  );
+  const { state } = useLocation() as { state: RoomState | null };
+  const direct = isDirect(name);
+  // On a wide screen the panel is a column next to the messages, else it covers them.
+  const wide = useSyncExternalStore(onResize, isWide);
+  const usual = wide ? (direct ? 'about' : 'people') : null;
+  const panel = state?.panel === undefined ? usual : state.panel;
+  const setPanel = (next: PanelName | null) => {
+    if (!wide && !next && state?.pushed) navigate(-1);
+    else if (wide || !next || panel) {
+      navigate('.', {
+        replace: true,
+        state: { panel: next, pushed: !!next && state?.pushed },
+      });
+    } else navigate('.', { state: { panel: next, pushed: true } });
+  };
   const [atBottom, setAtBottom] = useState(true);
   /** The newest message when you scrolled away from the bottom. */
   const [leftAt, setLeftAt] = useState('');
@@ -224,7 +254,9 @@ export default function RoomView({ name }: { name: string }) {
     remove: async (message: Message) => {
       const yes = await confirm({
         title: 'Delete this message?',
-        text: 'It disappears for everyone in the room. This cannot be undone.',
+        text: direct
+          ? 'It disappears for both of you. This cannot be undone.'
+          : 'It disappears for everyone in the room. This cannot be undone.',
         action: 'Delete',
         danger: true,
       });
@@ -269,24 +301,46 @@ export default function RoomView({ name }: { name: string }) {
   }));
 
   // A notification leads to one message.
-  const { state } = useLocation() as { state: { jump?: string } | null };
   const wanted = useRef(state?.jump);
   useEffect(() => {
     if (!r.loaded || !wanted.current) return;
     const id = wanted.current;
     wanted.current = undefined;
     // Only this once, not again after reloading the page.
-    navigate('.', { replace: true, state: null });
+    navigate('.', { replace: true, state: { panel: state?.panel } });
     actions.jump(id);
-  }, [r.loaded, navigate, actions]);
+  }, [r.loaded, state?.panel, navigate, actions]);
 
   const nameOf = (username: string) =>
     room?.members.find((m) => m.user.username === username)?.user.name ??
     username;
   const typing = r.typing.map(nameOf);
   const online = room?.members.filter((m) => m.online).length ?? 0;
-  const toggle = (next: PanelName) =>
-    setPanel((old) => (old === next ? null : next));
+  const toggle = (next: PanelName) => setPanel(panel === next ? null : next);
+  const other = room?.person ?? null;
+  const title = direct ? (other?.name ?? '') : `#${name}`;
+  const picture = (size: number) =>
+    !direct ? (
+      <RoomTile room={{ name, icon: room?.icon ?? '' }} size={size} />
+    ) : other ? (
+      <Avatar user={other} size={size} />
+    ) : (
+      <span
+        className="bg-field shrink-0 rounded-full"
+        style={{ width: size, height: size }}
+      />
+    );
+  const about = !room
+    ? '\u00a0'
+    : other
+      ? [
+          other.username !== GONE && (online > 1 ? 'Online' : 'Not online'),
+          other.status,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : room.description ||
+        `${room.members.length} ${room.members.length === 1 ? 'member' : 'members'}`;
 
   if (r.error && r.error.status >= 400) {
     return <NoRoom name={name} problem={r.error} onRetry={r.tryAgain} />;
@@ -307,56 +361,57 @@ export default function RoomView({ name }: { name: string }) {
   return (
     <div className="flex h-full min-w-0">
       <section
-        aria-label={`Room ${name}`}
+        aria-label={direct ? `Conversation with ${title}` : `Room ${name}`}
         className="flex min-w-0 flex-1 flex-col"
       >
         <header className="border-line flex items-center gap-1 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-4">
           <Link
             to="/"
             className="icon-button md:hidden"
-            aria-label="Your rooms"
+            aria-label="Your chats"
           >
             <ArrowLeft size={22} />
           </Link>
           <button
             className="hover:bg-field flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left"
             onClick={() => toggle('about')}
-            aria-label={`About #${name}`}
+            aria-label={`About ${title}`}
           >
-            <RoomTile room={{ name, icon: room?.icon ?? '' }} size={40} />
+            {picture(40)}
             <span className="min-w-0">
               <span className="flex items-center gap-1.5">
                 <h2 className="truncate text-lg leading-tight font-bold">
-                  #{name}
+                  {title || '\u00a0'}
                 </h2>
-                {room?.visibility === 'private' && (
+                {room?.visibility === 'private' && !direct && (
                   <Lock size={14} className="text-soft shrink-0" />
                 )}
               </span>
-              <span className="text-soft block truncate text-sm">
-                {room
-                  ? room.description ||
-                    `${room.members.length} ${room.members.length === 1 ? 'member' : 'members'}`
-                  : '\u00a0'}
-              </span>
+              <span className="text-soft block truncate text-sm">{about}</span>
             </span>
           </button>
           {headerButton(Search, 'Search messages', 'search')}
           <span className="max-sm:hidden">
             {headerButton(Pin, 'Pinned messages', 'pins')}
           </span>
-          <button
-            className="icon-button flex w-auto gap-1.5 px-3 font-semibold tabular-nums"
-            onClick={() => toggle('people')}
-            aria-pressed={panel === 'people'}
-            aria-label={`People, ${online} online`}
-            title="People"
-          >
-            <Users size={20} />
-            {online}
-          </button>
+          {!direct && (
+            <button
+              className="icon-button flex w-auto gap-1.5 px-3 font-semibold tabular-nums"
+              onClick={() => toggle('people')}
+              aria-pressed={panel === 'people'}
+              aria-label={`People, ${online} online`}
+              title="People"
+            >
+              <Users size={20} />
+              {online}
+            </button>
+          )}
           <span className="max-sm:hidden">
-            {headerButton(Info, 'About this room', 'about')}
+            {headerButton(
+              Info,
+              direct ? 'About this person' : 'About this room',
+              'about',
+            )}
           </span>
         </header>
 
@@ -401,12 +456,14 @@ export default function RoomView({ name }: { name: string }) {
               )}
               {r.loaded && !r.hasMore && (
                 <div className="mt-auto pt-6 pb-2">
-                  <RoomTile room={{ name, icon: room?.icon ?? '' }} size={64} />
-                  <h3 className="mt-3 text-2xl font-bold">#{name}</h3>
+                  {picture(64)}
+                  <h3 className="mt-3 text-2xl font-bold">{title}</h3>
                   <p className="text-soft mt-1 max-w-md">
-                    {messages.length || waiting.length
-                      ? 'This is where the conversation began.'
-                      : 'Nobody has written here yet. Say the first thing.'}
+                    {direct
+                      ? 'Only the two of you are in this conversation.'
+                      : messages.length || waiting.length
+                        ? 'This is where the conversation began.'
+                        : 'Nobody has written here yet. Say the first thing.'}
                   </p>
                 </div>
               )}
@@ -441,7 +498,9 @@ export default function RoomView({ name }: { name: string }) {
                         muted={muted}
                         seenText={
                           seen.length
-                            ? `Seen by ${listNames(seen.map(nameOf))}`
+                            ? direct
+                              ? 'Seen'
+                              : `Seen by ${listNames(seen.map(nameOf))}`
                             : 'Sent'
                         }
                         showSeen={message === myLast}
@@ -496,7 +555,9 @@ export default function RoomView({ name }: { name: string }) {
             </>
           )}
         </p>
-        {muted ? (
+        {other && (other.username === GONE || room?.blocked) ? (
+          <CannotWrite person={other} />
+        ) : muted ? (
           <p className="bg-field text-soft m-3 rounded-2xl px-4 py-3 text-center sm:mx-5">
             An admin has muted you until {clockTime(room!.mutedUntil!)}. You can
             still read.
@@ -506,7 +567,8 @@ export default function RoomView({ name }: { name: string }) {
             // A fresh box for each message being edited.
             key={editing?._id ?? 'new'}
             room={name}
-            members={room?.members ?? []}
+            title={title}
+            members={direct ? [] : (room?.members ?? [])}
             replyTo={quote}
             editing={editing}
             onCancel={() => {
@@ -539,7 +601,7 @@ export default function RoomView({ name }: { name: string }) {
           onPanel={setPanel}
           onClose={() => setPanel(null)}
           onJump={(id) => {
-            if (!matchMedia('(min-width: 80rem)').matches) setPanel(null);
+            if (!wide) setPanel(null);
             void jump(id);
           }}
           onPerson={setPerson}
@@ -552,8 +614,35 @@ export default function RoomView({ name }: { name: string }) {
           onClose={() => setPerson(null)}
         />
       )}
-      {reporting && (
-        <ReportDialog message={reporting} onClose={() => setReporting(null)} />
+      {reporting && room && (
+        <ReportDialog
+          message={reporting}
+          room={room}
+          onClose={() => setReporting(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Takes the place of the message box when nothing can be sent. */
+function CannotWrite({ person }: { person: User }) {
+  const block = useBlock();
+  const gone = person.username === GONE;
+  return (
+    <div className="bg-field text-soft m-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3 text-center sm:mx-5">
+      <p>
+        {gone
+          ? 'This person deleted their account. You can still read the messages.'
+          : `You blocked ${person.name}.`}
+      </p>
+      {!gone && (
+        <button
+          className="button-quiet"
+          onClick={() => void block(person, false)}
+        >
+          Unblock
+        </button>
       )}
     </div>
   );
@@ -586,6 +675,23 @@ function NoRoom({
 }) {
   const [creating, setCreating] = useState(false);
   const missing = problem.status === 404;
+  if (isDirect(name)) {
+    return (
+      <div className="m-auto flex h-full max-w-md flex-col items-start justify-center p-6">
+        <h2 className="text-3xl font-bold">
+          {missing ? 'There is no such conversation' : 'This did not work'}
+        </h2>
+        <p className="text-soft mt-2" role="alert">
+          {missing
+            ? 'It was deleted, or it belongs to other people.'
+            : `${problem.message}.`}
+        </p>
+        <Link to="/" className="button mt-6">
+          Your chats
+        </Link>
+      </div>
+    );
+  }
   return (
     <div className="m-auto flex h-full max-w-md flex-col items-start justify-center p-6">
       <RoomTile room={{ name, icon: '' }} size={64} />

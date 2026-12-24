@@ -3,6 +3,7 @@ import {
   account,
   box,
   fillRoom,
+  makeRoom,
   messagesIn,
   noSidewaysScroll,
   openAs,
@@ -54,8 +55,42 @@ test('rooms and chat take turns on a phone', async ({ page }) => {
   const panel = page.getByRole('complementary', { name: 'Room details' });
   await expect(panel).toContainText('(you)');
   await noSidewaysScroll(page);
-  await page.getByRole('button', { name: 'Close room details' }).tap();
+  await page.getByRole('button', { name: 'Close details' }).tap();
   await expect(panel).toHaveCount(0);
-  await page.getByRole('link', { name: 'Your rooms' }).tap();
+  await page.getByRole('link', { name: 'Your chats' }).tap();
   await expect(roomLink(page, room)).toBeVisible();
+});
+
+test('the back button of the phone closes what covers the chat', async ({
+  page,
+}) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  await openAs(page, ann);
+  await roomLink(page, room).tap();
+  await page.getByRole('button', { name: 'People, 1 online' }).tap();
+  const panel = page.getByRole('complementary', { name: 'Room details' });
+  await panel.getByRole('button', { name: 'Room', exact: true }).tap();
+  await expect(panel).toContainText('Room settings');
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(box(page)).toBeVisible();
+  await page.goBack();
+  await expect(roomLink(page, room)).toBeVisible();
+});
+
+test('direct messages on a phone', async ({ page }) => {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  await openAs(page, ann);
+  await page.getByRole('button', { name: 'Message someone' }).tap();
+  await page.getByRole('searchbox').fill(bob.username);
+  await page.getByRole('button', { name: `Message ${bob.username}` }).tap();
+  await box(page).fill('Hello from my phone');
+  await page.getByRole('button', { name: 'Send' }).tap();
+  await expect(
+    messagesIn(page).getByText('Hello from my phone'),
+  ).toBeInViewport();
+  await noSidewaysScroll(page);
+  await page.getByRole('link', { name: 'Your chats' }).tap();
+  await expect(roomLink(page, bob.username)).toContainText('Hello from my');
 });

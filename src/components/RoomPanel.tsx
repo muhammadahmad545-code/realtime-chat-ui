@@ -2,11 +2,13 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName, timeAgo } from '../lib/dates';
+import { isDirect, titleOf } from '../lib/messages';
 import type { Member, Message, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDebounced } from '../lib/useDebounced';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
+import DirectAbout from './DirectAbout';
 import InviteSection from './InviteSection';
 import Problem from './Problem';
 import RoomSettings from './RoomSettings';
@@ -17,6 +19,11 @@ const TABS: [PanelName, string][] = [
   ['pins', 'Pinned'],
   ['search', 'Search'],
   ['about', 'Room'],
+];
+const DIRECT_TABS: [PanelName, string][] = [
+  ['about', 'About'],
+  ['pins', 'Pinned'],
+  ['search', 'Search'],
 ];
 const RANK = { owner: 0, admin: 1, member: 2 };
 
@@ -51,14 +58,14 @@ export default function RoomPanel({
     <aside
       ref={ref}
       tabIndex={-1}
-      aria-label="Room details"
+      aria-label={room.person ? 'Conversation details' : 'Room details'}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onClose();
       }}
       className="bg-ground border-line fixed inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-88 sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
       <div className="border-line flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 xl:min-h-[4.05rem]">
-        {TABS.map(([name, text]) => (
+        {(room.person ? DIRECT_TABS : TABS).map(([name, text]) => (
           <button
             key={name}
             aria-pressed={panel === name}
@@ -71,7 +78,7 @@ export default function RoomPanel({
         <button
           className="icon-button"
           onClick={onClose}
-          aria-label="Close room details"
+          aria-label="Close details"
         >
           <X size={20} />
         </button>
@@ -82,9 +89,18 @@ export default function RoomPanel({
         )}
         {panel === 'pins' && <Pins room={room.name} onJump={onJump} />}
         {panel === 'search' && (
-          <SearchMessages room={room.name} onJump={onJump} />
+          <SearchMessages
+            room={room.name}
+            title={titleOf(room)}
+            onJump={onJump}
+          />
         )}
-        {panel === 'about' && <RoomSettings room={room} onJump={onJump} />}
+        {panel === 'about' &&
+          (room.person ? (
+            <DirectAbout room={room} person={room.person} />
+          ) : (
+            <RoomSettings room={room} onJump={onJump} />
+          ))}
       </div>
     </aside>
   );
@@ -205,20 +221,19 @@ function Pins({
   room: string;
   onJump: (id: string) => void;
 }) {
-  const { socket } = useChat();
-  const { data, error, reload } = useLoad<Message[]>(`/rooms/${room}/pins`);
-  useEffect(() => {
-    socket.on('message:update', reload);
-    return () => void socket.off('message:update', reload);
-  }, [socket, reload]);
+  const { data, error, reload } = useLoad<Message[]>(`/rooms/${room}/pins`, {
+    events: ['message:update'],
+  });
 
   if (error) return <Problem text={error} onRetry={reload} />;
   if (!data) return <p className="text-soft">Loading…</p>;
   if (!data.length) {
     return (
       <p className="text-soft">
-        Nothing is pinned yet. The owner and admins can pin messages worth
-        finding again.
+        Nothing is pinned yet.{' '}
+        {isDirect(room)
+          ? 'Both of you can pin messages worth finding again.'
+          : 'The owner and admins can pin messages worth finding again.'}
       </p>
     );
   }
@@ -233,9 +248,11 @@ function Pins({
 
 function SearchMessages({
   room,
+  title,
   onJump,
 }: {
   room: string;
+  title: string;
   onJump: (id: string) => void;
 }) {
   const [text, setText] = useState('');
@@ -259,8 +276,8 @@ function SearchMessages({
           type="search"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder={`Search in #${room}`}
-          aria-label={`Search in #${room}`}
+          placeholder={`Search in ${title}`}
+          aria-label={`Search in ${title}`}
           maxLength={60}
           autoFocus
         />
@@ -300,57 +317,61 @@ export function Reports({
   room: string;
   onJump: (id: string) => void;
 }) {
-  const { call, inbox } = useChat();
+  const { call } = useChat();
   const { attempt } = useUi();
-  const { data, error, reload } = useLoad<Report[]>(`/rooms/${room}/reports`);
-  // A new report also puts something in the inbox.
-  const unread = inbox?.unread;
-  useEffect(reload, [unread, reload]);
+  const { data, error, reload } = useLoad<Report[]>(`/rooms/${room}/reports`, {
+    events: ['reports'],
+  });
 
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data?.length) {
-    return <p className="text-soft text-sm">No open reports.</p>;
-  }
+  // Most rooms never have one.
+  if (!data?.length) return null;
   return (
-    <ul className="space-y-3">
-      {data.map((report) => (
-        <li key={report._id} className="border-line rounded-xl border p-3">
-          <p className="text-soft text-sm">
-            @{report.from} about @{report.author}, {timeAgo(report.createdAt)}
-          </p>
-          <p dir="auto" className="mt-1 line-clamp-4 wrap-anywhere">
-            {report.text || 'Picture'}
-          </p>
-          {report.reason && (
-            <p className="mt-1 text-sm wrap-anywhere">
-              <span className="font-semibold">Reason:</span> {report.reason}
+    <section aria-label="Reports">
+      <h3 className="mb-2 text-lg font-bold">
+        {data.length === 1 ? 'One report' : `${data.length} reports`} to look at
+      </h3>
+      <ul className="space-y-3">
+        {data.map((report) => (
+          <li key={report._id} className="border-line rounded-xl border p-3">
+            <p className="text-soft text-sm">
+              @{report.from} about @{report.author},{' '}
+              {timeAgo(report.createdAt).toLowerCase()}
             </p>
-          )}
-          <div className="mt-2 flex gap-2">
-            <button
-              className="button-quiet px-3 text-sm"
-              onClick={() => onJump(report.messageId)}
-            >
-              Show message
-            </button>
-            <button
-              className="button-quiet px-3 text-sm"
-              onClick={async () => {
-                const done = await attempt(
-                  () =>
-                    call(`/rooms/${room}/reports/${report._id}`, {
-                      method: 'DELETE',
-                    }),
-                  'Report closed',
-                );
-                if (done) reload();
-              }}
-            >
-              Close
-            </button>
-          </div>
-        </li>
-      ))}
-    </ul>
+            <p dir="auto" className="mt-1 line-clamp-4 wrap-anywhere">
+              {report.text || 'Picture'}
+            </p>
+            {report.reason && (
+              <p className="mt-1 text-sm wrap-anywhere">
+                <span className="font-semibold">Reason:</span> {report.reason}
+              </p>
+            )}
+            <div className="mt-2 flex gap-2">
+              <button
+                className="button-quiet px-3 text-sm"
+                onClick={() => onJump(report.messageId)}
+              >
+                Show message
+              </button>
+              <button
+                className="button-quiet px-3 text-sm"
+                onClick={async () => {
+                  const done = await attempt(
+                    () =>
+                      call(`/rooms/${room}/reports/${report._id}`, {
+                        method: 'DELETE',
+                      }),
+                    'Report closed',
+                  );
+                  if (done) reload();
+                }}
+              >
+                Close report
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

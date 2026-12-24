@@ -19,7 +19,7 @@ export default function Avatar({
   const [background, ink] = coloursOf(user.username);
 
   return (
-    <span className="relative shrink-0" style={style}>
+    <span className="relative block shrink-0" style={style}>
       {user.avatar && user.avatar !== broken ? (
         <img
           src={imageUrl(user.avatar)}

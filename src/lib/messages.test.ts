@@ -10,8 +10,10 @@ import {
   splitText,
   toRoomName,
   toRows,
+  keepPlaces,
+  titleOf,
 } from './messages';
-import type { Message } from './types';
+import type { FoundRoom, Message } from './types';
 
 const message = (id: number, values: Partial<Message> = {}): Message => ({
   _id: String(id).padStart(4, '0'),
@@ -187,4 +189,20 @@ describe('mentions', () => {
     expect(mentionAt('hey @an more', 12)).toBeNull();
     expect(mentionAt('mail@an', 7)).toBeNull();
   });
+});
+
+it('a newer list of rooms keeps the places of the ones on screen', () => {
+  const rooms = (...names: string[]) =>
+    names.map((name) => ({ name }) as FoundRoom);
+  const names = (list: FoundRoom[]) => list.map((room) => room.name);
+  expect(
+    names(keepPlaces(rooms('a', 'b', 'c'), rooms('new', 'c', 'a'))),
+  ).toEqual(['new', 'a', 'c']);
+  expect(names(keepPlaces([], rooms('b', 'a')))).toEqual(['b', 'a']);
+});
+
+it('a conversation is called after the other person', () => {
+  const ann = { username: 'ann', name: 'Ann Lee', avatar: null, status: '' };
+  expect(titleOf({ name: 'dm.1', person: ann })).toBe('Ann Lee');
+  expect(titleOf({ name: 'general', person: null })).toBe('#general');
 });
