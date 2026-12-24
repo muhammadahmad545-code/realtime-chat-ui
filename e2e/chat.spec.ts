@@ -304,14 +304,29 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   // A slow computer, where a page drawn in the wrong place for a moment matters.
   const slow = await page.context().newCDPSession(page);
   await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  // Shown when this fails: what was loaded, and where the page was at that time.
+  await page.exposeFunction('note', (text: string) => history.push(text));
+  await page.evaluate(() => {
+    const box = document.querySelector('[role=region][aria-label=Messages]')!;
+    const { note } = window as unknown as { note: (text: string) => void };
+    box.addEventListener('scroll', () =>
+      note(
+        `scroll ${Math.round(box.scrollTop)} of ${box.scrollHeight}, ${box.clientHeight} high`,
+      ),
+    );
+  });
   await search.fill('(100%)');
   await page
     .getByRole('list', { name: 'Messages found' })
     .getByRole('button')
     .click();
   await expect(messages.getByText('The needle')).toBeInViewport();
+  await page.waitForTimeout(500);
   // Only the part around it was loaded.
-  expect(history).toEqual(['', `?around=${needle._id}`]);
+  expect(
+    history.filter((line) => !line.startsWith('scroll')),
+    history.join('\n'),
+  ).toEqual(['', `?around=${needle._id}`]);
   await expect(messages.getByText('Hay 111')).toHaveCount(0);
 
   // A message sent meanwhile leaves no gap: it shows after going back down.
