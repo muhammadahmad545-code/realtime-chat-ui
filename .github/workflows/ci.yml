@@ -35,17 +35,17 @@ jobs:
           path: ui
       - uses: actions/checkout@v5
         with:
-          repository: muhammadahmad545-code/nest-chat-api
-          path: nest-chat-api
+          repository: muhammadahmad545-code/realtime-chat-api
+          path: realtime-chat-api
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: |
             ui/package-lock.json
-            nest-chat-api/package-lock.json
+            realtime-chat-api/package-lock.json
       - run: npm ci
-        working-directory: nest-chat-api
+        working-directory: realtime-chat-api
       - run: npm ci
         working-directory: ui
       - run: npx playwright install --with-deps chromium

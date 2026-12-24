@@ -34,12 +34,14 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm run dev:memory',
-      cwd: process.env.API_DIR ?? '../nest-chat-api',
+      cwd: process.env.API_DIR ?? '../realtime-chat-api',
       url: `http://localhost:${API_PORT}/health`,
       env: {
         PORT: String(API_PORT),
         CLIENT_URL: `http://localhost:${WEB_PORT}`,
+        // All the tests come from one address.
         AUTH_ATTEMPTS: '1000',
+        REQUESTS_PER_MINUTE: '10000',
       },
       timeout: 120_000,
     },

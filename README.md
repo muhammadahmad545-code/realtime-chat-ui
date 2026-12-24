@@ -1,8 +1,8 @@
 # Realtime Chat
 
-[![CI](https://github.com/muhammadahmad545-code/nest-chat-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadahmad545-code/nest-chat-ui/actions/workflows/ci.yml)
+[![CI](https://github.com/muhammadahmad545-code/realtime-chat-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadahmad545-code/realtime-chat-ui/actions/workflows/ci.yml)
 
-A real-time group chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [nest-chat-api](https://github.com/muhammadahmad545-code/nest-chat-api) (NestJS and MongoDB).
+A real-time group chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [realtime-chat-api](https://github.com/muhammadahmad545-code/realtime-chat-api) (NestJS and MongoDB).
 
 ![A chat room with a picture, read receipts and someone typing](docs/screenshots/chat.png)
 
@@ -32,8 +32,8 @@ Rooms are open to everyone with an account; there are no private messages.
 You need Node 20.19 or newer. Start the server first, in its own terminal. It uses a temporary in-memory database, so nothing else has to be installed:
 
 ```bash
-git clone https://github.com/muhammadahmad545-code/nest-chat-api.git
-cd nest-chat-api
+git clone https://github.com/muhammadahmad545-code/realtime-chat-api.git
+cd realtime-chat-api
 npm install
 npm run dev:memory
 ```
@@ -41,8 +41,8 @@ npm run dev:memory
 Then the website:
 
 ```bash
-git clone https://github.com/muhammadahmad545-code/nest-chat-ui.git
-cd nest-chat-ui
+git clone https://github.com/muhammadahmad545-code/realtime-chat-ui.git
+cd realtime-chat-ui
 npm install
 npm run dev
 ```

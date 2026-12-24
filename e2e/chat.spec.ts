@@ -111,10 +111,8 @@ test('long history loads while scrolling and new messages do not pull you down',
   await expect(old).toBeAttached();
   await expect(page.getByText('Message 1', { exact: true })).toHaveCount(0);
 
+  // Reaching the top loads the older ones.
   await old.scrollIntoViewIfNeeded();
-  await page
-    .getByRole('region', { name: 'Messages' })
-    .evaluate((e) => (e.scrollTop = 0));
   await expect(page.getByText('Message 1', { exact: true })).toBeAttached();
   // The message being read stays where it was.
   await expect(old).toBeInViewport();
