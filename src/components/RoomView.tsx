@@ -33,6 +33,7 @@ import {
   toRows,
 } from '../lib/messages';
 import type { Message, User } from '../lib/types';
+import { stillAt } from '../lib/stillAt';
 import { useUi } from '../lib/ui';
 import { useRoom, type Problem } from '../lib/useRoom';
 import Avatar from './Avatar';
@@ -373,11 +374,11 @@ export default function RoomView({ name }: { name: string }) {
   // A notification or a search result leads to one message.
   useEffect(() => {
     const id = state?.jump;
-    if (!r.loaded || !id) return;
+    if (!r.loaded || !id || !stillAt(`/chat/${name}`)) return;
     // Only this once, not again after reloading the page.
     navigate('.', { replace: true, state: { ...state, jump: null } });
     actions.jump(id);
-  }, [r.loaded, state, navigate, actions]);
+  }, [r.loaded, state, name, navigate, actions]);
 
   // A click anywhere else, or Escape, closes the panel.
   const closePanel = useRef(() => {});

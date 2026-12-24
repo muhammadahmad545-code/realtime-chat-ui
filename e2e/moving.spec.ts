@@ -145,6 +145,27 @@ test('a search is still there when you come back', async ({ page }) => {
   await expect(search).toHaveValue('ladder');
 });
 
+test('joining a room right after typing its name leads into it', async ({
+  page,
+}) => {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  const room = await makeRoom(bob);
+  await openAs(page, ann, '/discover');
+  const join = page.getByRole('button', { name: `Join #${room}` });
+  await page.getByRole('searchbox').fill(room);
+  await expect(join).toBeVisible();
+  await expect(page).toHaveURL(`/discover?q=${room}`);
+  // The chat page takes a moment to load, longer than the search waits.
+  await page.route(/assets\/ChatPage/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+  await page.getByRole('searchbox').fill(room.slice(0, -1));
+  await join.click();
+  await expect(box(page)).toBeVisible();
+  await expect(page).toHaveURL(`/chat/${room}`);
+});
+
 test('what you typed in a form is not lost', async ({ page }) => {
   const ann = await account('ann');
   const room = await makeRoom(ann);

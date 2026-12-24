@@ -7,6 +7,7 @@ import RoomTile from '../components/RoomTile';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
 import { keepPlaces, toRoomName } from '../lib/messages';
+import { stillAt } from '../lib/stillAt';
 import type { FoundRoom } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDebounced } from '../lib/useDebounced';
@@ -28,7 +29,7 @@ export default function DiscoverPage() {
   );
   // So going back to this page, or loading it again, shows the same rooms.
   useEffect(() => {
-    if (query === inAddress) return;
+    if (query === inAddress || !stillAt('/discover')) return;
     setParams(query ? { q: query } : {}, { replace: true, state });
   }, [query, inAddress, setParams, state]);
   // The server tells only the people who are looking at this page.
