@@ -22,15 +22,19 @@ The people and messages in the screenshots are samples. The app itself starts em
 
 - **Rooms**: public rooms anyone can find and join, or private rooms that only invited people know about. Invite someone by name or with a link that you can replace.
 - **Direct messages**: write to one person without a room, from their profile or by searching for their name. Hide a conversation, or block someone you do not want to hear from.
-- **Messages**: text, pictures, emoji, answers, reactions, editing, deleting and pins. Search finds old messages and jumps to them. Languages written from right to left, such as Urdu, are shown correctly.
+- **Messages**: text, pictures, emoji, answers, reactions, editing, deleting and pins. Languages written from right to left, such as Urdu, are shown correctly.
 - **Voice messages**: record up to five minutes, listen before you send, skip through and play faster.
 - **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
 - **Forward and save**: send a copy of a message to other chats, or keep it on a private list to find it again.
+- **Search everything**: one search for all your chats and the messages in them, or inside one chat. A result opens the chat at that message. Ctrl+K (Command+K on a Mac) starts it from any page.
+- **Send later**: write a message now and choose when it goes out. Until then only you can see it, change it or send it at once.
+- **Shared things**: all pictures, links and recordings of a chat in one place.
+- **Disappearing messages**: new messages can be deleted for everyone after a day, a week or 30 days. In a room the admins choose, in a direct conversation either person.
 - **Text styles**: `*bold*`, `_italic_`, `~crossed out~` and `` `code` ``, by typing the signs, with Ctrl+B and Ctrl+I, or with the buttons that appear when you select text.
-- **Your order**: keep the chats you use most at the top.
+- **Your order**: keep the chats you use most at the top, and mark a chat as unread to come back to it.
 - **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
 - **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and desktop notifications if you want them. For each room you choose every message, only mentions, or nothing.
-- **Running a room**: make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the room to someone else.
+- **Running a room**: call everybody with `@everyone`, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the room to someone else.
 - **Your account**: picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Anything you missed is loaded.
 - **Always current**: rooms, people, reports and lists change on screen as they happen, without reloading.
@@ -42,6 +46,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 
 - Messages are not end-to-end encrypted. Other people cannot read a private room or a direct message, but whoever runs the server could.
 - No voice or video calls. Group calls need a media server and a relay that cost money to run reliably.
+- Disappearing messages do not stop anyone from making a screenshot or a copy first.
 - No previews of links, because fetching any address a user types is a security risk for the server.
 - Desktop notifications only appear while the app is open in a tab.
 

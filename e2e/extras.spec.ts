@@ -146,7 +146,9 @@ test('a poll is made, voted in and ended, live for both', async ({
 }) => {
   const { ann, bob } = await two(browser);
   const { page } = ann;
-  await page.getByRole('button', { name: 'Add a picture or a poll' }).click();
+  await page
+    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .click();
   await page.getByRole('button', { name: 'Poll', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New poll' });
   await dialog.getByLabel('Question').fill('Where do we play?');
@@ -283,9 +285,8 @@ test('a chat kept at the top stays there when others get messages', async ({
       );
   await expect.poll(names).toEqual([other, room]);
   await roomLink(bob.page, room).hover();
-  await bob.page
-    .getByRole('button', { name: `Keep #${room} at the top` })
-    .click();
+  await bob.page.getByRole('button', { name: `Actions for #${room}` }).click();
+  await bob.page.getByRole('button', { name: 'Keep at the top' }).click();
   await expect.poll(names).toEqual([room, other]);
   await ann.api('POST', '/chat/send', { room: other, content: 'two' });
   await expect(roomLink(bob.page, other)).toContainText('two');

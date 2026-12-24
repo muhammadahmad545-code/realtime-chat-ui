@@ -11,6 +11,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { titleOf } from '../lib/messages';
 import { useSideBySide } from '../lib/useMedia';
+import { SEARCH_ID } from './RoomList';
 import Avatar from './Avatar';
 
 const YOUR_CHATS = 'your chats';
@@ -39,11 +40,14 @@ export default function Shell({
     pathname: string;
     state: CameFrom | null;
   };
+  const navigate = useNavigate();
   const chats = useChatsPath();
   const unread =
     rooms?.reduce(
       (sum, room) =>
-        sum + (room.notify === 'all' ? room.unread : room.mentions),
+        sum +
+        ((room.notify === 'all' ? room.unread : room.mentions) ||
+          Number(room.marked)),
       0,
     ) ?? 0;
   const notices = inbox?.unread ?? 0;
@@ -55,6 +59,21 @@ export default function Shell({
       document.title = 'Realtime Chat';
     };
   }, [title, unread]);
+
+  // Ctrl+K, or on a Mac Command+K, leads to the search from anywhere.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const wanted =
+        event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey);
+      if (!wanted || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      const field = document.getElementById(SEARCH_ID);
+      if (field?.offsetParent) field.focus();
+      else navigate('/', { state: { search: true } });
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [navigate]);
 
   const inChats = pathname === '/' || pathname.startsWith('/chat');
   const open = rooms?.find((room) => pathname === `/chat/${room.name}`);

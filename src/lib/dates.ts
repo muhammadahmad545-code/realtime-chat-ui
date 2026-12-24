@@ -12,11 +12,12 @@ export function dayName(iso: string): string {
   const ago = daysAgo(date);
   if (ago === 0) return 'Today';
   if (ago === 1) return 'Yesterday';
+  if (ago === -1) return 'Tomorrow';
   return date.toLocaleDateString([], {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    year: ago > 300 ? 'numeric' : undefined,
+    year: Math.abs(ago) > 300 ? 'numeric' : undefined,
   });
 }
 
@@ -60,3 +61,34 @@ export const longDate = (iso: string) =>
     month: 'long',
     year: 'numeric',
   });
+
+/** "Tomorrow, 9:00 AM" */
+export const momentName = (iso: string) => `${dayName(iso)}, ${clockTime(iso)}`;
+
+/** The same inside a sentence: "goes out tomorrow, 9:00 AM". */
+export const inSentence = (iso: string) =>
+  momentName(iso).replace(/^(?=Today|Tomorrow|Yesterday)./, (letter) =>
+    letter.toLowerCase(),
+  );
+
+/** What a field for date and time wants: the time here, without a zone. */
+export function toLocalInput(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  const day = [
+    String(date.getFullYear()).padStart(4, '0'),
+    two(date.getMonth() + 1),
+    two(date.getDate()),
+  ].join('-');
+  return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+export const inOneHour = (now = new Date()) =>
+  new Date(now.getTime() + 60 * 60_000);
+
+/** Nine in the morning, on the next day or the next Monday. */
+export function atNine(day: 'tomorrow' | 'monday', now = new Date()): Date {
+  const ahead = day === 'tomorrow' ? 1 : (8 - now.getDay()) % 7 || 7;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, 9);
+}
+
+export const isAhead = (date: Date) => date.getTime() > Date.now();

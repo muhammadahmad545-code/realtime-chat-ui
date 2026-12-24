@@ -7,10 +7,11 @@ import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
 import { CapacityField } from './CreateRoomDialog';
 import IconPicker from './IconPicker';
-import KeepOnTop from './KeepOnTop';
+import ListChoices from './ListChoices';
 import { Reports } from './RoomPanel';
 import RoomTile from './RoomTile';
 import SaveBar from './SaveBar';
+import TimerChoice from './TimerChoice';
 import VisibilityPicker from './VisibilityPicker';
 
 const NOTIFY: [Notify, string][] = [
@@ -110,10 +111,11 @@ export default function RoomSettings({
           ))}
         </select>
         <div className="mt-3">
-          <KeepOnTop room={room} />
+          <ListChoices room={room} />
         </div>
       </section>
 
+      {staff && <TimerChoice room={room} />}
       {staff && <EditRoom room={room} owner={owner} />}
       {staff && <Bans room={room.name} />}
 

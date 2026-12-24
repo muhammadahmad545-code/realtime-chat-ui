@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { ApiError } from './api';
 import { useChat, withPerson } from './chat';
-import { applyUpdate, catchUp, mergeMessages } from './messages';
+import { applyUpdate, catchUp, mergeMessages, withoutGone } from './messages';
 import type { Member, Message, RoomDetails, RoomInfo, User } from './types';
 
 interface HistoryPage {
@@ -86,6 +86,13 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
         if (message.room === name) {
           setMessages((list) => applyUpdate(list, message));
         }
+      },
+      'messages:gone': (event: { room: string; ids: string[] }) => {
+        if (event.room !== name) return;
+        setMessages((list) => withoutGone(list, event.ids));
+        // Nothing is left on screen, but there may be older ones.
+        const left = withoutGone(now.current.messages, event.ids);
+        if (!left.length) setAttempt((n) => n + 1);
       },
       member: ({ room, member }: { room: string; member: Member }) => {
         if (room !== name) return;
@@ -307,17 +314,19 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
 
   /** Shows a message from any time, with the ones around it. */
   const loadAround = useCallback(
-    (id: string) =>
-      loadPage(
-        `?around=${id}`,
-        (page) => {
-          setMessages(page.messages);
-          setHasMore(page.hasMore);
-          setHasNewer(page.hasNewer);
-        },
-        true,
-      ),
-    [loadPage],
+    async (id: string) => {
+      const page = await call<HistoryPage>(`/chat/${name}?around=${id}`).catch(
+        () => null,
+      );
+      // It may have disappeared since.
+      if (!page?.messages.some((message) => message._id === id)) return false;
+      view.current++;
+      setMessages(page.messages);
+      setHasMore(page.hasMore);
+      setHasNewer(page.hasNewer);
+      return true;
+    },
+    [call, name],
   );
 
   const loadNewest = useCallback(

@@ -72,6 +72,16 @@ async function setUp() {
     });
   }
   await bob.api('POST', `/chat/messages/${last._id}/report`, { reason: 'x' });
+  const later = (sendAt: number) =>
+    ann.api('POST', '/later', {
+      room,
+      content: `Do not forget ${'the ball'.repeat(12)}`,
+      sendAt: new Date(Date.now() + sendAt).toISOString(),
+    });
+  await later(3_600_000);
+  await later(7_200_000);
+  await ann.api('PUT', `/rooms/${room}/timer`, { hours: 168 });
+  await send(bob, 'This one disappears');
   const other = await makeRoom(bob);
   await bob.api('POST', `/rooms/${other}/invitations`, {
     username: ann.username,
@@ -124,6 +134,22 @@ async function pages(page: Page, check: Check) {
     page.getByRole('link', { name: new RegExp(room) }),
   ).toBeVisible();
   await check('rooms');
+  await ann.api('POST', `/rooms/${room}/read`);
+  await expect(
+    page.getByRole('link', { name: new RegExp(room) }),
+  ).not.toContainText('unread');
+  await page.getByRole('button', { name: `Actions for #${room}` }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Mark as unread' }).click();
+  await expect(
+    page.getByText('Marked as unread', { exact: true }),
+  ).toBeAttached();
+  await check('marked as unread');
+  await page
+    .getByRole('searchbox', { name: 'Search chats and messages' })
+    .fill('na');
+  await expect(page.getByText(/^\d+ found/)).toBeVisible();
+  await check('search everywhere');
   await page.goto('/discover');
   await expect(page.getByRole('list', { name: 'Public rooms' })).toContainText(
     'member',
@@ -135,6 +161,9 @@ async function pages(page: Page, check: Check) {
   await expect(page.getByRole('button', { name: 'No thanks' })).toBeVisible();
   await check('inbox');
   await page.goto('/saved');
+  await expect(
+    page.getByRole('list', { name: 'Messages for later' }),
+  ).toContainText('Do not forget');
   await expect(
     page.getByRole('list', { name: 'Saved messages' }),
   ).toContainText('Hello');
@@ -165,10 +194,23 @@ async function chats(page: Page, check: Check) {
     .click();
   await check('seen and reactions');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Add a picture or a poll' }).click();
+  await page
+    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .click();
   await check('add');
   await page.getByRole('button', { name: 'Poll', exact: true }).click();
   await check('new poll');
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .click();
+  await page.getByRole('button', { name: 'Send later' }).click();
+  await check('send later');
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: '2 messages wait to be sent' })
+    .click();
+  await check('waiting messages');
   await page.keyboard.press('Escape');
   await box(page).fill('Some text');
   await box(page).press('ControlOrMeta+a');
@@ -184,7 +226,16 @@ async function chats(page: Page, check: Check) {
     await page.waitForTimeout(150);
     await check(tab);
   }
+  await panel.getByRole('button', { name: 'Shared', exact: true }).click();
+  await expect(panel.getByText(/No pictures/)).toBeVisible();
+  await check('no pictures');
+  for (const kind of ['Links', 'Recordings']) {
+    await panel.getByRole('button', { name: kind, exact: true }).click();
+    await expect(panel.getByRole('list', { name: kind })).toBeVisible();
+    await check(kind);
+  }
   await panel.getByRole('button', { name: 'People', exact: true }).click();
+  await expect(panel).toContainText('(you)');
   await panel.getByRole('button', { name: /bob-/ }).click();
   await expect(page.getByText('Here since')).toBeVisible();
   await check('profile card');

@@ -1,22 +1,23 @@
 import { BookmarkX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar';
+import LaterList from '../components/LaterList';
 import Problem from '../components/Problem';
 import Shell, { Page } from '../components/Shell';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
 import { preview, titleOf } from '../lib/messages';
-import type { SavedMessage } from '../lib/types';
+import type { MessageInChat } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 
 /** Messages you kept, from all your chats. Only you see this list. */
 export default function SavedPage() {
-  const { call } = useChat();
+  const { call, later } = useChat();
   const { attempt } = useUi();
-  const { data, error, reload } = useLoad<SavedMessage[]>('/saved', {
-    events: ['saved', 'message:update', 'removed', 'profile'],
+  const { data, error, reload } = useLoad<MessageInChat[]>('/saved', {
+    events: ['saved', 'message:update', 'messages:gone', 'removed', 'profile'],
   });
   const remove = async (id: string) => {
     const done = await attempt(
@@ -29,6 +30,15 @@ export default function SavedPage() {
   return (
     <Shell title="Saved messages">
       <Page title="Saved messages">
+        {later.length > 0 && (
+          <section aria-label="To be sent later" className="mb-8">
+            <h2 className="mb-3 text-xl font-bold">To be sent later</h2>
+            <LaterList items={later} showRoom />
+          </section>
+        )}
+        {later.length > 0 && !!data?.length && (
+          <h2 className="text-xl font-bold">Saved</h2>
+        )}
         {error && <Problem text={error} onRetry={reload} />}
         {!data && !error && (
           <p role="status" className="text-soft">

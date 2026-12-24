@@ -5,6 +5,7 @@ import {
   Lock,
   Pin,
   Search,
+  Timer,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
   canEdit,
   GONE,
   isDirect,
+  KEEP_TIMES,
   listNames,
   plainText,
   seenBy,
@@ -78,7 +80,7 @@ export default function RoomView({ name }: { name: string }) {
   const chat = useChat();
   const { me, connected, socket, call, outbox, setReading } = chat;
   useMinute();
-  const { confirm, attempt } = useUi();
+  const { confirm, attempt, toast } = useUi();
   const navigate = useNavigate();
   const stick = useRef(true);
   const r = useRoom(name, stick);
@@ -146,6 +148,18 @@ export default function RoomView({ name }: { name: string }) {
     socket.on('removed', leave);
     return () => void socket.off('removed', leave);
   }, [socket, name, navigate]);
+
+  // You cannot answer or change what has disappeared.
+  useEffect(() => {
+    const drop = ({ ids }: { ids: string[] }) => {
+      const keep = (old: Message | null) =>
+        old && ids.includes(old._id) ? null : old;
+      setReplyTo(keep);
+      setEditing(keep);
+    };
+    socket.on('messages:gone', drop);
+    return () => void socket.off('messages:gone', drop);
+  }, [socket]);
 
   const toBottom = useCallback((smooth = false) => {
     const box = scroller.current;
@@ -257,7 +271,10 @@ export default function RoomView({ name }: { name: string }) {
     goingDown.current = false;
     setTarget(id);
     if (messages.some((m) => m._id === id)) return;
-    if (!(await r.loadAround(id))) setTarget('');
+    if (!(await r.loadAround(id))) {
+      setTarget('');
+      toast('This message is not there any more', true);
+    }
   };
 
   // The rows keep the same functions, so typing or a new message does not redraw them all.
@@ -353,12 +370,10 @@ export default function RoomView({ name }: { name: string }) {
     profile: (username) => latestActions.current.profile(username),
   }));
 
-  // A notification leads to one message.
-  const wanted = useRef(state?.jump);
+  // A notification or a search result leads to one message.
   useEffect(() => {
-    if (!r.loaded || !wanted.current) return;
-    const id = wanted.current;
-    wanted.current = undefined;
+    const id = state?.jump;
+    if (!r.loaded || !id) return;
     // Only this once, not again after reloading the page.
     navigate('.', { replace: true, state: { ...state, jump: null } });
     actions.jump(id);
@@ -645,6 +660,14 @@ export default function RoomView({ name }: { name: string }) {
           aria-live="polite"
           className="text-soft flex h-6 items-center gap-2 px-4 text-sm sm:px-6"
         >
+          {!typing.length && !!room?.keepHours && (
+            <>
+              <Timer size={15} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">
+                New messages disappear after {KEEP_TIMES[room.keepHours]}
+              </span>
+            </>
+          )}
           {typing.length > 0 && (
             <>
               <span className="flex gap-1" aria-hidden="true">
@@ -677,6 +700,7 @@ export default function RoomView({ name }: { name: string }) {
             title={title}
             direct={direct}
             members={direct ? [] : (room?.members ?? [])}
+            mayCallAll={!direct && role !== 'member'}
             replyTo={quote}
             editing={editing}
             onCancel={() => {

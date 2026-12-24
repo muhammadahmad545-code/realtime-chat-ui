@@ -275,7 +275,7 @@ test('a poll between two people', async ({ browser }) => {
     }),
   );
   await ann.page
-    .getByRole('button', { name: 'Add a picture or a poll' })
+    .getByRole('button', { name: 'Picture, poll or timed message' })
     .click();
   await ann.page.getByRole('button', { name: 'Poll', exact: true }).click();
   const dialog = ann.page.getByRole('dialog', { name: 'New poll' });

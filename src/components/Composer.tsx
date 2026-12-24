@@ -1,6 +1,7 @@
 import {
   Bold,
   ChartBarBig,
+  Clock,
   Code,
   ImagePlus,
   Italic,
@@ -26,14 +27,17 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useChat, type Attachment } from '../lib/chat';
-import { duration } from '../lib/dates';
-import { mentionAt } from '../lib/messages';
+import { duration, inSentence } from '../lib/dates';
+import { EVERYONE, mentionAt } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import { placeNextTo } from '../lib/placeNextTo';
-import type { Member, Message, Quote, Voice } from '../lib/types';
+import type { Member, Message, Quote, User, Voice } from '../lib/types';
+import { useUi } from '../lib/ui';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import LaterDialog from './LaterDialog';
+import LaterList from './LaterList';
 import { QuoteText } from './MessageItem';
 import PollDialog from './PollDialog';
 import VoicePlayer from './VoicePlayer';
@@ -49,6 +53,14 @@ const STYLES = [
   ['`', 'Code', Code],
 ] as const;
 
+/** Suggested to people who may call the whole room. */
+const ALL: User = {
+  username: EVERYONE,
+  name: 'Everyone in the room',
+  avatar: null,
+  status: '',
+};
+
 const SEND =
   'bg-brand text-on-brand hover:bg-brand-strong m-1 grid size-9 shrink-0 place-items-center rounded-xl transition active:scale-95 disabled:opacity-35';
 
@@ -58,6 +70,7 @@ export default function Composer({
   title,
   direct,
   members,
+  mayCallAll,
   replyTo,
   editing,
   onCancel,
@@ -73,6 +86,8 @@ export default function Composer({
   direct: boolean;
   /** People who can be mentioned. */
   members: Member[];
+  /** May they write @everyone? */
+  mayCallAll: boolean;
   replyTo: Quote | null;
   editing: Message | null;
   onCancel: () => void;
@@ -81,7 +96,8 @@ export default function Composer({
   onTyping: (typing: boolean) => void;
   onSent: () => void;
 }) {
-  const { send, drafts, attached, me } = useChat();
+  const { send, drafts, attached, me, call, later } = useChat();
+  const { attempt } = useUi();
   const [text, setText] = useState(editing?.content ?? drafts.get(room) ?? '');
   const [files, setFiles] = useState<Attachment>(
     () => (!editing && attached.get(room)) || {},
@@ -92,6 +108,9 @@ export default function Composer({
   /** Where the button is that opened the list of things to add. */
   const [adding, setAdding] = useState<DOMRect | null>(null);
   const [asking, setAsking] = useState(false);
+  /** Choosing a time for the message, or looking at those that wait. */
+  const [timing, setTiming] = useState<'new' | 'list' | null>(null);
+  const waiting = later.filter((item) => item.room.name === room);
   /** Some of the text is selected, so its style can be changed. */
   const [selected, setSelected] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -108,9 +127,9 @@ export default function Composer({
   const suggestions =
     wanted === undefined
       ? []
-      : members
+      : [...members.map(({ user }) => user), ...(mayCallAll ? [ALL] : [])]
           .filter(
-            ({ user }) =>
+            (user) =>
               user.username !== me.username &&
               (user.username.toLowerCase().includes(wanted) ||
                 user.name.toLowerCase().includes(wanted)),
@@ -197,7 +216,7 @@ export default function Composer({
     area.setSelectionRange(caret, caret);
   };
 
-  const mention = ({ user }: Member) => {
+  const mention = (user: User) => {
     const caret = input.current!.selectionStart;
     insert(caret - query!.length - 1, `@${user.username} `);
     setQuery(null);
@@ -353,6 +372,22 @@ export default function Composer({
           void submit();
         }}
       >
+        {waiting.length > 0 && !editing && (
+          <button
+            type="button"
+            className="button-plain text-soft -mt-1 mb-1 max-w-full px-1 text-sm"
+            onClick={() => setTiming('list')}
+          >
+            <Clock size={16} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">
+              {waiting.some((item) => item.problem)
+                ? 'A message for later was not sent'
+                : waiting.length === 1
+                  ? `One message goes out ${inSentence(waiting[0]!.sendAt)}`
+                  : `${waiting.length} messages wait to be sent`}
+            </span>
+          </button>
+        )}
         {error && (
           <p role="alert" className="text-danger pb-2 text-sm">
             {error}
@@ -365,23 +400,23 @@ export default function Composer({
             aria-label="People to mention"
             className="bg-raised shadow-float border-line absolute bottom-full left-3 z-20 mb-1 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border p-1 sm:left-5"
           >
-            {suggestions.map((member) => (
+            {suggestions.map((user) => (
               <li
-                key={member.user.username}
-                id={`${listId}-${member.user.username}`}
+                key={user.username}
+                id={`${listId}-${user.username}`}
                 role="option"
-                aria-selected={member === suggestion}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 ${member === suggestion ? 'bg-tint' : 'hover:bg-field'}`}
+                aria-selected={user === suggestion}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 ${user === suggestion ? 'bg-tint' : 'hover:bg-field'}`}
                 // Before the text box loses focus.
                 onPointerDown={(event) => {
                   event.preventDefault();
-                  mention(member);
+                  mention(user);
                 }}
               >
-                <Avatar user={member.user} size={28} />
-                <span className="truncate font-medium">{member.user.name}</span>
+                <Avatar user={user} size={28} />
+                <span className="truncate font-medium">{user.name}</span>
                 <span className="text-soft truncate text-sm">
-                  @{member.user.username}
+                  @{user.username}
                 </span>
               </li>
             ))}
@@ -525,8 +560,8 @@ export default function Composer({
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Add a picture or a poll"
-                title="Add a picture or a poll"
+                aria-label="Picture, poll or timed message"
+                title="Picture, poll or timed message"
                 aria-haspopup="dialog"
                 onClick={(event) =>
                   setAdding(event.currentTarget.getBoundingClientRect())
@@ -559,7 +594,7 @@ export default function Composer({
             aria-autocomplete="list"
             aria-controls={suggestion && listId}
             aria-activedescendant={
-              suggestion && `${listId}-${suggestion.user.username}`
+              suggestion && `${listId}-${suggestion.username}`
             }
             className="placeholder:text-soft min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 leading-6 outline-none"
             onChange={({ target }) =>
@@ -640,10 +675,46 @@ export default function Composer({
             >
               <ChartBarBig size={20} aria-hidden="true" /> Poll
             </button>
+            <button
+              type="button"
+              className="button-plain w-full"
+              onClick={() => {
+                setAdding(null);
+                setTiming('new');
+              }}
+            >
+              <Clock size={20} aria-hidden="true" /> Send later
+            </button>
           </Dialog>
         )}
       </form>
       {/* Not inside the form above, because it is a form itself. */}
+      {timing === 'new' && (
+        <LaterDialog
+          title={title}
+          text={text.trim()}
+          action="Send later"
+          onClose={() => setTiming(null)}
+          onSave={async (content, sendAt) => {
+            const saved = await attempt(
+              () =>
+                call('/later', {
+                  method: 'POST',
+                  body: { room, content, sendAt },
+                }),
+              `Goes out ${inSentence(sendAt)}`,
+            );
+            // The text moved there; a picture stays for the next message.
+            if (saved) change('');
+            return saved;
+          }}
+        />
+      )}
+      {timing === 'list' && waiting.length > 0 && (
+        <Dialog title="To be sent later" onClose={() => setTiming(null)}>
+          <LaterList items={waiting} />
+        </Dialog>
+      )}
       {asking && (
         <PollDialog
           title={title}

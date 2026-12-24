@@ -15,6 +15,7 @@ import { showNotification } from './desktop-notifications';
 import { isDirect, keptFirst, preview } from './messages';
 import { useSession, type Session } from './session';
 import type {
+  LaterMessage,
   Message,
   NewPoll,
   Notice,
@@ -46,6 +47,8 @@ interface ChatContext {
   attached: Map<string, Attachment>;
   /** Ids of the messages you saved. */
   saved: Set<string>;
+  /** Your messages that are sent later, soonest first. */
+  later: LaterMessage[];
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
   /** The conversation that was open last, to come back to. */
@@ -119,6 +122,7 @@ export function ChatProvider({
   const [drafts] = useState(() => new Map<string, string>());
   const [attached] = useState(() => new Map<string, Attachment>());
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
+  const [later, setLater] = useState<LaterMessage[]>([]);
   const [forms] = useState(() => new Map<string, object>());
   const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
@@ -173,12 +177,20 @@ export function ChatProvider({
       .catch(() => {});
   }, [call]);
 
+  const loadLater = useCallback(() => {
+    call<LaterMessage[]>('/later')
+      .then(setLater)
+      .catch(() => {});
+  }, [call]);
+
   const markRead = useCallback((name: string) => {
     heard.current++;
     setRooms((list) =>
-      list?.some((room) => room.name === name && room.unread)
+      list?.some((r) => r.name === name && (r.unread || r.marked))
         ? list.map((room) =>
-            room.name === name ? { ...room, unread: 0, mentions: 0 } : room,
+            room.name === name
+              ? { ...room, unread: 0, mentions: 0, marked: false }
+              : room,
           )
         : list,
     );
@@ -201,6 +213,7 @@ export function ChatProvider({
       setConnection((n) => n + 1);
       loadRooms();
       loadInbox();
+      loadLater();
       call<string[]>('/saved/ids')
         .then((ids) => setSaved(new Set(ids)))
         .catch(() => {});
@@ -227,6 +240,11 @@ export function ChatProvider({
       reload = window.setTimeout(loadRooms, 80);
     };
     socket.on('rooms', loadSoon);
+    socket.on('messages:gone', loadSoon);
+    socket.on('later', ({ problem }: { problem?: string }) => {
+      loadLater();
+      if (problem) toast(`A message for later was not sent. ${problem}`, true);
+    });
     for (const event of ['room', 'message:update', 'room:update', 'online']) {
       socket.on(event, () => heard.current++);
     }
@@ -240,7 +258,8 @@ export function ChatProvider({
         setRooms((list) => {
           const old = list?.find((r) => r.name === name);
           if (!list || !old) return list;
-          const names = lastMessage.mentions.includes(me);
+          const names =
+            lastMessage.mentions.includes(me) || lastMessage.everyone;
           return keptFirst([
             {
               ...old,
@@ -336,6 +355,7 @@ export function ChatProvider({
     call,
     loadRooms,
     loadInbox,
+    loadLater,
     markRead,
     signOut,
     setUser,
@@ -480,6 +500,7 @@ export function ChatProvider({
       drafts,
       attached,
       saved,
+      later,
       forms,
       lastChat,
       setLastChat,
@@ -504,6 +525,7 @@ export function ChatProvider({
       drafts,
       attached,
       saved,
+      later,
       forms,
       lastChat,
       setLastChat,

@@ -1,31 +1,53 @@
 import {
   BellOff,
+  EllipsisVertical,
   Lock,
+  Mail,
+  MailOpen,
   Pin,
   PinOff,
   Plus,
   Search,
   SquarePen,
+  type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { shortTime } from '../lib/dates';
-import { preview, titleOf } from '../lib/messages';
-import type { RoomSummary } from '../lib/types';
+import { preview, snippet, titleOf } from '../lib/messages';
+import { placeNextTo } from '../lib/placeNextTo';
+import type { MessageInChat, RoomSummary } from '../lib/types';
+import { useDebounced } from '../lib/useDebounced';
+import { useListActions } from '../lib/useListActions';
+import { useLoad } from '../lib/useLoad';
+import { useMinute } from '../lib/useMinute';
 import Avatar from './Avatar';
 import CreateRoomDialog from './CreateRoomDialog';
+import Dialog from './Dialog';
 import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
 import RoomTile from './RoomTile';
-import { useKeepOnTop } from '../lib/useKeepOnTop';
-import { useMinute } from '../lib/useMinute';
+
+export const SEARCH_ID = 'search-chats';
+const KEPT = 'search chats';
 
 export default function RoomList({ current }: { current?: string }) {
-  const { me, rooms, roomsError, loadRooms } = useChat();
+  const { me, rooms, roomsError, loadRooms, forms } = useChat();
+  const { state } = useLocation() as { state: { search?: boolean } | null };
   useMinute();
-  const keepOnTop = useKeepOnTop();
-  const [text, setText] = useState('');
+  // Kept while you look at a message that was found, to go on with the next one.
+  const [text, setTextNow] = useState(
+    () => (forms.get(KEPT) as { text: string } | undefined)?.text ?? '',
+  );
+  const setText = (next: string) => {
+    forms.set(KEPT, { text: next });
+    setTextNow(next);
+  };
+  const [menu, setMenu] = useState<{
+    room: RoomSummary;
+    at: DOMRect;
+  } | null>(null);
   const [creating, setCreating] = useState(false);
   const [writing, setWriting] = useState(false);
   const wanted = text.trim().toLowerCase().replace(/^[#@]/, '');
@@ -70,12 +92,16 @@ export default function RoomList({ current }: { current?: string }) {
               className="text-soft pointer-events-none absolute top-3.5 left-3.5"
             />
             <input
+              id={SEARCH_ID}
               type="search"
               className="field pl-10"
+              autoFocus={state?.search}
+              aria-keyshortcuts="Control+K Meta+K"
+              title="Ctrl+K"
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Search your chats"
-              aria-label="Search your chats"
+              placeholder="Search chats and messages"
+              aria-label="Search chats and messages"
               maxLength={60}
               autoComplete="off"
             />
@@ -138,26 +164,137 @@ export default function RoomList({ current }: { current?: string }) {
               />
               {/* On a phone this is in the details of the chat. */}
               <button
-                className={`bg-raised shadow-float absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-xl opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden`}
-                aria-label={
-                  room.top
-                    ? `Stop keeping ${titleOf(room)} at the top`
-                    : `Keep ${titleOf(room)} at the top`
+                className={`bg-raised shadow-float absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-xl transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden ${menu?.room.name === room.name ? '' : 'opacity-0'}`}
+                aria-label={`Actions for ${titleOf(room)}`}
+                aria-haspopup="dialog"
+                onClick={(event) =>
+                  setMenu({
+                    room,
+                    at: event.currentTarget.getBoundingClientRect(),
+                  })
                 }
-                title={
-                  room.top ? 'No longer keep at the top' : 'Keep at the top'
-                }
-                onClick={() => void keepOnTop(room, !room.top)}
               >
-                {room.top ? <PinOff size={17} /> : <Pin size={17} />}
+                <EllipsisVertical size={18} />
               </button>
             </li>
           ))}
         </ul>
+        {text.trim().length > 1 && <FoundMessages text={text.trim()} />}
       </div>
+      {menu && (
+        <ChatMenu room={menu.room} at={menu.at} onClose={() => setMenu(null)} />
+      )}
       {creating && <CreateRoomDialog onClose={() => setCreating(false)} />}
       {writing && <NewMessageDialog onClose={() => setWriting(false)} />}
     </section>
+  );
+}
+
+/** Messages with this text, from all your chats. */
+function FoundMessages({ text }: { text: string }) {
+  const { me } = useChat();
+  const query = useDebounced(text);
+  const { data, error, reload } = useLoad<MessageInChat[]>(
+    query.length > 1 ? `/search?q=${encodeURIComponent(query)}` : null,
+  );
+  return (
+    <section aria-label="Messages found" className="mt-4">
+      <h2 className="px-2 font-bold">Messages</h2>
+      {error && (
+        <div className="px-2">
+          <Problem text={error} onRetry={reload} />
+        </div>
+      )}
+      <p role="status" className="text-soft px-2 text-sm">
+        {error
+          ? ''
+          : !data
+            ? 'Searching…'
+            : data.length
+              ? `${data.length} found, newest first`
+              : 'No messages with that text.'}
+      </p>
+      <ul className="mt-1">
+        {data?.map(({ message, room }) => {
+          const part = snippet(preview(message), query);
+          return (
+            <li key={message._id}>
+              <Link
+                to={`/chat/${room.name}`}
+                state={{ came: true, jump: message._id }}
+                className="hover:bg-field block rounded-xl px-2 py-2"
+              >
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate font-semibold">
+                    {titleOf(room)}
+                  </span>
+                  <time
+                    className="text-soft shrink-0 text-xs"
+                    dateTime={message.createdAt}
+                  >
+                    {shortTime(message.createdAt)}
+                  </time>
+                </span>
+                <span
+                  dir="auto"
+                  className="text-soft line-clamp-2 text-sm wrap-anywhere"
+                >
+                  {message.sender === me.username
+                    ? 'You: '
+                    : !room.person && `${message.name}: `}
+                  {part.before}
+                  <mark className="text-ink bg-transparent font-bold">
+                    {part.match}
+                  </mark>
+                  {part.after}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function ChatMenu({
+  room,
+  at,
+  onClose,
+}: {
+  room: RoomSummary;
+  at: DOMRect;
+  onClose: () => void;
+}) {
+  const { keepOnTop, markRead, markUnread } = useListActions();
+  const isNew = room.unread > 0 || room.marked;
+  const item = (Icon: LucideIcon, words: string, act: () => Promise<void>) => (
+    <button
+      className="button-plain w-full md:min-h-9"
+      onClick={() => {
+        onClose();
+        void act();
+      }}
+    >
+      <Icon size={18} aria-hidden="true" /> {words}
+    </button>
+  );
+  return (
+    <Dialog
+      look="menu"
+      title={`Actions for ${titleOf(room)}`}
+      style={placeNextTo(at, 0)}
+      onClose={onClose}
+    >
+      {room.top
+        ? item(PinOff, 'No longer keep at the top', () =>
+            keepOnTop(room, false),
+          )
+        : item(Pin, 'Keep at the top', () => keepOnTop(room, true))}
+      {isNew
+        ? item(MailOpen, 'Mark as read', () => markRead(room))
+        : item(Mail, 'Mark as unread', () => markUnread(room))}
+    </Dialog>
   );
 }
 
@@ -181,7 +318,7 @@ function RoomLink({
   open: boolean;
   onOpen: () => void;
 }) {
-  const { name, person, lastMessage, unread, mentions, online } = room;
+  const { name, person, lastMessage, unread, marked, mentions, online } = room;
   // A quiet room still counts, but does not shout.
   const loud = room.notify === 'all' || mentions > 0;
   return (
@@ -209,7 +346,7 @@ function RoomLink({
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
           <span
-            className={`truncate ${unread ? 'font-extrabold' : 'font-semibold'}`}
+            className={`truncate ${unread || marked ? 'font-extrabold' : 'font-semibold'}`}
           >
             {titleOf(room)}
           </span>
@@ -249,6 +386,11 @@ function RoomLink({
           {online > (person ? 1 : 0) && (
             <span className="sr-only">
               , {person ? 'online' : `${online} online`}
+            </span>
+          )}
+          {marked && !unread && (
+            <span className="bg-accent mr-1 ml-auto size-3 shrink-0 rounded-full">
+              <span className="sr-only">Marked as unread</span>
             </span>
           )}
           {unread > 0 && (

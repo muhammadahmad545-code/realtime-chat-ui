@@ -49,12 +49,16 @@ export interface Message {
   forwarded: boolean;
   replyTo: Quote | null;
   mentions: string[];
+  /** Written for everyone in the room, with @everyone. */
+  everyone: boolean;
   reactions: { emoji: string; users: string[] }[];
   clientId: string | null;
   createdAt: string;
   editedAt: string | null;
   deleted: boolean;
   pinned: boolean;
+  /** When it disappears by itself. */
+  expiresAt: string | null;
 }
 
 export type Role = 'member' | 'admin' | 'owner';
@@ -68,6 +72,8 @@ export interface RoomInfo {
   capacity: number;
   memberCount: number;
   createdAt: string;
+  /** New messages disappear after this many hours. 0 keeps them. */
+  keepHours: number;
   /** The other person, when this is a direct conversation. */
   person: User | null;
 }
@@ -83,6 +89,8 @@ export interface RoomSummary extends RoomInfo, Membership {
   online: number;
   lastMessage: Message | null;
   unread: number;
+  /** You marked it as unread, to come back to it. */
+  marked: boolean;
   mentions: number;
 }
 export interface FoundRoom extends RoomInfo {
@@ -102,10 +110,24 @@ export interface RoomDetails extends RoomInfo, Membership {
   blocked: boolean;
 }
 
-/** A message you keep to find it again, and the chat it is in. */
-export interface SavedMessage {
+/** What is needed to name a chat. */
+export interface ChatName {
+  name: string;
+  person: User | null;
+}
+/** A message from any of your chats: one you saved or searched for. */
+export interface MessageInChat {
   message: Message;
-  room: { name: string; person: User | null };
+  room: ChatName;
+}
+/** A message of yours that is sent at a later time. */
+export interface LaterMessage {
+  _id: string;
+  room: ChatName;
+  content: string;
+  sendAt: string;
+  /** Why it could not be sent. */
+  problem: string | null;
 }
 
 export interface Notice {

@@ -124,7 +124,9 @@ test('a search is still there when you come back', async ({ page }) => {
 
   // The list of chats is whole again after opening what was found.
   await page.goto('/');
-  const chats = page.getByRole('searchbox', { name: 'Search your chats' });
+  const chats = page.getByRole('searchbox', {
+    name: 'Search chats and messages',
+  });
   await chats.fill(room);
   await roomLink(page, room).click();
   await expect(chats).toHaveValue('');

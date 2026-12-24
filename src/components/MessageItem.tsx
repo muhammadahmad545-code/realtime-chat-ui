@@ -9,11 +9,12 @@ import {
   Mic,
   Pin,
   Reply,
+  Timer,
 } from 'lucide-react';
 import { memo, useState } from 'react';
 import { imageUrl } from '../lib/api';
-import { clockTime } from '../lib/dates';
-import { listNames, plainText } from '../lib/messages';
+import { clockTime, inSentence } from '../lib/dates';
+import { EVERYONE, listNames, plainText } from '../lib/messages';
 import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
@@ -177,7 +178,11 @@ export default memo(function MessageItem(props: Props) {
                 >
                   <MessageText
                     text={content}
-                    mentions={message.mentions}
+                    mentions={
+                      message.everyone
+                        ? [...message.mentions, EVERYONE]
+                        : message.mentions
+                    }
                     me={me}
                     onPerson={actions.profile}
                   />
@@ -272,6 +277,14 @@ export default memo(function MessageItem(props: Props) {
               <time dateTime={message.createdAt}>
                 {clockTime(message.createdAt)}
               </time>
+            )}
+            {last && message.expiresAt && (
+              <span title={`Disappears ${inSentence(message.expiresAt)}`}>
+                <Timer size={13} aria-hidden="true" />
+                <span className="sr-only">
+                  Disappears {inSentence(message.expiresAt)}
+                </span>
+              </span>
             )}
             {mine && last && !message.deleted && (
               <span className="flex items-center gap-1" title={props.seenText}>

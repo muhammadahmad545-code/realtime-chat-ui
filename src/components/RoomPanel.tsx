@@ -12,17 +12,20 @@ import DirectAbout from './DirectAbout';
 import InviteSection from './InviteSection';
 import Problem from './Problem';
 import RoomSettings from './RoomSettings';
+import SharedThings from './SharedThings';
 
-export type PanelName = 'people' | 'pins' | 'search' | 'about';
+export type PanelName = 'people' | 'pins' | 'shared' | 'search' | 'about';
 const TABS: [PanelName, string][] = [
   ['people', 'People'],
   ['pins', 'Pinned'],
+  ['shared', 'Shared'],
   ['search', 'Search'],
   ['about', 'Room'],
 ];
 const DIRECT_TABS: [PanelName, string][] = [
   ['about', 'About'],
   ['pins', 'Pinned'],
+  ['shared', 'Shared'],
   ['search', 'Search'],
 ];
 const RANK = { owner: 0, admin: 1, member: 2 };
@@ -76,7 +79,7 @@ export default function RoomPanel({
           <button
             key={name}
             aria-pressed={panel === name}
-            className={`min-h-11 flex-1 rounded-xl px-1.5 text-sm font-semibold transition-colors ${panel === name ? 'bg-tint' : 'text-soft hover:bg-field'}`}
+            className={`min-h-11 flex-1 rounded-xl px-1 text-sm font-semibold transition-colors max-[23rem]:px-0 max-[23rem]:text-xs ${panel === name ? 'bg-tint' : 'text-soft hover:bg-field'}`}
             onClick={() => onPanel(name)}
           >
             {text}
@@ -99,6 +102,9 @@ export default function RoomPanel({
           <People room={room} me={me} onPerson={onPerson} />
         )}
         {panel === 'pins' && <Pins room={room.name} onJump={onJump} />}
+        {panel === 'shared' && (
+          <SharedThings room={room.name} onJump={onJump} />
+        )}
         {panel === 'search' && (
           <SearchMessages
             room={room.name}
@@ -235,7 +241,7 @@ function Pins({
   onJump: (id: string) => void;
 }) {
   const { data, error, reload } = useLoad<Message[]>(`/rooms/${room}/pins`, {
-    events: ['message:update'],
+    events: ['message:update', 'messages:gone'],
   });
 
   if (error) return <Problem text={error} onRetry={reload} />;

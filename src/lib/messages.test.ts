@@ -4,6 +4,8 @@ import {
   canEdit,
   catchUp,
   keptFirst,
+  snippet,
+  withoutGone,
   listNames,
   mentionAt,
   mergeMessages,
@@ -32,6 +34,8 @@ const message = (id: number, values: Partial<Message> = {}): Message => ({
   forwarded: false,
   replyTo: null,
   mentions: [],
+  everyone: false,
+  expiresAt: null,
   reactions: [],
   clientId: null,
   editedAt: null,
@@ -284,6 +288,34 @@ describe('text styles', () => {
     expect(canEdit(message(1, { poll }))).toBe(false);
     expect(canEdit(message(1))).toBe(true);
   });
+});
+
+it('takes out messages that disappeared, also from quotes', () => {
+  const quoted = message(1);
+  const list = [
+    quoted,
+    message(2, { replyTo: { ...quoted, deleted: false } as never }),
+    message(3),
+  ];
+  const left = withoutGone(list, ['0001', '0009']);
+  expect(left.map((m) => m._id)).toEqual(['0002', '0003']);
+  expect(left[0]!.replyTo).toBeNull();
+  expect(left[1]).toBe(list[2]);
+});
+
+it('shows the part of a text that was searched for', () => {
+  expect(snippet('Bring the Key', 'key')).toEqual({
+    before: 'Bring the ',
+    match: 'Key',
+    after: '',
+  });
+  const long = `${'word '.repeat(30)}key is here`;
+  const part = snippet(long, 'KEY');
+  expect(part.before).toMatch(/^… (word )+$/);
+  expect(part.before.length).toBeLessThan(40);
+  expect(part.after).toBe(' is here');
+  expect(snippet(`${'x'.repeat(90)}key`, 'key').match).toBe('key');
+  expect(snippet('nothing', 'key').before).toBe('nothing');
 });
 
 it('chats kept on top come first, the rest stays in order', () => {

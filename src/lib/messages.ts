@@ -1,11 +1,11 @@
 import { duration } from './dates';
-import type { FoundRoom, Message, RoomSummary, User } from './types';
+import type { ChatName, FoundRoom, Message, RoomSummary } from './types';
 
 /** A conversation between two people is a room whose name starts like this. */
 export const isDirect = (room: string) => room.startsWith('dm.');
 
 /** What to call a room or a conversation. */
-export const titleOf = (room: { name: string; person: User | null }) =>
+export const titleOf = (room: ChatName) =>
   room.person ? room.person.name : `#${room.name}`;
 
 /** The sender of messages whose account is gone. */
@@ -62,6 +62,45 @@ export function applyUpdate(list: Message[], changed: Message): Message[] {
       },
     };
   });
+}
+
+/** Takes out messages that disappeared, also where others quote them. */
+export function withoutGone(list: Message[], ids: string[]): Message[] {
+  const gone = new Set(ids);
+  return list
+    .filter((message) => !gone.has(message._id))
+    .map((message) =>
+      message.replyTo && gone.has(message.replyTo._id)
+        ? { ...message, replyTo: null }
+        : message,
+    );
+}
+
+/** How long messages may stay, by hours. */
+export const KEEP_TIMES: Record<number, string> = {
+  24: 'one day',
+  168: '7 days',
+  720: '30 days',
+};
+
+/** Stands for all people of a room after an @. */
+export const EVERYONE = 'everyone';
+
+const LEAD = 30;
+
+/** The part of a text around what was searched for, split so that it can be marked. */
+export function snippet(text: string, wanted: string) {
+  const at = text.toLowerCase().indexOf(wanted.toLowerCase());
+  if (at < 0 || !wanted) return { before: text, match: '', after: '' };
+  const end = at + wanted.length;
+  // Start at a word, not in the middle of one.
+  const from = at > LEAD ? text.indexOf(' ', at - LEAD) + 1 : 0;
+  const start = from > at ? at : from;
+  return {
+    before: (start ? '… ' : '') + text.slice(start, at),
+    match: text.slice(at, end),
+    after: text.slice(end),
+  };
 }
 
 const GROUP_MS = 5 * 60_000;

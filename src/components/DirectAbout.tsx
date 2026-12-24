@@ -8,7 +8,8 @@ import type { Profile, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
-import KeepOnTop from './KeepOnTop';
+import ListChoices from './ListChoices';
+import TimerChoice from './TimerChoice';
 
 /** Who you are writing with, and your choices for this conversation. */
 export default function DirectAbout({
@@ -73,7 +74,7 @@ export default function DirectAbout({
           </p>
         )}
       </section>
-      <KeepOnTop room={room} />
+      <ListChoices room={room} />
       {!gone && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input
@@ -90,6 +91,7 @@ export default function DirectAbout({
           </span>
         </label>
       )}
+      {!gone && !room.blocked && <TimerChoice room={room} />}
       <section className="border-line space-y-2 border-t pt-4">
         <button className="button-quiet w-full" onClick={() => void hide()}>
           Hide this conversation

@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { splitText, type TextPart } from '../lib/messages';
+import { EVERYONE, splitText, type TextPart } from '../lib/messages';
 
 /** A message with links, names and styles. Nothing in it is ever treated as HTML. */
 export default function MessageText({
@@ -24,6 +24,13 @@ export default function MessageText({
         >
           {part.text}
         </a>
+      );
+    }
+    if (part.mention === EVERYONE) {
+      return (
+        <span className="bg-accent text-on-accent rounded px-1 font-semibold">
+          {part.text}
+        </span>
       );
     }
     if (part.mention) {
