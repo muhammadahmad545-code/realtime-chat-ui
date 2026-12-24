@@ -52,7 +52,8 @@ function problem(response: Response, data: unknown): string {
     return 'Something went wrong on the server. Please try again.';
   }
   const message = (data as { message?: string | string[] } | null)?.message;
-  if (response.status === 429 && !String(message).includes('messages')) {
+  // Our own limits explain themselves; the general one does not.
+  if (response.status === 429 && /Throttler/.test(String(message))) {
     return 'Too many tries. Please wait a few minutes.';
   }
   return (

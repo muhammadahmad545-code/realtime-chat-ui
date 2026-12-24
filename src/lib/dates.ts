@@ -28,3 +28,19 @@ export function shortTime(iso: string): string {
   if (ago < 7) return date.toLocaleDateString([], { weekday: 'short' });
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
+
+/** "5 min ago", for lists where the age matters more than the hour. */
+export function timeAgo(iso: string): string {
+  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return shortTime(iso);
+}
+
+export const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString([], {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });

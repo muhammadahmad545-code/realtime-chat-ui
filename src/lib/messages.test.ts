@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyUpdate,
   catchUp,
   listNames,
+  mentionAt,
   mergeMessages,
   seenBy,
   splitLinks,
+  splitText,
   toRoomName,
   toRows,
 } from './messages';
@@ -14,10 +17,17 @@ const message = (id: number, values: Partial<Message> = {}): Message => ({
   _id: String(id).padStart(4, '0'),
   room: 'r',
   sender: 'ann',
+  name: 'Ann',
   avatar: null,
   content: `${id}`,
   image: null,
+  replyTo: null,
+  mentions: [],
+  reactions: [],
   clientId: null,
+  editedAt: null,
+  deleted: false,
+  pinned: false,
   createdAt: new Date(2026, 0, 5, 12, id).toISOString(),
   ...values,
 });
@@ -128,5 +138,53 @@ describe('links', () => {
 
   it('never links to code', () => {
     expect(links('javascript:alert(1) data:text/html,x')).toEqual([]);
+  });
+});
+
+describe('changed messages', () => {
+  it('replaces the message and the quotes of it', () => {
+    const quote = {
+      _id: '0001',
+      sender: 'ann',
+      name: 'Ann',
+      content: '1',
+      hasImage: false,
+      deleted: false,
+    };
+    const list = [message(1), message(2, { replyTo: quote }), message(3)];
+    const result = applyUpdate(
+      list,
+      message(1, { content: '', deleted: true }),
+    );
+    expect(result[0]!.deleted).toBe(true);
+    expect(result[1]!.replyTo).toMatchObject({ content: '', deleted: true });
+    expect(result[2]).toBe(list[2]);
+  });
+});
+
+describe('mentions', () => {
+  it('marks only people who were really mentioned', () => {
+    expect(splitText('hi @Ann, not @bob', ['ann'])).toEqual([
+      { text: 'hi ' },
+      { text: '@Ann', mention: 'ann' },
+      { text: ', not @bob' },
+    ]);
+  });
+  it('does not mix up similar names, addresses or links', () => {
+    expect(splitText('@ann-b @ann', ['ann', 'ann-b'])).toEqual([
+      { text: '@ann-b', mention: 'ann-b' },
+      { text: ' ' },
+      { text: '@ann', mention: 'ann' },
+    ]);
+    expect(splitText('me@ann', ['ann'])).toEqual([{ text: 'me@ann' }]);
+    const link = splitText('https://a.com/@ann', ['ann']);
+    expect(link).toHaveLength(1);
+    expect(link[0]!.href).toBeTruthy();
+  });
+  it('finds the name being typed before the cursor', () => {
+    expect(mentionAt('hey @an', 7)).toBe('an');
+    expect(mentionAt('@', 1)).toBe('');
+    expect(mentionAt('hey @an more', 12)).toBeNull();
+    expect(mentionAt('mail@an', 7)).toBeNull();
   });
 });

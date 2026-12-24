@@ -9,20 +9,11 @@
     <title>Realtime Chat</title>
     <meta
       name="description"
-      content="Group chat rooms with live messages, pictures, typing and read receipts."
+      content="Open a room and talk. Public and private chat rooms with live messages, pictures, reactions and read receipts. No email address needed."
     />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <meta name="theme-color" content="#0d4a50" />
-    <script>
-      // Set the theme before the first paint, so dark mode never flashes white.
-      try {
-        const saved = localStorage.getItem('realtime-chat.theme');
-        const dark = saved
-          ? saved === 'dark'
-          : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.classList.toggle('dark', dark);
-      } catch {}
-    </script>
+    <meta name="theme-color" content="#062a2e" />
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

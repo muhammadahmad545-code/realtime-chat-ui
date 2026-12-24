@@ -8,44 +8,68 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
+import { showNotification } from './desktop-notifications';
 import { useSession, type Session } from './session';
 import type {
   Message,
+  Notice,
   OutgoingMessage,
   Picture,
+  Profile,
+  Quote,
+  RoomInfo,
   RoomSummary,
-  User,
 } from './types';
+import { useUi } from './ui';
+
+export type RemovedReason = 'left' | 'removed' | 'banned' | 'deleted';
 
 interface ChatContext {
-  me: User;
+  me: Profile;
   socket: Socket;
   connected: boolean;
   /** Goes up on every (re)connect, so rooms know when to join again. */
   connection: number;
   rooms: RoomSummary[] | null;
   roomsError: string;
+  inbox: { items: Notice[]; unread: number } | null;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
-  call: <T>(
-    path: string,
-    options?: { method?: string; body?: object; signal?: AbortSignal },
-  ) => Promise<T>;
+  call: Call;
   loadRooms: () => void;
+  loadInbox: () => void;
   markRead: (room: string) => void;
-  /** Tells the list which room is on screen, so it is not counted as unread. */
-  setOpenRoom: (room: string | null) => void;
-  send: (room: string, content: string, picture?: Picture) => void;
+  /** The room whose newest messages are on screen right now, so they do not count as unread. */
+  setReading: (room: string | null) => void;
+  send: (message: NewMessage) => void;
   retry: (clientId: string) => void;
   discard: (clientId: string) => void;
 }
+export type Call = <T = void>(
+  path: string,
+  options?: { method?: string; body?: object; signal?: AbortSignal },
+) => Promise<T>;
+export interface NewMessage {
+  room: string;
+  content: string;
+  picture?: Picture;
+  replyTo?: Quote;
+}
 
 const Context = createContext<ChatContext | null>(null);
+const SEND_TIMEOUT_MS = 45_000;
 const SESSION_ENDED = 'Your sign-in has ended. Please sign in again.';
+const REMOVED: Record<RemovedReason, string> = {
+  left: '',
+  removed: 'You were removed from',
+  banned: 'You were removed for good from',
+  deleted: 'The owner deleted',
+};
 
-/** The live connection and everything shared between the room list and the open room. */
+/** The live connection and everything the pages share. */
 export function ChatProvider({
   session,
   children,
@@ -54,25 +78,37 @@ export function ChatProvider({
   children: ReactNode;
 }) {
   const { signOut, setUser } = useSession();
+  const { toast } = useUi();
+  // The router makes a new function for every page, and the connection must outlive pages.
+  const navigateNow = useNavigate();
+  const navigateRef = useRef(navigateNow);
+  useEffect(() => {
+    navigateRef.current = navigateNow;
+  }, [navigateNow]);
   const { token, user: me } = session;
   const [connected, setConnected] = useState(false);
   const [connection, setConnection] = useState(0);
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [roomsError, setRoomsError] = useState('');
+  const [inbox, setInbox] = useState<ChatContext['inbox']>(null);
   const [outbox, setOutbox] = useState<OutgoingMessage[]>([]);
   const [drafts] = useState(() => new Map<string, string>());
-  const openRoom = useRef<string | null>(null);
+  const reading = useRef<string | null>(null);
+  const roomsNow = useRef(rooms);
+  useEffect(() => {
+    roomsNow.current = rooms;
+  }, [rooms]);
   const [socket] = useState(() =>
     io(API_URL, { auth: { token }, autoConnect: false }),
   );
 
-  const call: ChatContext['call'] = useCallback(
+  const call: Call = useCallback(
     async (path, options) => {
       try {
         return await request(path, { ...options, token });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
-          signOut(SESSION_ENDED);
+          signOut({ notice: SESSION_ENDED });
         }
         throw error;
       }
@@ -89,12 +125,44 @@ export function ChatProvider({
       .catch((error: Error) => setRoomsError(error.message));
   }, [call]);
 
+  const loadInbox = useCallback(() => {
+    // The number is only an extra: without it the page itself shows the problem.
+    call<NonNullable<ChatContext['inbox']>>('/notifications')
+      .then(setInbox)
+      .catch(() => {});
+  }, [call]);
+
+  const markRead = useCallback((name: string) => {
+    setRooms((list) =>
+      list?.some((room) => room.name === name && room.unread)
+        ? list.map((room) =>
+            room.name === name ? { ...room, unread: 0, mentions: 0 } : room,
+          )
+        : list,
+    );
+  }, []);
+
   useEffect(() => {
     const me = session.user.username;
+    const patchRoom = (name: string, change: Partial<RoomSummary>) =>
+      setRooms(
+        (list) =>
+          list?.map((room) =>
+            room.name === name ? { ...room, ...change } : room,
+          ) ?? null,
+      );
+    const open = (room: string) => navigateRef.current(`/chat/${room}`);
+    let reload = 0;
+
     socket.on('connect', () => {
       setConnected(true);
       setConnection((n) => n + 1);
       loadRooms();
+      loadInbox();
+      // It may have been changed on another device in the meantime.
+      call<Profile>('/auth/me')
+        .then(setUser)
+        .catch(() => {});
     });
     socket.on('disconnect', (reason) => {
       setConnected(false);
@@ -102,124 +170,214 @@ export function ChatProvider({
       if (reason === 'io server disconnect') socket.connect();
     });
     socket.on('connect_error', (error) => {
-      if (error.message === 'unauthorized') signOut(SESSION_ENDED);
+      if (error.message === 'unauthorized') signOut({ notice: SESSION_ENDED });
       else if (!socket.connected) {
         setRoomsError('Cannot reach the server. Trying again…');
       }
     });
+
+    // Several changes at the same moment need only one request.
+    socket.on('rooms', () => {
+      clearTimeout(reload);
+      reload = window.setTimeout(loadRooms, 80);
+    });
     socket.on(
       'room',
-      (update: { name: string; lastMessage: Message; online: number }) => {
+      ({ name, lastMessage }: { name: string; lastMessage: Message }) => {
+        const room = roomsNow.current?.find((r) => r.name === name);
+        const isNew = lastMessage.sender !== me && reading.current !== name;
         setRooms((list) => {
-          const old = list?.find((room) => room.name === update.name);
-          const isNew =
-            update.lastMessage.sender !== me &&
-            openRoom.current !== update.name;
+          const old = list?.find((r) => r.name === name);
+          if (!list || !old) return list;
+          const names = lastMessage.mentions.includes(me);
           return [
             {
-              ...update,
-              opened: old?.opened ?? false,
-              unread: (old?.unread ?? 0) + (old?.opened && isNew ? 1 : 0),
+              ...old,
+              lastMessage,
+              unread: old.unread + (isNew ? 1 : 0),
+              mentions: old.mentions + (isNew && names ? 1 : 0),
             },
-            ...(list ?? []).filter((room) => room !== old),
+            ...list.filter((r) => r !== old),
           ];
         });
+        if (isNew && room?.notify === 'all') {
+          showNotification(
+            `${lastMessage.name} in #${name}`,
+            lastMessage.content || 'Sent a picture',
+            `room-${name}`,
+            () => open(name),
+          );
+        }
       },
     );
+    socket.on('message:update', (message: Message) => {
+      setRooms(
+        (list) =>
+          list?.map((room) =>
+            room.lastMessage?._id === message._id
+              ? { ...room, lastMessage: message }
+              : room,
+          ) ?? null,
+      );
+    });
+    socket.on('room:update', (info: RoomInfo) => patchRoom(info.name, info));
+    socket.on('online', ({ room, count }: { room: string; count: number }) =>
+      patchRoom(room, { online: count }),
+    );
+    socket.on('read', ({ room }: { room: string }) => markRead(room));
     socket.on(
-      'online',
-      ({ room, online }: { room: string; online: number }) => {
-        setRooms(
-          (list) =>
-            list?.map((r) => (r.name === room ? { ...r, online } : r)) ?? null,
-        );
+      'removed',
+      ({ room, reason }: { room: string; reason: RemovedReason }) => {
+        setRooms((list) => list?.filter((r) => r.name !== room) ?? null);
+        loadInbox();
+        if (REMOVED[reason]) toast(`${REMOVED[reason]} #${room}`);
       },
     );
-    socket.on('profile', (user: User) => {
+
+    socket.on('notification', (notice: Notice) => {
+      setInbox((old) => ({
+        items: [notice, ...(old?.items ?? [])],
+        unread: (old?.unread ?? 0) + 1,
+      }));
+      const { type, room, from } = notice;
+      const loud = roomsNow.current?.find((r) => r.name === room)?.notify;
+      // With "all" the message itself was already shown.
+      if (loud === 'all' && type !== 'report') return;
+      if (reading.current === room) return;
+      showNotification(
+        type === 'invite'
+          ? `${from.name} invites you to #${room}`
+          : type === 'report'
+            ? `${from.name} reported a message in #${room}`
+            : `${from.name} in #${room}`,
+        notice.text,
+        `notice-${notice._id}`,
+        () => (type === 'invite' ? navigateRef.current('/inbox') : open(room)),
+      );
+    });
+    socket.on('notifications', loadInbox);
+    socket.on('profile', (user: Profile) => {
       // Also reaches your own other tabs and devices.
       if (user.username === me) setUser(user);
     });
     socket.connect();
     return () => {
+      clearTimeout(reload);
       socket.off();
       socket.disconnect();
     };
-  }, [socket, session.user.username, loadRooms, signOut, setUser]);
+  }, [
+    socket,
+    session.user.username,
+    call,
+    loadRooms,
+    loadInbox,
+    markRead,
+    signOut,
+    setUser,
+    toast,
+  ]);
 
-  const markRead = useCallback((name: string) => {
-    setRooms((list) => {
-      const room = list?.find((r) => r.name === name);
-      if (!list || !room || (room.opened && !room.unread)) return list;
-      return list.map((r) =>
-        r === room ? { ...r, opened: true, unread: 0 } : r,
-      );
-    });
+  const setReading = useCallback((room: string | null) => {
+    reading.current = room;
   }, []);
 
-  const setOpenRoom = useCallback((room: string | null) => {
-    openRoom.current = room;
-  }, []);
-
+  /** One after the other, so they arrive in the order they were written. */
+  const queue = useRef(Promise.resolve());
   const deliver = useCallback(
-    async (item: OutgoingMessage) => {
+    (item: OutgoingMessage) => {
       const change = (values: Partial<OutgoingMessage>) =>
         setOutbox((list) =>
           list.map((o) =>
             o.clientId === item.clientId ? { ...o, ...values } : o,
           ),
         );
-      change({ error: undefined });
-      let { imageId } = item;
-      try {
+      const post = async () => {
+        const signal = AbortSignal.timeout(SEND_TIMEOUT_MS);
+        let { imageId } = item;
         if (item.picture && !imageId) {
           const form = new FormData();
           form.append('image', item.picture.blob, 'picture');
           const upload = await call<{ id: string }>('/chat/images', {
             method: 'POST',
             body: form,
+            signal,
           });
           imageId = upload.id;
           change({ imageId });
         }
         await call<Message>('/chat/send', {
           method: 'POST',
+          signal,
           body: {
             room: item.room,
             content: item.content,
             clientId: item.clientId,
+            replyTo: item.replyTo?._id,
             imageId,
             imageWidth: imageId && item.picture?.width,
             imageHeight: imageId && item.picture?.height,
           },
         });
-        // The room shows the saved copy, which arrives live or with the history.
-        setTimeout(() => {
-          setOutbox((list) => list.filter((o) => o.clientId !== item.clientId));
-          if (item.picture) URL.revokeObjectURL(item.picture.preview);
-        }, 3000);
-      } catch (error) {
-        const refused = error instanceof ApiError && error.status === 400;
-        change({
-          error: (error as Error).message,
-          // An uploaded picture is only kept for an hour; after a refusal, upload again.
-          ...(refused && { imageId: undefined }),
-        });
-      }
+      };
+
+      change({ error: undefined, offline: false });
+      queue.current = queue.current.then(post).then(
+        () => {
+          change({ sent: true });
+          // The room shows the saved copy, which arrives live or with the history.
+          setTimeout(() => {
+            setOutbox((list) =>
+              list.filter((o) => o.clientId !== item.clientId),
+            );
+            if (item.picture) URL.revokeObjectURL(item.picture.preview);
+          }, 3000);
+        },
+        (error: Error) => {
+          const answered = error instanceof ApiError && error.status > 0;
+          change({
+            error: answered
+              ? error.message
+              : 'It goes out by itself when you are back online.',
+            offline: !answered,
+            // An uploaded picture is only kept for an hour; after a refusal, upload again.
+            ...(answered && { imageId: undefined }),
+          });
+        },
+      );
     },
     [call],
   );
 
+  // Closing the page would lose what has not been sent, so the browser asks first.
+  const unsent = outbox.some((item) => !item.sent);
+  useEffect(() => {
+    if (!unsent) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsent]);
+
+  // Send what could not leave while there was no connection.
+  const outboxNow = useRef(outbox);
+  useEffect(() => {
+    outboxNow.current = outbox;
+  }, [outbox]);
+  useEffect(() => {
+    if (connection) {
+      outboxNow.current.filter((item) => item.offline).forEach(deliver);
+    }
+  }, [connection, deliver]);
+
   const send = useCallback(
-    (room: string, content: string, picture?: Picture) => {
+    (message: NewMessage) => {
       const item: OutgoingMessage = {
+        ...message,
         clientId: crypto.randomUUID(),
-        room,
-        content,
-        picture,
         createdAt: new Date().toISOString(),
       };
       setOutbox((list) => [...list, item]);
-      void deliver(item);
+      deliver(item);
     },
     [deliver],
   );
@@ -227,7 +385,7 @@ export function ChatProvider({
   const retry = useCallback(
     (clientId: string) => {
       const item = outbox.find((o) => o.clientId === clientId);
-      if (item) void deliver(item);
+      if (item) deliver(item);
     },
     [outbox, deliver],
   );
@@ -244,12 +402,14 @@ export function ChatProvider({
       connection,
       rooms,
       roomsError,
+      inbox,
       outbox,
       drafts,
       call,
       loadRooms,
+      loadInbox,
       markRead,
-      setOpenRoom,
+      setReading,
       send,
       retry,
       discard,
@@ -261,12 +421,14 @@ export function ChatProvider({
       connection,
       rooms,
       roomsError,
+      inbox,
       outbox,
       drafts,
       call,
       loadRooms,
+      loadInbox,
       markRead,
-      setOpenRoom,
+      setReading,
       send,
       retry,
       discard,

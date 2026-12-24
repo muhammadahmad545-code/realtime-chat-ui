@@ -24,6 +24,23 @@ export function catchUp(
     : { messages: latest, replaced: true };
 }
 
+/** Puts in the new version of a message, also where other messages quote it. */
+export function applyUpdate(list: Message[], changed: Message): Message[] {
+  return list.map((message) => {
+    if (message._id === changed._id) return changed;
+    if (message.replyTo?._id !== changed._id) return message;
+    return {
+      ...message,
+      replyTo: {
+        ...message.replyTo,
+        content: changed.content,
+        hasImage: !!changed.image,
+        deleted: changed.deleted,
+      },
+    };
+  });
+}
+
 const GROUP_MS = 5 * 60_000;
 
 export interface MessageRow {
@@ -42,6 +59,7 @@ export function toRows(messages: Message[]): MessageRow[] {
     !!a &&
     !!b &&
     a.sender === b.sender &&
+    !b.replyTo &&
     day(a) === day(b) &&
     Date.parse(b.createdAt) - Date.parse(a.createdAt) < GROUP_MS;
 
@@ -83,7 +101,43 @@ export function toRoomName(text: string): string {
     .replace(/-$/, '');
 }
 
-export type TextPart = { text: string; href?: string };
+export type TextPart = { text: string; href?: string; mention?: string };
+
+/** Splits a message into plain text, web links and the names of mentioned people. */
+export function splitText(text: string, mentions: string[] = []): TextPart[] {
+  const parts = splitLinks(text);
+  if (!mentions.length) return parts;
+  const names = mentions
+    // The longest first, so "@ann-b" is not read as "@ann".
+    .toSorted((a, b) => b.length - a.length)
+    .map((name) => name.replace(/[.]/g, '\\.'))
+    .join('|');
+  const pattern = new RegExp(`(?<![\\w@.-])@(${names})(?![\\w-])`, 'gi');
+  return parts.flatMap((part) => {
+    if (part.href) return part;
+    const found: TextPart[] = [];
+    let end = 0;
+    for (const match of part.text.matchAll(pattern)) {
+      if (match.index > end) {
+        found.push({ text: part.text.slice(end, match.index) });
+      }
+      const mention = mentions.find(
+        (name) => name.toLowerCase() === match[1]!.toLowerCase(),
+      );
+      found.push({ text: match[0], mention });
+      end = match.index + match[0].length;
+    }
+    if (end < part.text.length) found.push({ text: part.text.slice(end) });
+    return found;
+  });
+}
+
+/** The unfinished "@name" just before the cursor, to suggest people for. */
+export function mentionAt(text: string, caret: number): string | null {
+  return (
+    /(?:^|[^\w@.-])@([\w.-]{0,20})$/.exec(text.slice(0, caret))?.[1] ?? null
+  );
+}
 
 /** Splits a message into plain text and web links. */
 export function splitLinks(text: string): TextPart[] {

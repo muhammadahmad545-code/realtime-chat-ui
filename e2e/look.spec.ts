@@ -1,40 +1,175 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { enter, fillRoom, signUp, unique } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  account,
+  actionsFor,
+  live,
+  makeRoom,
+  messagesIn,
+  noSidewaysScroll,
+  openAs,
+  PASSWORD,
+  unique,
+} from './helpers';
 
-test('dark colours are remembered', async ({ page }) => {
-  await signUp(page, unique('ann'));
-  await page.getByRole('button', { name: 'Use dark colours' }).click();
-  await page.reload();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.getByRole('button', { name: 'Use light colours' }).click();
-  await expect(page.locator('html')).not.toHaveClass(/dark/);
-});
+/** A room with a bit of everything in it. */
+async function setUp() {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  const room = await makeRoom(ann, [bob], {
+    icon: '🏏',
+    description: 'Matches, teams and who brings the bat this weekend',
+  });
+  const send = (who: typeof ann, content: string, replyTo?: string) =>
+    who.api<{ _id: string }>('POST', '/chat/send', { room, content, replyTo });
+  const first = await send(bob, `Hello @${ann.username}`);
+  await send(ann, 'Hello to you https://example.com', first._id);
+  await send(bob, `One long word ${'na'.repeat(120)}`);
+  const last = await send(ann, 'Bye');
+  await ann.api('PUT', `/chat/messages/${first._id}/pin`, { pinned: true });
+  for (const [who, id] of [
+    [bob, last._id],
+    [ann, first._id],
+  ] as const) {
+    await who.api('POST', `/chat/messages/${id}/reactions`, {
+      emoji: '👍',
+      on: true,
+    });
+  }
+  await bob.api('POST', `/chat/messages/${last._id}/report`, { reason: 'x' });
+  const other = await makeRoom(bob);
+  await bob.api('POST', `/rooms/${other}/invitations`, {
+    username: ann.username,
+  });
+  const { code } = await ann.api<{ code: string }>(
+    'GET',
+    `/rooms/${room}/invite`,
+  );
+  return { ann, room, code };
+}
+
+/** Goes through every screen and calls `check` on each. */
+async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
+  const { ann, room, code } = await setUp();
+  for (const path of ['/', '/login', '/register', '/recover']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await check(path);
+  }
+  await page.goto('/register');
+  await page.getByLabel('Username').fill(unique('new'));
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByTestId('recovery-code')).toBeVisible();
+  await check('recovery code');
+
+  await openAs(page, ann, `/invite/${code}`);
+  await expect(
+    page.getByRole('button', { name: 'Open the room' }),
+  ).toBeVisible();
+  await check('invitation');
+  await page.goto('/chat/not-there');
+  await expect(
+    page.getByRole('heading', { name: /There is no/ }),
+  ).toBeVisible();
+  await check('no such room');
+  await page.goto('/');
+  await expect(
+    page.getByRole('link', { name: new RegExp(room) }),
+  ).toBeVisible();
+  await check('rooms');
+  await page.goto('/discover');
+  await expect(page.getByRole('list', { name: 'Public rooms' })).toContainText(
+    'member',
+  );
+  await check('discover');
+  await page.getByRole('button', { name: 'Create a room' }).click();
+  await check('create a room');
+  await page.goto('/inbox');
+  await expect(page.getByRole('button', { name: 'No thanks' })).toBeVisible();
+  await check('inbox');
+  await page.goto('/settings');
+  await expect(page.getByText('This device,')).toBeVisible();
+  await check('settings');
+  await page.goto(`/chat/${room}`);
+  await live(page);
+  await expect(messagesIn(page).getByText('Bye')).toBeVisible();
+  await check('room');
+  await actionsFor(page, 'Bye');
+  await check('menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: `About #${room}` }).click();
+  await expect(page.getByText('Reason:')).toBeVisible();
+  await check('room settings');
+  const panel = page.getByRole('complementary', { name: 'Room details' });
+  for (const tab of ['People', 'Pinned', 'Search']) {
+    await panel.getByRole('button', { name: tab, exact: true }).click();
+    await page.waitForTimeout(150);
+    await check(tab);
+  }
+  await panel.getByRole('button', { name: 'People', exact: true }).click();
+  await panel.getByRole('button', { name: /bob-/ }).click();
+  await expect(page.getByText('Here since')).toBeVisible();
+  await check('profile card');
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`no accessibility problems, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    const check = async () => {
+    await everyScreen(page, async (name) => {
       const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual(
-        [],
-      );
-    };
-    await page.goto('/login');
-    await check();
-    await page.goto('/register');
-    await check();
-
-    const room = unique('room');
-    await fillRoom(room, 3);
-    await signUp(page, unique('ann'));
-    await check();
-    await enter(page, room);
-    await page.getByRole('textbox', { name: /^Message #/ }).fill('Hello');
-    await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByText('Sent', { exact: true })).toBeVisible();
-    await check();
-    await page.getByTitle('Your profile').click();
-    await check();
+      const found = violations.map((v) => [
+        v.id,
+        v.nodes.map((n) => [n.html.slice(0, 200), n.failureSummary]),
+      ]);
+      expect.soft(found, name).toEqual([]);
+    });
   });
 }
+
+for (const [width, height] of [
+  [320, 568],
+  [768, 1024],
+  [1024, 768],
+  [1920, 1080],
+] as const) {
+  test(`everything fits at ${width} pixels, without errors`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      // The browser itself logs the answer for the room that is not there.
+      if (message.type() === 'error' && !/404/.test(message.text())) {
+        errors.push(message.text());
+      }
+    });
+    await page.setViewportSize({ width, height });
+    await everyScreen(page, () => noSidewaysScroll(page));
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the chosen colours are remembered', async ({ page }) => {
+  await openAs(page, await account('ann'), '/settings');
+  await page.getByText('Dark', { exact: true }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.getByText('Like my device').click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveClass(/dark/);
+});
+
+test('a dialog keeps the keyboard inside and gives focus back', async ({
+  page,
+}) => {
+  await openAs(page, await account('ann'), '/discover');
+  const button = page.getByRole('button', { name: 'Create a room' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+});

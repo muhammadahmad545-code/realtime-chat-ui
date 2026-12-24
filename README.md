@@ -4,28 +4,34 @@
 
 A real-time group chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [realtime-chat-api](https://github.com/muhammadahmad545-code/realtime-chat-api) (NestJS and MongoDB).
 
-![A chat room with a picture, read receipts and someone typing](docs/screenshots/chat.png)
+![A room with answers, reactions, a mention and the people in it](docs/screenshots/chat.png)
 
-| Dark colours | Sign in |
+| Dark colours | Find a room |
 |---|---|
-| ![The same room in dark colours](docs/screenshots/chat-dark.png) | ![Sign-in page](docs/screenshots/sign-in.png) |
+| ![The same room in dark colours](docs/screenshots/chat-dark.png) | ![Public rooms](docs/screenshots/discover.png) |
 
-| Phone: a room | Phone: room list |
-|---|---|
-| ![A room on a phone](docs/screenshots/phone-chat.png) | ![The room list on a phone](docs/screenshots/phone-rooms.png) |
+| Start page | Phone: a room | Phone: your rooms |
+|---|---|---|
+| ![Start page](docs/screenshots/start.png) | ![A room on a phone](docs/screenshots/phone-chat.png) | ![Your rooms on a phone](docs/screenshots/phone-rooms.png) |
 
 The people and messages in the screenshots are samples. The app itself starts empty.
 
 ## What it does
 
-- **Accounts**: sign up with an optional picture, sign in, change or remove the picture later. Others see a new picture right away.
-- **Rooms**: find a room or create one by typing its name. The list shows the last message, people online and unread messages, live.
-- **Messages**: text, emoji, links and pictures. Older messages load as you scroll up. Right-to-left languages such as Urdu are shown correctly.
+- **Rooms**: public rooms anyone can find and join, or private rooms that only invited people know about. Invite someone by name or with a link that you can replace.
+- **Messages**: text, pictures, emoji, answers, reactions, editing, deleting and pins. Search finds old messages and jumps to them. Languages written from right to left, such as Urdu, are shown correctly.
 - **Live details**: who is online, who is typing, and who has seen your message.
-- **Bad connections**: a message that could not be sent stays in place with "Try again", and is never sent twice. After a reconnect, anything you missed is loaded.
-- **Comfort**: light and dark colours, half-written messages are kept while you look at another room, and unread messages are counted in the tab title.
+- **Notifications**: an inbox for mentions, answers and invitations, unread counts, and desktop notifications if you want them. For each room you choose every message, only mentions, or nothing.
+- **Running a room**: make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the room to someone else.
+- **Your account**: picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
+- **Bad connections**: messages written offline go out by themselves later, in order and never twice. Anything you missed is loaded.
+- **Comfort**: light and dark colours, half-written messages are kept while you look at another room, and everything works with a keyboard.
 
-Rooms are open to everyone with an account; there are no private messages.
+### What it does not do
+
+- No voice or video calls. Group calls need a media server and a relay that cost money to run reliably.
+- No previews of links, because fetching any address a user types is a security risk for the server.
+- Desktop notifications only appear while the app is open in a tab.
 
 ## Run it
 
@@ -35,7 +41,7 @@ You need Node 20.19 or newer. Start the server first, in its own terminal. It us
 git clone https://github.com/muhammadahmad545-code/realtime-chat-api.git
 cd realtime-chat-api
 npm install
-npm run dev:memory
+npm run dev:memory   # or dev:keep, to keep the accounts and messages
 ```
 
 Then the website:
@@ -53,14 +59,15 @@ If the server runs somewhere else, copy `.env.example` to `.env` and set `VITE_A
 
 ## How it works
 
-- `src/lib/chat.tsx` holds the one live connection, the room list and the messages waiting to be sent.
-- `src/lib/useRoom.ts` joins a room. It starts listening before it loads the history, so nothing sent in between is missed.
-- Each message gets an id in the browser before it is sent. If the answer gets lost, trying again with the same id gives back the saved message instead of a second one.
+- `src/lib/chat.tsx` holds the one live connection, your rooms, the inbox and the messages waiting to be sent.
+- `src/lib/useRoom.ts` opens a room. It starts listening before it loads the history, so nothing sent in between is missed.
+- Each message gets an id in the browser before it is sent. If the answer gets lost, sending it again with the same id gives back the saved message instead of a second one.
 - Pictures are made smaller in the browser before upload. This also removes hidden details such as where a photo was taken (animated GIFs are sent unchanged).
 - "Seen" is only reported when the newest message is on screen in the window you are using.
-- Emoji and default pictures are drawn on the device. Nothing is loaded from other websites.
+- Buttons you may not use are hidden, but the server checks every action again.
+- The built page only runs its own scripts and only talks to its own server (a content security policy, set in `vite.config.ts`). Fonts, icons and emoji come with it; nothing is loaded from other websites.
 
-The sign-in token is kept in the browser's local storage and lasts 12 hours by default.
+The sign-in token is kept in the browser's local storage. It lasts 7 days by default and stops working as soon as you sign out.
 
 ## Tests
 
@@ -70,7 +77,7 @@ npx playwright install chromium   # once
 npm run e2e                       # browser tests
 ```
 
-The browser tests start the real server, which must be in a folder next to this one (or set `API_DIR`). They cover two people chatting, pictures, history, unread counts, a dropped connection, expired sign-ins, a phone screen, and automatic accessibility checks in light and dark. GitHub Actions runs everything on each push.
+The browser tests start the real server, which must be in a folder next to this one (or set `API_DIR`). Several people in their own browser windows use every feature above. The tests also cover dropped connections, message order, screens from 320 to 1920 pixels wide, and automatic accessibility checks of every page in light and dark. GitHub Actions runs everything on each push.
 
 ## License
 

@@ -1,21 +1,29 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 
 /** The browser's own dialog: it keeps focus inside and closes with Escape. */
 export default function Dialog({
   title,
   onClose,
   children,
-  bare,
+  look = 'box',
+  style,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** Only the content, for looking at a picture. */
-  bare?: boolean;
+  /** `bare` is only the content, for looking at a picture. `menu` is a list of actions. */
+  look?: 'box' | 'bare' | 'menu';
+  style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Closed before it leaves the page, or the browser does not give focus back.
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
     return () => dialog.close();
@@ -25,33 +33,38 @@ export default function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
+      style={style}
+      // The emoji search keeps this key to itself otherwise.
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+      // The back button of a phone.
       onCancel={(event) => {
+        // Also fired by a file field inside the dialog.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}
       // A click on the dialog itself is a click on the dark area around the content.
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) onClose();
+      }}
       className={
-        bare
+        look === 'bare'
           ? 'max-h-dvh max-w-[100vw] bg-transparent p-4'
-          : 'bg-raised w-[min(24rem,calc(100vw-2rem))] rounded-2xl p-0'
+          : look === 'menu'
+            ? 'menu'
+            : 'dialog'
       }
     >
-      {bare ? (
-        <>
-          {children}
-          <button
-            className="fixed top-3 right-3 grid size-11 place-items-center rounded-full bg-black/70 text-white"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X size={22} />
-          </button>
-        </>
-      ) : (
-        <div className="p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-bold">{title}</h2>
+      {look === 'box' && (
+        <div className="p-5 sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <h2 className="pt-1.5 text-2xl leading-tight font-bold">{title}</h2>
             <button
               className="icon-button -mr-2"
               onClick={onClose}
@@ -62,6 +75,19 @@ export default function Dialog({
           </div>
           {children}
         </div>
+      )}
+      {look === 'menu' && children}
+      {look === 'bare' && (
+        <>
+          {children}
+          <button
+            className="fixed top-3 right-3 grid size-11 place-items-center rounded-full bg-black/70 text-white"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X size={22} />
+          </button>
+        </>
       )}
     </dialog>
   );

@@ -1,39 +1,28 @@
-import { Check, CheckCheck } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Check,
+  CheckCheck,
+  EllipsisVertical,
+  ImageIcon,
+  Pin,
+  Reply,
+} from 'lucide-react';
+import { memo, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { clockTime } from '../lib/dates';
-import { listNames, splitLinks, type MessageRow } from '../lib/messages';
-import type { OutgoingMessage } from '../lib/types';
+import { listNames } from '../lib/messages';
+import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import MessageMenu, { type MessageActions } from './MessageMenu';
+import MessageText from './MessageText';
 
-const bubble = (mine: boolean) =>
+const bubble = (mine: boolean, last: boolean) =>
   `max-w-full overflow-hidden rounded-2xl ${
-    mine ? 'bg-mine text-on-mine' : 'bg-theirs text-ink'
+    mine
+      ? `bg-mine text-on-mine ${last ? 'rounded-br-md' : ''}`
+      : `bg-theirs text-ink ${last ? 'rounded-bl-md' : ''}`
   }`;
-
-function Text({ children }: { children: string }) {
-  return (
-    // dir="auto" shows Urdu and Arabic from right to left.
-    <p dir="auto" className="px-3.5 py-2 wrap-anywhere whitespace-pre-wrap">
-      {splitLinks(children).map((part, i) =>
-        part.href ? (
-          <a
-            key={i}
-            href={part.href}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="underline underline-offset-2"
-          >
-            {part.text}
-          </a>
-        ) : (
-          part.text
-        ),
-      )}
-    </p>
-  );
-}
+const TEXT = 'px-3.5 py-2 wrap-anywhere whitespace-pre-wrap';
 
 /** Reserves the right space before the picture loads, so the page does not jump. */
 function frame(width = 320, height = 240) {
@@ -44,87 +33,231 @@ function frame(width = 320, height = 240) {
   };
 }
 
-export default function MessageItem({
-  row,
-  mine,
-  seen,
-  showSeen,
-}: {
-  row: MessageRow;
-  mine: boolean;
-  /** People who have read it. Only used for your own messages. */
-  seen: string[];
+/** The beginning of the message that this one answers. */
+export function QuoteText({ quote }: { quote: Quote }) {
+  return (
+    <>
+      <span className="block truncate font-semibold">{quote.name}</span>
+      <span className="flex items-center gap-1.5">
+        {quote.hasImage && (
+          <ImageIcon size={14} className="shrink-0" aria-hidden="true" />
+        )}
+        <span className="truncate">
+          {quote.deleted ? 'Deleted message' : quote.content || 'Picture'}
+        </span>
+      </span>
+    </>
+  );
+}
+
+interface Props {
+  message: Message;
+  /** First of several in a row from one person: shows name and picture. */
+  first: boolean;
+  /** Last of them: shows the time. */
+  last: boolean;
+  me: string;
+  role: Role;
+  muted: boolean;
+  /** Who has read it, for your own messages. */
+  seenText: string;
   /** Spell out who has seen it (on your newest message). */
   showSeen: boolean;
-}) {
-  const { message, first, last } = row;
-  const { sender, avatar, content, image } = message;
+  /** Just jumped to. */
+  found: boolean;
+  actions: MessageActions;
+}
+
+/** Only drawn again when something about this one message changes. */
+export default memo(function MessageItem(props: Props) {
+  const { message, first, last, me, role, muted, actions } = props;
+  const { sender, content, image, replyTo, reactions } = message;
+  const mine = sender === me;
+  const from = mine ? 'you' : message.name;
   const [large, setLarge] = useState(false);
-  const seenText = seen.length ? `Seen by ${listNames(seen)}` : 'Sent';
+  const [menu, setMenu] = useState<DOMRect | null>(null);
 
   return (
     <li
-      className={`flex gap-2.5 ${first ? 'mt-4' : 'mt-1'} ${mine ? 'justify-end' : ''}`}
+      id={`message-${message._id}`}
+      className={`group relative flex gap-2.5 ${first ? 'mt-4' : 'mt-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
     >
       {!mine && (
         <span className="w-9 shrink-0">
-          {first && <Avatar user={{ username: sender, avatar }} size={36} />}
-        </span>
-      )}
-      <div
-        className={`flex max-w-[min(82%,36rem)] flex-col ${mine ? 'items-end' : 'items-start'}`}
-      >
-        {first && !mine && (
-          <span className="mb-1 text-sm font-semibold">{sender}</span>
-        )}
-        <div className={bubble(mine)}>
-          {image && (
+          {first && (
             <button
-              className="block max-w-full"
-              onClick={() => setLarge(true)}
-              aria-label={`Picture from ${mine ? 'you' : sender}. Open`}
+              className="rounded-full"
+              onClick={() => actions.profile(sender)}
+              aria-label={`About ${message.name}`}
+              disabled={sender === '[deleted]'}
             >
-              <img
-                src={imageUrl(image.id)}
-                alt=""
-                loading="lazy"
-                className="max-w-full object-cover"
-                style={frame(image.width, image.height)}
+              <Avatar
+                user={{
+                  username: sender,
+                  name: message.name,
+                  avatar: message.avatar,
+                }}
+                size={36}
               />
             </button>
           )}
-          {content && <Text>{content}</Text>}
+        </span>
+      )}
+      <div
+        className={`flex max-w-[min(84%,36rem)] min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}
+      >
+        {first && !mine && (
+          <span className="mb-1 max-w-full truncate text-sm font-semibold">
+            {message.name}
+          </span>
+        )}
+        <div
+          className={`flex max-w-full items-center gap-0.5 ${mine ? 'flex-row-reverse' : ''}`}
+        >
+          {message.deleted ? (
+            <p className="border-line text-soft rounded-2xl border px-3.5 py-2 italic">
+              Message deleted
+            </p>
+          ) : (
+            <div className={`${bubble(mine, last)} min-w-0`}>
+              {replyTo && (
+                <button
+                  className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine ? 'border-white/60 bg-white/12' : 'border-brand bg-ground/70'}`}
+                  onClick={() => actions.jump(replyTo._id)}
+                  aria-label={`In answer to ${replyTo.name}. Show that message`}
+                >
+                  <QuoteText quote={replyTo} />
+                </button>
+              )}
+              {image && (
+                <button
+                  className={`block max-w-full ${replyTo ? 'mt-2' : ''}`}
+                  onClick={() => setLarge(true)}
+                  aria-label={`Picture from ${from}. Open`}
+                >
+                  <img
+                    src={imageUrl(image.id)}
+                    alt=""
+                    loading="lazy"
+                    className="max-w-full object-cover"
+                    style={frame(image.width, image.height)}
+                  />
+                </button>
+              )}
+              {content && (
+                // dir="auto" shows Urdu and Arabic from right to left.
+                <p dir="auto" className={TEXT}>
+                  <MessageText
+                    text={content}
+                    mentions={message.mentions}
+                    me={me}
+                  />
+                </p>
+              )}
+            </div>
+          )}
+          {!message.deleted && (
+            <div
+              className={`text-soft flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-60 ${mine ? 'flex-row-reverse' : ''} ${menu ? 'opacity-100' : ''}`}
+            >
+              <button
+                className="hover:bg-field hover:text-ink grid h-9 w-7 place-items-center rounded-lg pointer-coarse:h-11"
+                aria-label={`Actions for this message from ${from}`}
+                aria-haspopup="dialog"
+                onClick={(event) =>
+                  setMenu(event.currentTarget.getBoundingClientRect())
+                }
+              >
+                <EllipsisVertical size={18} />
+              </button>
+              {!muted && (
+                <button
+                  className="hover:bg-field hover:text-ink hidden h-9 w-8 place-items-center rounded-lg pointer-fine:grid"
+                  aria-label={`Reply to ${from}`}
+                  title="Reply"
+                  onClick={() => actions.reply(message)}
+                >
+                  <Reply size={18} />
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        {last && (
-          <span className="text-soft mt-1 flex items-center gap-1 text-xs">
-            <time dateTime={message.createdAt}>
-              {clockTime(message.createdAt)}
-            </time>
-            {mine && (
-              <span className="flex items-center gap-1" title={seenText}>
-                {seen.length ? (
-                  <CheckCheck size={15} aria-hidden="true" />
-                ) : (
+
+        {reactions.length > 0 && (
+          <ul className="relative z-10 -mt-1 flex flex-wrap gap-1 px-1">
+            {reactions.map(({ emoji, users }) => {
+              const on = users.includes(me);
+              return (
+                <li key={emoji}>
+                  <button
+                    className={`border-ground flex min-h-7 items-center gap-1 rounded-full border-2 px-2 text-sm font-semibold ${on ? 'bg-tint' : 'bg-field'}`}
+                    aria-pressed={on}
+                    aria-label={`${emoji} from ${listNames(users)}`}
+                    title={listNames(users)}
+                    disabled={muted}
+                    onClick={() => actions.react(message, emoji, !on)}
+                  >
+                    {emoji}
+                    <span className="tabular-nums">{users.length}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {(last || message.pinned || message.editedAt) && (
+          <span className="text-soft mt-1 flex items-center gap-1.5 text-xs">
+            {message.pinned && (
+              <span className="flex items-center gap-1">
+                <Pin size={13} aria-hidden="true" /> Pinned
+              </span>
+            )}
+            {message.editedAt && <span>Edited</span>}
+            {last && (
+              <time dateTime={message.createdAt}>
+                {clockTime(message.createdAt)}
+              </time>
+            )}
+            {mine && last && !message.deleted && (
+              <span className="flex items-center gap-1" title={props.seenText}>
+                {props.seenText === 'Sent' ? (
                   <Check size={15} aria-hidden="true" />
+                ) : (
+                  <CheckCheck size={15} aria-hidden="true" />
                 )}
-                <span className={showSeen ? '' : 'sr-only'}>{seenText}</span>
+                <span className={props.showSeen ? '' : 'sr-only'}>
+                  {props.seenText}
+                </span>
               </span>
             )}
           </span>
         )}
       </div>
+      {menu && (
+        <MessageMenu
+          message={message}
+          me={me}
+          role={role}
+          muted={muted}
+          actions={actions}
+          anchor={menu}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {large && image && (
-        <Dialog bare title="Picture" onClose={() => setLarge(false)}>
+        <Dialog look="bare" title="Picture" onClose={() => setLarge(false)}>
           <img
             src={imageUrl(image.id)}
-            alt={`Picture from ${mine ? 'you' : sender}`}
+            alt={`Picture from ${from}`}
             className="max-h-[calc(100dvh-2rem)] max-w-full rounded-lg object-contain"
           />
         </Dialog>
       )}
     </li>
   );
-}
+});
 
 /** Your message before the server has it. */
 export function OutgoingItem({
@@ -136,11 +269,18 @@ export function OutgoingItem({
   onRetry: () => void;
   onDiscard: () => void;
 }) {
-  const { picture } = item;
+  const { picture, replyTo } = item;
   return (
     <li className="mt-1 flex justify-end">
-      <div className="flex max-w-[min(82%,36rem)] flex-col items-end">
-        <div className={`${bubble(true)} ${item.error ? '' : 'opacity-70'}`}>
+      <div className="flex max-w-[min(84%,36rem)] flex-col items-end">
+        <div
+          className={`${bubble(true, true)} ${item.error ? '' : 'opacity-70'}`}
+        >
+          {replyTo && (
+            <div className="mx-2 mt-2 rounded-lg border-l-3 border-white/60 bg-white/12 px-2.5 py-1 text-sm">
+              <QuoteText quote={replyTo} />
+            </div>
+          )}
           {picture && (
             <img
               src={picture.preview}
@@ -149,7 +289,11 @@ export function OutgoingItem({
               style={frame(picture.width, picture.height)}
             />
           )}
-          {item.content && <Text>{item.content}</Text>}
+          {item.content && (
+            <p dir="auto" className={TEXT}>
+              {item.content}
+            </p>
+          )}
         </div>
         {item.error ? (
           <div role="alert" className="mt-1 text-right text-sm">

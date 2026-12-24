@@ -1,53 +1,64 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Deep teal for actions, a light tint for fields, yellow for what is new. */
+/*
+ * Petrol is the colour of the app and of what you say. Marigold only ever means "new".
+ * Rooms are square tiles in their own colour, people are round.
+ */
 :root {
   color-scheme: light;
   --ground: #ffffff;
-  --side: #eef6f6;
+  --side: #f2f6f5;
   --raised: #ffffff;
-  --line: #d3e3e3;
-  --field: #e6f0f0;
-  --ink: #10292c;
-  --soft: #4d6669;
-  --brand: #0d5a61;
-  --brand-strong: #0a464c;
+  --line: #dbe5e3;
+  --field: #e9f0ef;
+  --ink: #0c2124;
+  --soft: #4e6467;
+  --brand: #0b5a60;
+  --brand-strong: #07444a;
   --on-brand: #ffffff;
-  --tint: #a9dede;
-  --theirs: #e6f0f0;
-  --mine: #0d5a61;
+  --tint: #d0ebe8;
+  --deep: #062a2e;
+  --on-deep: #e9f5f3;
+  --theirs: #eaf1f0;
+  --mine: #0b5a60;
   --on-mine: #ffffff;
-  --accent: #ffbf2e;
-  --on-accent: #2b1d00;
+  --accent: #ffb921;
+  --on-accent: #291b00;
   --danger: #b3261e;
-  --online: #1f8a4c;
+  --on-danger: #ffffff;
+  --online: #1c8549;
+  --shadow: 6 42 46;
 }
 .dark {
   color-scheme: dark;
-  --ground: #0e1b1d;
-  --side: #132427;
-  --raised: #1a2f33;
-  --line: #26403f;
-  --field: #1b3236;
-  --ink: #e6f1f1;
-  --soft: #9db6b8;
-  --brand: #8fd3d6;
-  --brand-strong: #b4e4e5;
-  --on-brand: #06282c;
-  --tint: #12555b;
-  --theirs: #1d3539;
-  --mine: #155f66;
-  --on-mine: #ffffff;
-  --accent: #ffc64a;
-  --danger: #ff9a90;
-  --online: #56cf88;
+  --ground: #0b1719;
+  --side: #0f1f22;
+  --raised: #17292c;
+  --line: #233a3c;
+  --field: #1a2f32;
+  --ink: #e7f1f0;
+  --soft: #9db4b5;
+  --brand: #7fd0cd;
+  --brand-strong: #a6e2df;
+  --on-brand: #04262a;
+  --tint: #17454a;
+  --deep: #051315;
+  --theirs: #1b3033;
+  --mine: #11626a;
+  --danger: #ffa198;
+  --on-danger: #3b0905;
+  --online: #55cd86;
+  --shadow: 0 0 0;
 }
 
 @theme inline {
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --font-display:
+    'Bricolage Grotesque Variable', 'Figtree Variable', sans-serif;
   --color-ground: var(--ground);
   --color-side: var(--side);
   --color-raised: var(--raised);
@@ -59,13 +70,17 @@
   --color-brand-strong: var(--brand-strong);
   --color-on-brand: var(--on-brand);
   --color-tint: var(--tint);
+  --color-deep: var(--deep);
+  --color-on-deep: var(--on-deep);
   --color-theirs: var(--theirs);
   --color-mine: var(--mine);
   --color-on-mine: var(--on-mine);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
   --color-online: var(--online);
+  --shadow-float: 0 12px 32px -8px rgb(var(--shadow) / 0.35);
 }
 
 @layer base {
@@ -77,6 +92,12 @@
   body {
     @apply bg-ground text-ink font-sans text-base antialiased;
     overscroll-behavior: none;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-balance;
+    letter-spacing: -0.015em;
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -90,7 +111,7 @@
     color: inherit;
   }
   dialog::backdrop {
-    background: rgb(4 20 22 / 0.6);
+    background: rgb(3 18 20 / 0.55);
   }
 }
 
@@ -102,17 +123,77 @@
       box-shadow: 0 0 0 1px var(--brand);
     }
   }
+  .label {
+    @apply mb-1.5 block font-semibold;
+  }
   .button {
-    @apply bg-brand text-on-brand hover:bg-brand-strong inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:opacity-60;
+    @apply bg-brand text-on-brand hover:bg-brand-strong inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition active:scale-[0.98] disabled:opacity-60;
+  }
+  .button-danger {
+    @apply bg-danger text-on-danger hover:bg-danger hover:brightness-110;
+  }
+  .button-quiet {
+    @apply bg-field text-ink hover:bg-tint inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition active:scale-[0.98] disabled:opacity-60;
   }
   .button-plain {
     @apply text-ink hover:bg-field inline-flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium transition-colors disabled:opacity-60;
   }
   .icon-button {
     @apply text-soft hover:bg-field hover:text-ink grid size-11 shrink-0 place-items-center rounded-xl transition-colors disabled:opacity-40;
+    &[aria-pressed='true'] {
+      @apply bg-tint text-ink;
+    }
+  }
+  .link {
+    @apply text-brand font-semibold underline underline-offset-3;
+  }
+  .toast {
+    @apply shadow-float fixed inset-x-0 top-auto bottom-24 mx-auto my-0 w-fit max-w-[calc(100vw-2rem)] rounded-xl border-0 px-4 py-3 font-medium;
+    animation: rise 0.2s ease-out;
+  }
+  .dialog {
+    @apply bg-raised shadow-float w-[min(28rem,calc(100vw-2rem))] rounded-2xl p-0;
+    animation: rise 0.18s ease-out;
+  }
+  /* A menu next to its button; on a phone it comes up from the bottom. */
+  .menu {
+    @apply bg-raised shadow-float mt-auto mb-0 w-full max-w-none rounded-t-2xl p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))];
+    animation: rise 0.18s ease-out;
+    @media (min-width: 48rem) {
+      @apply m-0 w-64 rounded-2xl pb-2;
+      position: fixed;
+      &::backdrop {
+        background: transparent;
+      }
+    }
   }
 }
 
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes say {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+.say {
+  animation: say 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+@keyframes found {
+  0%,
+  60% {
+    background: var(--tint);
+  }
+}
+.found {
+  border-radius: 1rem;
+  animation: found 2s ease-out;
+}
 @keyframes typing {
   0%,
   60%,
@@ -150,5 +231,4 @@
   --epr-search-input-text-color: var(--ink);
   --epr-picker-border-color: var(--line);
   font-family: inherit;
-  box-shadow: 0 8px 28px rgb(4 20 22 / 0.22);
 }

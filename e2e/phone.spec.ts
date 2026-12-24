@@ -1,19 +1,30 @@
 import { expect, test } from '@playwright/test';
-import { box, fillRoom, noSidewaysScroll, signUp, unique } from './helpers';
+import {
+  account,
+  box,
+  fillRoom,
+  messagesIn,
+  noSidewaysScroll,
+  openAs,
+  roomLink,
+} from './helpers';
 
 test('rooms and chat take turns on a phone', async ({ page }) => {
-  const room = unique('room');
-  await fillRoom(room, 30);
-  await page.goto('/login');
+  const { room } = await fillRoom(30);
+  const ann = await account('ann');
+  await ann.api('POST', `/rooms/${room}/join`);
+  await openAs(page, ann);
   await noSidewaysScroll(page);
-  await signUp(page, unique('ann'));
-  await noSidewaysScroll(page);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav).toBeInViewport();
 
-  const link = page.getByRole('link', { name: new RegExp(room) });
-  await link.tap();
-  await expect(link).toBeHidden();
-  const messages = page.getByRole('list', { name: 'Messages' });
+  await roomLink(page, room).tap();
+  await expect(roomLink(page, room)).toBeHidden();
+  await expect(nav).toBeHidden();
+  const messages = messagesIn(page);
   await expect(messages.getByText('Message 30')).toBeInViewport();
+
+  const emojiSearch = page.getByLabel('Type to search for an emoji');
 
   // Enter makes a new line here; the button sends.
   await box(page).fill('First line');
@@ -24,15 +35,27 @@ test('rooms and chat take turns on a phone', async ({ page }) => {
   await noSidewaysScroll(page);
 
   await page.getByRole('button', { name: 'Add an emoji' }).tap();
-  await expect(page.getByPlaceholder('Search')).toBeInViewport();
+  await expect(emojiSearch).toBeInViewport();
   await noSidewaysScroll(page);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: '1 online' }).tap();
-  await expect(page.getByRole('dialog', { name: '1 online' })).toContainText(
-    'you',
-  );
-  await page.getByRole('button', { name: 'Close' }).tap();
-  await page.getByRole('link', { name: 'All rooms' }).tap();
-  await expect(link).toBeVisible();
+  // The menu of a message comes from the bottom.
+  await messages
+    .getByRole('button', { name: 'Actions for this message from you' })
+    .tap();
+  const menu = page.getByRole('dialog', { name: 'Message actions' });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await menu.getByRole('button', { name: 'More emoji' }).tap();
+  await expect(emojiSearch).toBeInViewport();
+  await noSidewaysScroll(page);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'People, 1 online' }).tap();
+  const panel = page.getByRole('complementary', { name: 'Room details' });
+  await expect(panel).toContainText('(you)');
+  await noSidewaysScroll(page);
+  await page.getByRole('button', { name: 'Close room details' }).tap();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('link', { name: 'Your rooms' }).tap();
+  await expect(roomLink(page, room)).toBeVisible();
 });

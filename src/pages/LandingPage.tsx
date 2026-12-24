@@ -1,0 +1,176 @@
+import {
+  AtSign,
+  CheckCheck,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
+import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import Brand from '../components/Brand';
+import Conversation from '../components/Conversation';
+import RoomTile from '../components/RoomTile';
+
+const CODE = 'https://github.com/muhammadahmad545-code/realtime-chat-ui';
+
+const DETAILS = [
+  {
+    Icon: CheckCheck,
+    title: 'You know it arrived',
+    text: 'See who is online, who is typing, and who has read your message.',
+  },
+  {
+    Icon: RefreshCw,
+    title: 'A bad connection is fine',
+    text: 'Messages wait until you are back online and never arrive twice.',
+  },
+  {
+    Icon: AtSign,
+    title: 'Only what matters to you',
+    text: 'Choose for each room: every message, only your @name, or nothing.',
+  },
+  {
+    Icon: ShieldCheck,
+    title: 'You run your room',
+    text: 'Pick admins, mute or remove people, and handle reported messages.',
+  },
+];
+
+export default function LandingPage() {
+  useEffect(() => {
+    document.title = 'Realtime Chat · Open a room and talk';
+  }, []);
+  return (
+    <div className="bg-deep text-on-deep [&_:focus-visible]:outline-accent">
+      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
+        <Brand />
+        <nav aria-label="Account" className="flex items-center gap-1">
+          <Link
+            to="/login"
+            className="flex min-h-11 items-center rounded-xl px-4 font-semibold whitespace-nowrap hover:bg-white/10"
+          >
+            Sign in
+          </Link>
+        </nav>
+      </header>
+
+      <main>
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-10 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-32">
+          <div>
+            <h1 className="text-6xl leading-[0.95] font-bold tracking-tight sm:text-7xl xl:text-8xl">
+              Open a room and talk.
+            </h1>
+            <p className="text-on-deep/85 mt-6 max-w-md text-xl">
+              Everyone in it hears you right away. Free, in your browser, and no
+              email address needed.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/register"
+                className="bg-accent text-on-accent inline-flex min-h-13 items-center rounded-2xl px-7 text-lg font-bold transition hover:brightness-105 active:scale-[0.98]"
+              >
+                Create an account
+              </Link>
+            </div>
+          </div>
+          <Conversation />
+        </section>
+
+        <div className="bg-ground text-ink">
+          <section className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:gap-20 lg:py-28">
+            <div>
+              <div className="mb-6 flex gap-2" aria-hidden="true">
+                {[
+                  { name: 'cricket', icon: '🏏' },
+                  { name: 'films', icon: '🎬' },
+                  { name: 'code', icon: '💻' },
+                  { name: 'music', icon: '🎵' },
+                ].map((room) => (
+                  <RoomTile key={room.name} room={room} size={56} />
+                ))}
+              </div>
+              <h2 className="text-4xl font-bold sm:text-5xl">
+                Public rooms to walk into
+              </h2>
+              <p className="text-soft mt-4 max-w-md text-lg">
+                Search what people are talking about and join with one click. If
+                your topic is missing, open a room for it.
+              </p>
+            </div>
+            <div>
+              <span
+                aria-hidden="true"
+                className="bg-ink text-ground mb-6 grid size-14 place-items-center rounded-2xl"
+              >
+                <Lock size={26} />
+              </span>
+              <h2 className="text-4xl font-bold sm:text-5xl">
+                Private rooms for your people
+              </h2>
+              <p className="text-soft mt-4 max-w-md text-lg">
+                Nobody else can see that the room exists. Send a link or invite
+                someone by name, and replace the link whenever you want.
+              </p>
+            </div>
+          </section>
+
+          <section className="bg-side">
+            <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
+              <h2 className="max-w-xl text-4xl font-bold sm:text-5xl">
+                Small things that make talking easy
+              </h2>
+              <dl className="mt-12 grid gap-x-16 gap-y-10 sm:grid-cols-2">
+                {DETAILS.map(({ Icon, title, text }) => (
+                  <div key={title}>
+                    <dt className="font-display flex items-center gap-3 text-xl font-bold">
+                      <Icon
+                        size={22}
+                        className="text-brand shrink-0"
+                        aria-hidden="true"
+                      />
+                      {title}
+                    </dt>
+                    <dd className="text-soft mt-2 max-w-sm">{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+
+          <section className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+            <div className="max-w-2xl">
+              <KeyRound size={32} className="text-brand" aria-hidden="true" />
+              <h2 className="mt-5 text-4xl font-bold sm:text-5xl">
+                A username and a password. That is all we ask.
+              </h2>
+              <p className="text-soft mt-4 text-lg">
+                Instead of your email address you get a recovery code to keep.
+                You can see where you are signed in, sign out other devices, and
+                delete your account whenever you like.
+              </p>
+              <Link
+                to="/register"
+                className="button mt-8 min-h-13 px-7 text-lg"
+              >
+                Create an account
+              </Link>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
+        <Brand />
+        <a
+          href={CODE}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="py-2 font-semibold underline underline-offset-4"
+        >
+          See the code on GitHub
+        </a>
+      </footer>
+    </div>
+  );
+}

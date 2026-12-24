@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import RoomTile from '../components/RoomTile';
+import Shell from '../components/Shell';
+import { useChat } from '../lib/chat';
+import type { RoomInfo } from '../lib/types';
+import { useLoad } from '../lib/useLoad';
+
+/** Where an invitation link leads. */
+export default function InvitePage() {
+  const { code = '' } = useParams();
+  const { call } = useChat();
+  const navigate = useNavigate();
+  const path = `/invites/${encodeURIComponent(code)}`;
+  const { data: room, error } = useLoad<RoomInfo & { joined: boolean }>(path);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const join = async () => {
+    setBusy(true);
+    try {
+      const { name } = await call<{ name: string }>(path, { method: 'POST' });
+      navigate(`/chat/${name}`, { replace: true });
+    } catch (failed) {
+      setProblem((failed as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Shell title="Invitation">
+      <main className="mx-auto flex h-full max-w-md flex-col items-start justify-center overflow-y-auto p-6">
+        {error && (
+          <>
+            <h1 className="text-3xl font-bold">
+              This invitation does not work
+            </h1>
+            <p role="alert" className="text-soft mt-2">
+              The link may have been replaced by a new one. Ask the person who
+              sent it for another.
+            </p>
+            <Link to="/discover" className="button mt-6">
+              Find other rooms
+            </Link>
+          </>
+        )}
+        {!room && !error && (
+          <p role="status" className="text-soft">
+            Opening the invitation…
+          </p>
+        )}
+        {room && (
+          <>
+            <RoomTile room={room} size={80} />
+            <p className="text-soft mt-5">You are invited to</p>
+            <h1 className="text-4xl font-bold wrap-anywhere">#{room.name}</h1>
+            {room.description && (
+              <p dir="auto" className="mt-2 wrap-anywhere">
+                {room.description}
+              </p>
+            )}
+            <p className="text-soft mt-2">
+              {room.visibility === 'private' ? 'Private' : 'Public'} room with{' '}
+              {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}
+            </p>
+            {problem && (
+              <p role="alert" className="text-danger mt-4">
+                {problem}
+              </p>
+            )}
+            <button
+              className="button mt-6 w-full"
+              onClick={() => void join()}
+              disabled={busy}
+            >
+              {room.joined ? 'Open the room' : 'Join the room'}
+            </button>
+          </>
+        )}
+      </main>
+    </Shell>
+  );
+}

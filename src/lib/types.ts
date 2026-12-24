@@ -1,6 +1,14 @@
+/** What everyone can see about a person. */
 export interface User {
   username: string;
+  /** The chosen name, or the username. */
+  name: string;
   avatar: string | null;
+  status: string;
+}
+export interface Profile extends User {
+  bio: string;
+  since: string;
 }
 
 export interface MessageImage {
@@ -9,23 +17,81 @@ export interface MessageImage {
   height?: number;
 }
 
+export interface Quote {
+  _id: string;
+  sender: string;
+  name: string;
+  content: string;
+  hasImage: boolean;
+  deleted: boolean;
+}
+
 export interface Message {
   _id: string;
   room: string;
   sender: string;
+  name: string;
   avatar: string | null;
   content: string;
   image: MessageImage | null;
+  replyTo: Quote | null;
+  mentions: string[];
+  reactions: { emoji: string; users: string[] }[];
   clientId: string | null;
   createdAt: string;
+  editedAt: string | null;
+  deleted: boolean;
+  pinned: boolean;
 }
 
-export interface RoomSummary {
+export type Role = 'member' | 'admin' | 'owner';
+export type Notify = 'all' | 'mentions' | 'off';
+
+export interface RoomInfo {
   name: string;
-  lastMessage: Message;
-  opened: boolean;
-  unread: number;
+  icon: string;
+  description: string;
+  visibility: 'public' | 'private';
+  capacity: number;
+  memberCount: number;
+  createdAt: string;
+}
+export interface Membership {
+  role: Role;
+  notify: Notify;
+  mutedUntil: string | null;
+}
+/** A room in your list. */
+export interface RoomSummary extends RoomInfo, Membership {
   online: number;
+  lastMessage: Message | null;
+  unread: number;
+  mentions: number;
+}
+export interface FoundRoom extends RoomInfo {
+  online: number;
+  joined: boolean;
+}
+
+export interface Member {
+  user: User;
+  role: Role;
+  mutedUntil: string | null;
+  online: boolean;
+}
+export interface RoomDetails extends RoomInfo, Membership {
+  members: Member[];
+}
+
+export interface Notice {
+  _id: string;
+  type: 'mention' | 'reply' | 'invite' | 'report';
+  room: string;
+  from: Pick<User, 'username' | 'name' | 'avatar'>;
+  messageId: string | null;
+  text: string;
+  read: boolean;
+  createdAt: string;
 }
 
 /** A message on its way to the server, or one that did not get there. */
@@ -33,10 +99,15 @@ export interface OutgoingMessage {
   clientId: string;
   room: string;
   content: string;
+  replyTo?: Quote;
   picture?: Picture;
   /** Set once the picture is uploaded, so trying again does not upload it twice. */
   imageId?: string;
   error?: string;
+  /** The server was never reached; it is sent again with the next connection. */
+  offline?: boolean;
+  /** Saved by the server; stays a moment until the room shows the saved copy. */
+  sent?: boolean;
   createdAt: string;
 }
 

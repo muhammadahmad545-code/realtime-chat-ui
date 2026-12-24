@@ -1,4 +1,9 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import {
+  expect,
+  type Browser,
+  type BrowserContextOptions,
+  type Page,
+} from '@playwright/test';
 
 export const API = 'http://localhost:3210';
 export const PASSWORD = 'correct horse';
@@ -7,6 +12,7 @@ export const PASSWORD = 'correct horse';
 export const unique = (name: string) =>
   `${name}-${Math.random().toString(36).slice(2, 8)}`;
 
+/** Signs up on the page, as a new person would. */
 export async function signUp(page: Page, username: string, picture?: Buffer) {
   await page.goto('/register');
   await page.getByLabel('Username').fill(username);
@@ -20,58 +26,172 @@ export async function signUp(page: Page, username: string, picture?: Buffer) {
     await expect(page.getByAltText('Your picture')).toBeVisible();
   }
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByTitle('Your profile')).toContainText(username);
+  return passWelcome(page);
+}
+
+/** From the sign-in page, where a link leads someone without an account. */
+export async function signUpInstead(page: Page) {
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Create an account' }),
+  ).toBeVisible();
+  await page.getByLabel('Username').fill(unique('new'));
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await passWelcome(page);
+}
+
+/** Saves the recovery code and goes on. */
+export async function passWelcome(page: Page) {
+  const code = await page.getByTestId('recovery-code').innerText();
+  await page.getByLabel('I have saved the code').check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  return code;
+}
+
+type Json = Record<string, unknown>;
+export interface Account {
+  username: string;
+  token: string;
+  code: string;
+  user: Json;
+  /** Talks to the server directly as this person, to set a test up quickly. */
+  api: <T = Json>(method: string, path: string, body?: Json) => Promise<T>;
+}
+
+async function api<T>(
+  token: string,
+  method: string,
+  path: string,
+  body?: Json,
+) {
+  const response = await fetch(API + path, {
+    method,
+    headers: {
+      ...(body && { 'Content-Type': 'application/json' }),
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: body && JSON.stringify(body),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${path}: ${text}`);
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+export async function account(name: string): Promise<Account> {
+  const username = unique(name);
+  const reply = await api<{
+    access_token: string;
+    recoveryCode: string;
+    user: Json;
+  }>('', 'POST', '/auth/register', { username, password: PASSWORD });
+  const token = reply.access_token;
+  return {
+    username,
+    token,
+    code: reply.recoveryCode,
+    user: reply.user,
+    api: (method, path, body) => api(token, method, path, body),
+  };
+}
+
+/** Opens the app as someone who signed in earlier. */
+export async function openAs(page: Page, who: Account, path = '/') {
+  await page.goto('/theme.js');
+  await page.evaluate(
+    (session) => localStorage.setItem('realtime-chat.session', session),
+    JSON.stringify({ token: who.token, user: who.user }),
+  );
+  await page.goto(path);
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeAttached();
 }
 
 /** Another person in their own browser window. */
-export async function person(browser: Browser, name: string) {
-  const username = unique(name);
-  const context = await browser.newContext();
+export async function person(
+  browser: Browser,
+  name: string,
+  path = '/',
+  options: BrowserContextOptions = {},
+) {
+  const who = await account(name);
+  const context = await browser.newContext(options);
   const page = await context.newPage();
-  await signUp(page, username);
-  return { page, username, context };
+  await openAs(page, who, path);
+  return { ...who, page, context };
 }
 
+/** A room of `owner` with these people in it. */
+export async function makeRoom(
+  owner: Account,
+  others: Account[] = [],
+  extra: Json = {},
+) {
+  const name = unique('room');
+  await owner.api('POST', '/rooms', { name, ...extra });
+  for (const other of others) {
+    await other.api('POST', `/rooms/${name}/join`);
+  }
+  return name;
+}
+
+export const messagesIn = (page: Page) =>
+  page.getByRole('list', { name: 'Messages', exact: true });
 export const box = (page: Page) =>
   page.getByRole('textbox', { name: /^Message #/ });
+export const roomLink = (page: Page, room: string) =>
+  page
+    .getByRole('region', { name: 'Your rooms' })
+    .getByRole('link', { name: new RegExp(room) });
 
+/** Opens a room and waits until it is live. */
 export async function enter(page: Page, room: string) {
   await page.goto(`/chat/${room}`);
-  await expect(page.getByText(/^\d+ online$/).first()).not.toHaveText(
-    '0 online',
-  );
+  await live(page);
 }
+export const live = (page: Page) =>
+  expect(
+    page.getByRole('button', { name: /^People, [1-9]\d* online/ }),
+  ).toBeVisible();
 
 export async function say(page: Page, text: string) {
   await box(page).fill(text);
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
-/** Fills a room through the API. Several senders, because each may only send 10 quickly. */
-export async function fillRoom(room: string, count: number) {
-  const post = async (path: string, body: object, token?: string) => {
-    const response = await fetch(API + path, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(await response.text());
-    return response.json();
-  };
-  const senders = await Promise.all(
-    Array.from({ length: Math.ceil(count / 9) }, () =>
-      post('/auth/register', { username: unique('fill'), password: PASSWORD }),
-    ),
-  );
-  for (let i = 1; i <= count; i++) {
-    const { access_token } = senders[i % senders.length];
-    await post('/chat/send', { room, content: `Message ${i}` }, access_token);
+/** Shows a part of the room details; on a wide screen "People" is already open. */
+export async function openPanel(page: Page, button: string | RegExp) {
+  const opener = page.getByRole('button', { name: button });
+  if ((await opener.getAttribute('aria-pressed')) !== 'true') {
+    await opener.click();
   }
-  return (content: string) =>
-    post('/chat/send', { room, content }, senders[0].access_token);
+}
+
+/** Opens the menu of the message with this text. */
+export async function actionsFor(page: Page, text: string) {
+  const message = messagesIn(page).getByRole('listitem').filter({
+    hasText: text,
+  });
+  await message.last().hover();
+  await message
+    .last()
+    .getByRole('button', { name: /^Actions for this message/ })
+    .click();
+  return page.getByRole('dialog', { name: 'Message actions' });
+}
+
+/** Fills a room through the API. Several senders, because each may only send 10 quickly. */
+export async function fillRoom(count: number) {
+  const senders = await Promise.all(
+    Array.from({ length: Math.ceil(count / 9) + 1 }, () => account('fill')),
+  );
+  const [owner, ...others] = senders as [Account, ...Account[]];
+  const room = await makeRoom(owner, others);
+  const send = (who: Account, content: string) =>
+    who.api<{ _id: string }>('POST', '/chat/send', { room, content });
+  for (let i = 1; i <= count; i++) {
+    await send(others[i % others.length]!, `Message ${i}`);
+  }
+  return { room, owner, send: (content: string) => send(owner, content) };
 }
 
 /** A plain coloured PNG drawn by the browser. */

@@ -1,0 +1,562 @@
+import {
+  Laptop,
+  LogOut,
+  Moon,
+  Sun,
+  SunMoon,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import Avatar from '../components/Avatar';
+import Dialog from '../components/Dialog';
+import PasswordField from '../components/PasswordField';
+import Problem from '../components/Problem';
+import RecoveryCode from '../components/RecoveryCode';
+import Shell, { Page } from '../components/Shell';
+import { useChat } from '../lib/chat';
+import { longDate, timeAgo } from '../lib/dates';
+import {
+  canNotify,
+  notificationsOn,
+  turnOffNotifications,
+  turnOnNotifications,
+} from '../lib/desktop-notifications';
+import { preparePicture } from '../lib/picture';
+import { useSession } from '../lib/session';
+import { useTheme, type Theme } from '../lib/theme';
+import type { Profile } from '../lib/types';
+import { useUi } from '../lib/ui';
+import { useLoad } from '../lib/useLoad';
+
+export default function SettingsPage() {
+  const { me } = useChat();
+  const { signOut } = useSession();
+  return (
+    <Shell title="Settings">
+      <Page
+        title="You"
+        action={
+          <button
+            className="button-quiet"
+            onClick={() => signOut({ tellServer: true })}
+          >
+            <LogOut size={18} aria-hidden="true" /> Sign out
+          </button>
+        }
+      >
+        <div className="divide-line divide-y">
+          <Section title="Profile" text="Everyone who can see you sees this.">
+            {/* Starts again when the profile was changed on another device, so saving
+                never puts old values back. */}
+            <ProfileForm key={JSON.stringify([me.name, me.status, me.bio])} />
+          </Section>
+          <Section title="Look">
+            <ThemeChoice />
+          </Section>
+          <Section
+            title="Notifications"
+            text="How much each room tells you is set in the room itself."
+          >
+            <Notifications />
+          </Section>
+          <Section
+            title="Password"
+            text="Changing it signs out your other devices."
+          >
+            <PasswordForm />
+          </Section>
+          <Section
+            title="Recovery code"
+            text="It gets you back in if you forget your password."
+          >
+            <NewRecoveryCode />
+          </Section>
+          <Section
+            title="Where you are signed in"
+            text="Sign out anything you do not know."
+          >
+            <Sessions />
+          </Section>
+          <Section title="Delete account">
+            <DeleteAccount />
+          </Section>
+        </div>
+      </Page>
+    </Shell>
+  );
+}
+
+function Section({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="grid gap-4 py-8 first:pt-2 md:grid-cols-[13rem_1fr] md:gap-8"
+    >
+      <div>
+        <h2 className="text-xl font-bold">{title}</h2>
+        {text && <p className="text-soft mt-1 text-sm">{text}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+function ProfileForm() {
+  const { me, call } = useChat();
+  const { setUser } = useSession();
+  const { attempt } = useUi();
+  // An empty field means "use my username".
+  const [name, setName] = useState(me.name === me.username ? '' : me.name);
+  const [status, setStatus] = useState(me.status);
+  const [bio, setBio] = useState(me.bio);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (action: () => Promise<Profile>, done: string) => {
+    setBusy(true);
+    await attempt(async () => setUser(await action()), done);
+    setBusy(false);
+  };
+  const choose = (file: File) =>
+    run(async () => {
+      const picture = await preparePicture(file, { square: 256 });
+      URL.revokeObjectURL(picture.preview);
+      const form = new FormData();
+      form.append('image', picture.blob, 'avatar');
+      return call<Profile>('/users/me/avatar', { method: 'PUT', body: form });
+    }, 'Picture changed');
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void run(
+      () =>
+        call<Profile>('/users/me', {
+          method: 'PATCH',
+          body: { name, status, bio },
+        }),
+      'Profile saved',
+    );
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <Avatar user={me} size={80} />
+        <div className="flex flex-wrap gap-2">
+          <label className="button-quiet relative focus-within:outline-brand cursor-pointer focus-within:outline-2">
+            {me.avatar ? 'Change picture' : 'Add a picture'}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              disabled={busy}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void choose(file);
+              }}
+            />
+          </label>
+          {me.avatar && (
+            <button
+              type="button"
+              className="button-plain"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => call<Profile>('/users/me/avatar', { method: 'DELETE' }),
+                  'Picture removed',
+                )
+              }
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      </div>
+      <p>
+        Your username is <strong>@{me.username}</strong>. It cannot be changed.
+      </p>
+      <div>
+        <label className="label" htmlFor="name">
+          Name
+        </label>
+        <input
+          id="name"
+          className="field"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={me.username}
+          maxLength={40}
+          autoComplete="nickname"
+        />
+      </div>
+      <div>
+        <label className="label" htmlFor="status">
+          Status
+        </label>
+        <input
+          id="status"
+          className="field"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+          placeholder="What are you up to?"
+          maxLength={60}
+          autoComplete="off"
+        />
+      </div>
+      <div>
+        <label className="label" htmlFor="bio">
+          About you
+        </label>
+        <textarea
+          id="bio"
+          className="field"
+          rows={3}
+          value={bio}
+          onChange={(event) => setBio(event.target.value)}
+          maxLength={200}
+        />
+      </div>
+      <button className="button" disabled={busy}>
+        Save profile
+      </button>
+    </form>
+  );
+}
+
+const THEMES: [Theme, string, LucideIcon][] = [
+  ['system', 'Like my device', SunMoon],
+  ['light', 'Light', Sun],
+  ['dark', 'Dark', Moon],
+];
+
+function ThemeChoice() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="sr-only">Colours</legend>
+      {THEMES.map(([value, text, Icon]) => (
+        <label
+          key={value}
+          className="border-line relative has-checked:border-brand has-checked:bg-tint/50 has-focus-visible:ring-brand flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-2 px-4 py-2 font-semibold has-focus-visible:ring-2"
+        >
+          <input
+            type="radio"
+            name="theme"
+            className="sr-only"
+            checked={theme === value}
+            onChange={() => setTheme(value)}
+          />
+          <Icon size={18} aria-hidden="true" />
+          {text}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Notifications() {
+  const [on, setOn] = useState(notificationsOn);
+  const [problem, setProblem] = useState('');
+  if (!canNotify()) {
+    return (
+      <p className="text-soft">This browser does not support notifications.</p>
+    );
+  }
+  const toggle = async () => {
+    if (on) turnOffNotifications();
+    else {
+      const refused = await turnOnNotifications();
+      setProblem(refused);
+      if (refused) return;
+    }
+    setOn(!on);
+  };
+  return (
+    <>
+      <label className="relative flex cursor-pointer items-center gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          className="peer sr-only"
+          checked={on}
+          onChange={() => void toggle()}
+        />
+        <span
+          aria-hidden="true"
+          className="bg-soft peer-checked:bg-brand peer-focus-visible:outline-brand after:bg-ground relative h-7 w-12 shrink-0 rounded-full outline-offset-2 transition-colors peer-focus-visible:outline-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:transition-transform peer-checked:after:translate-x-5"
+        />
+        <span className="font-semibold">Show notifications on this device</span>
+      </label>
+      <p className="text-soft mt-2 text-sm">
+        They appear while Realtime Chat is open in a tab, also when you are
+        looking at something else.
+      </p>
+      {problem && (
+        <p role="alert" className="text-danger mt-2">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
+function PasswordForm() {
+  const { call } = useChat();
+  const { toast } = useUi();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!current || next.length < 8) {
+      setError(
+        'Enter your current password and a new one of at least 8 characters.',
+      );
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await call('/auth/password', {
+        method: 'POST',
+        body: { password: current, newPassword: next },
+      });
+      setCurrent('');
+      setNext('');
+      toast('Password changed. Your other devices are signed out.');
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={submit} noValidate className="max-w-sm space-y-5">
+      <PasswordField
+        label="Current password"
+        value={current}
+        onChange={setCurrent}
+      />
+      <PasswordField
+        label="New password"
+        value={next}
+        onChange={setNext}
+        isNew
+      />
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+      <button className="button" disabled={busy}>
+        Change password
+      </button>
+    </form>
+  );
+}
+
+/** Asks for the password before something that could lock you out. */
+function ConfirmPassword({
+  title,
+  text,
+  action,
+  danger,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  text: string;
+  action: string;
+  danger?: boolean;
+  onConfirm: (password: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!password) {
+      setError('Enter your password.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await onConfirm(password);
+    } catch (problem) {
+      setError((problem as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <p className="text-soft">{text}</p>
+        <PasswordField
+          label="Your password"
+          value={password}
+          onChange={setPassword}
+        />
+        {error && (
+          <p role="alert" className="text-danger">
+            {error}
+          </p>
+        )}
+        <button
+          className={`button w-full ${danger ? 'button-danger' : ''}`}
+          disabled={busy}
+        >
+          {action}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+
+function NewRecoveryCode() {
+  const { me, call } = useChat();
+  const [asking, setAsking] = useState(false);
+  const [code, setCode] = useState('');
+  return (
+    <>
+      <button className="button-quiet" onClick={() => setAsking(true)}>
+        Make a new code
+      </button>
+      {asking && (
+        <ConfirmPassword
+          title="Make a new recovery code?"
+          text="The old code stops working."
+          action="Make new code"
+          onClose={() => setAsking(false)}
+          onConfirm={async (password) => {
+            const reply = await call<{ recoveryCode: string }>(
+              '/auth/recovery-code',
+              { method: 'POST', body: { password } },
+            );
+            setAsking(false);
+            setCode(reply.recoveryCode);
+          }}
+        />
+      )}
+      {code && (
+        <Dialog title="Your new recovery code" onClose={() => setCode('')}>
+          <p className="text-soft mb-4">Save it now. It is not shown again.</p>
+          <RecoveryCode code={code} username={me.username} />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+interface SignedIn {
+  id: string;
+  device: string;
+  createdAt: string;
+  lastUsedAt: string;
+  current: boolean;
+}
+
+function Sessions() {
+  const { call } = useChat();
+  const { attempt } = useUi();
+  const { data, error, reload } = useLoad<SignedIn[]>('/auth/sessions');
+  const end = async (path: string, done: string) => {
+    await attempt(() => call(path, { method: 'DELETE' }), done);
+    reload();
+  };
+  if (error) return <Problem text={error} onRetry={reload} />;
+  if (!data) return <p className="text-soft">Loading…</p>;
+  return (
+    <>
+      <ul className="space-y-3">
+        {data.map((session) => (
+          <li key={session.id} className="flex items-center gap-3">
+            <Laptop
+              size={22}
+              className="text-soft shrink-0"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">
+                {session.device}
+              </span>
+              <span className="text-soft block text-sm">
+                {session.current
+                  ? 'This device'
+                  : `Last used ${timeAgo(session.lastUsedAt).toLowerCase()}`}
+                , signed in on {longDate(session.createdAt)}
+              </span>
+            </span>
+            {!session.current && (
+              <button
+                className="button-quiet px-3 text-sm"
+                aria-label={`Sign out ${session.device}`}
+                onClick={() =>
+                  void end(`/auth/sessions/${session.id}`, 'Signed out there')
+                }
+              >
+                Sign out
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {data.length > 1 && (
+        <button
+          className="button-quiet mt-4"
+          onClick={() =>
+            void end('/auth/sessions', 'All other devices are signed out')
+          }
+        >
+          Sign out all other devices
+        </button>
+      )}
+    </>
+  );
+}
+
+function DeleteAccount() {
+  const { call } = useChat();
+  const { signOut } = useSession();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <p className="text-soft mb-4">
+        Your profile and picture are deleted. Your messages stay in the rooms
+        without your name. Rooms you own go to their longest-serving admin or
+        member.
+      </p>
+      <button
+        className="button-quiet text-danger"
+        onClick={() => setAsking(true)}
+      >
+        Delete my account
+      </button>
+      {asking && (
+        <ConfirmPassword
+          title="Delete your account?"
+          text="This cannot be undone."
+          action="Delete for good"
+          danger
+          onClose={() => setAsking(false)}
+          onConfirm={async (password) => {
+            await call('/users/me/delete', {
+              method: 'POST',
+              body: { password },
+            });
+            signOut({ notice: 'Your account is deleted.' });
+          }}
+        />
+      )}
+    </>
+  );
+}

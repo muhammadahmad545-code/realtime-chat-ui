@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import Brand from '../components/Brand';
+import RecoveryCode from '../components/RecoveryCode';
+import { useSession } from '../lib/session';
+
+/** Shown once after signing up or recovering: the only time the code can be seen. */
+export default function WelcomePage() {
+  const { session, recoveryCode, codeSaved } = useSession();
+  const navigate = useNavigate();
+  const { state } = useLocation() as {
+    state: { from?: string; back?: boolean } | null;
+  };
+  const next = state?.from ?? '/discover';
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Your recovery code · Realtime Chat';
+  }, []);
+  if (!session) return <Navigate to="/login" replace />;
+  if (!recoveryCode) return <Navigate to={next} replace />;
+
+  return (
+    <main className="flex min-h-dvh items-center justify-center p-6">
+      <div className="w-full max-w-md">
+        <Brand className="mb-10" />
+        <h1 className="text-4xl font-bold wrap-anywhere">
+          {state?.back
+            ? `Welcome back, ${session.user.name}`
+            : `Welcome, ${session.user.name}`}
+        </h1>
+        <p className="text-soft mt-3 mb-6">
+          {state?.back
+            ? 'Your new password is set and all other devices are signed out. The old code is used up, so here is a new one.'
+            : 'Keep this recovery code somewhere safe. We never ask for your email address, so it is the only way back in if you forget your password.'}
+        </p>
+        <RecoveryCode code={recoveryCode} username={session.user.username} />
+        <label className="mt-6 flex cursor-pointer items-center gap-3 py-2">
+          <input
+            type="checkbox"
+            className="accent-brand size-5"
+            checked={saved}
+            onChange={(event) => setSaved(event.target.checked)}
+          />
+          I have saved the code
+        </label>
+        <button
+          className="button mt-3 w-full"
+          disabled={!saved}
+          onClick={() => {
+            navigate(next, { replace: true });
+            codeSaved();
+          }}
+        >
+          Continue
+        </button>
+      </div>
+    </main>
+  );
+}
