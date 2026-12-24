@@ -1,20 +1,26 @@
 import {
+  Bookmark,
+  ChartBarBig,
   Check,
   CheckCheck,
   EllipsisVertical,
+  Forward,
   ImageIcon,
+  Mic,
   Pin,
   Reply,
 } from 'lucide-react';
 import { memo, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { clockTime } from '../lib/dates';
-import { listNames } from '../lib/messages';
+import { listNames, plainText } from '../lib/messages';
 import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
 import MessageMenu, { type MessageActions } from './MessageMenu';
 import MessageText from './MessageText';
+import PollCard from './PollCard';
+import VoicePlayer from './VoicePlayer';
 
 const bubble = (mine: boolean, last: boolean) =>
   `max-w-full overflow-hidden rounded-2xl ${
@@ -35,15 +41,23 @@ function frame(width = 320, height = 240) {
 
 /** The beginning of the message that this one answers. */
 export function QuoteText({ quote }: { quote: Quote }) {
+  const Icon = quote.hasImage
+    ? ImageIcon
+    : quote.hasVoice
+      ? Mic
+      : quote.hasPoll
+        ? ChartBarBig
+        : null;
+  const instead = quote.hasVoice ? 'Voice message' : 'Picture';
   return (
     <>
       <span className="block truncate font-semibold">{quote.name}</span>
       <span className="flex items-center gap-1.5">
-        {quote.hasImage && (
-          <ImageIcon size={14} className="shrink-0" aria-hidden="true" />
-        )}
+        {Icon && <Icon size={14} className="shrink-0" aria-hidden="true" />}
         <span className="truncate">
-          {quote.deleted ? 'Deleted message' : quote.content || 'Picture'}
+          {quote.deleted
+            ? 'Deleted message'
+            : plainText(quote.content) || instead}
         </span>
       </span>
     </>
@@ -65,13 +79,15 @@ interface Props {
   showSeen: boolean;
   /** Just jumped to. */
   found: boolean;
+  /** On your own list of saved messages. */
+  saved: boolean;
   actions: MessageActions;
 }
 
 /** Only drawn again when something about this one message changes. */
 export default memo(function MessageItem(props: Props) {
   const { message, first, last, me, role, muted, actions } = props;
-  const { sender, content, image, replyTo, reactions } = message;
+  const { sender, content, image, voice, poll, replyTo, reactions } = message;
   const mine = sender === me;
   const from = mine ? 'you' : message.name;
   const [large, setLarge] = useState(false);
@@ -124,6 +140,11 @@ export default memo(function MessageItem(props: Props) {
             </p>
           ) : (
             <div className={`${bubble(mine, last)} min-w-0`}>
+              {message.forwarded && (
+                <p className="flex items-center gap-1.5 px-3.5 pt-2 text-xs font-medium italic">
+                  <Forward size={14} aria-hidden="true" /> Forwarded
+                </p>
+              )}
               {replyTo && (
                 <button
                   className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine ? 'border-white/60 bg-white/12' : 'border-brand bg-ground/70'}`}
@@ -135,7 +156,7 @@ export default memo(function MessageItem(props: Props) {
               )}
               {image && (
                 <button
-                  className={`block max-w-full ${replyTo ? 'mt-2' : ''}`}
+                  className={`block max-w-full ${replyTo || message.forwarded ? 'mt-2' : ''}`}
                   onClick={() => setLarge(true)}
                   aria-label={`Picture from ${from}. Open`}
                 >
@@ -150,7 +171,10 @@ export default memo(function MessageItem(props: Props) {
               )}
               {content && (
                 // dir="auto" shows Urdu and Arabic from right to left.
-                <p dir="auto" className={TEXT}>
+                <p
+                  dir="auto"
+                  className={`${TEXT} ${poll ? 'pb-1 font-semibold' : ''}`}
+                >
                   <MessageText
                     text={content}
                     mentions={message.mentions}
@@ -158,6 +182,25 @@ export default memo(function MessageItem(props: Props) {
                     onPerson={actions.profile}
                   />
                 </p>
+              )}
+              {voice && (
+                <div className="px-3 py-2">
+                  <VoicePlayer
+                    src={imageUrl(voice.id)}
+                    seconds={voice.seconds}
+                    label={`voice message from ${from}`}
+                  />
+                </div>
+              )}
+              {poll && (
+                <PollCard
+                  message={message}
+                  poll={poll}
+                  me={me}
+                  disabled={muted}
+                  onVote={(options) => actions.vote(message, options)}
+                  onShowVotes={() => actions.votes(message)}
+                />
               )}
             </div>
           )}
@@ -212,11 +255,16 @@ export default memo(function MessageItem(props: Props) {
           </ul>
         )}
 
-        {(last || message.pinned || message.editedAt) && (
+        {(last || message.pinned || message.editedAt || props.saved) && (
           <span className="text-soft mt-1 flex items-center gap-1.5 text-xs">
             {message.pinned && (
               <span className="flex items-center gap-1">
                 <Pin size={13} aria-hidden="true" /> Pinned
+              </span>
+            )}
+            {props.saved && (
+              <span className="flex items-center gap-1">
+                <Bookmark size={13} aria-hidden="true" /> Saved
               </span>
             )}
             {message.editedAt && <span>Edited</span>}
@@ -246,6 +294,7 @@ export default memo(function MessageItem(props: Props) {
           me={me}
           role={role}
           muted={muted}
+          saved={props.saved}
           actions={actions}
           anchor={menu}
           onClose={() => setMenu(null)}
@@ -274,7 +323,7 @@ export function OutgoingItem({
   onRetry: () => void;
   onDiscard: () => void;
 }) {
-  const { picture, replyTo } = item;
+  const { picture, voice, poll, replyTo } = item;
   return (
     <li className="mt-1 flex justify-end">
       <div className="flex max-w-[min(84%,36rem)] flex-col items-end">
@@ -295,9 +344,30 @@ export function OutgoingItem({
             />
           )}
           {item.content && (
-            <p dir="auto" className={TEXT}>
+            <p
+              dir="auto"
+              className={`${TEXT} ${poll ? 'pb-1 font-semibold' : ''}`}
+            >
               {item.content}
             </p>
+          )}
+          {voice && (
+            <div className="px-3 py-2">
+              <VoicePlayer
+                src={voice.preview}
+                seconds={voice.seconds}
+                label="your voice message"
+              />
+            </div>
+          )}
+          {poll && (
+            <ul className="w-72 max-w-full px-3.5 pb-2.5">
+              {poll.options.map((text) => (
+                <li key={text} dir="auto" className="py-1.5 wrap-anywhere">
+                  {text}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
         {item.error ? (

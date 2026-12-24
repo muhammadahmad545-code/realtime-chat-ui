@@ -21,15 +21,25 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { dayName, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
-import { GONE, isDirect, listNames, seenBy, toRows } from '../lib/messages';
+import {
+  canEdit,
+  GONE,
+  isDirect,
+  listNames,
+  plainText,
+  seenBy,
+  toRows,
+} from '../lib/messages';
 import type { Message, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useRoom, type Problem } from '../lib/useRoom';
 import Avatar from './Avatar';
 import Composer from './Composer';
 import CreateRoomDialog from './CreateRoomDialog';
+import ForwardDialog from './ForwardDialog';
 import MessageItem, { OutgoingItem } from './MessageItem';
 import type { MessageActions } from './MessageMenu';
+import PeopleDialog from './PeopleDialog';
 import ProfileCard from './ProfileCard';
 import ReportDialog from './ReportDialog';
 import RoomPanel, { type PanelName } from './RoomPanel';
@@ -45,6 +55,8 @@ const toQuote = (message: Message) => ({
   name: message.name,
   content: message.content,
   hasImage: !!message.image,
+  hasVoice: !!message.voice,
+  hasPoll: !!message.poll,
   deleted: false,
 });
 
@@ -90,6 +102,12 @@ export default function RoomView({ name }: { name: string }) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [reporting, setReporting] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  /** The lists of people about one message. */
+  const [people, setPeople] = useState<{
+    id: string;
+    of: 'info' | 'votes';
+  } | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const [found, setFound] = useState('');
@@ -283,6 +301,34 @@ export default function RoomView({ name }: { name: string }) {
         pinned ? 'Pinned' : 'Unpinned',
       ),
     report: setReporting,
+    forward: setForwarding,
+    save: (message: Message, on: boolean) =>
+      attempt(
+        () => call(`/saved/${message._id}`, { method: on ? 'PUT' : 'DELETE' }),
+        on
+          ? 'Saved. You find it on your Saved page.'
+          : 'Removed from your saved messages',
+      ),
+    info: ({ _id }: Message) => setPeople({ id: _id, of: 'info' }),
+    votes: ({ _id }: Message) => setPeople({ id: _id, of: 'votes' }),
+    vote: (message: Message, options: number[]) =>
+      attempt(() =>
+        call(`/chat/messages/${message._id}/vote`, {
+          method: 'PUT',
+          body: { options },
+        }),
+      ),
+    closePoll: async (message: Message) => {
+      const yes = await confirm({
+        title: 'End this poll?',
+        text: 'The result stays, but nobody can vote any more. This cannot be undone.',
+        action: 'End poll',
+      });
+      if (!yes) return;
+      await attempt(() =>
+        call(`/chat/messages/${message._id}/close`, { method: 'POST' }),
+      );
+    },
     jump,
     profile: setPerson,
   };
@@ -297,6 +343,12 @@ export default function RoomView({ name }: { name: string }) {
     react: (...args) => void latestActions.current.react(...args),
     pin: (...args) => void latestActions.current.pin(...args),
     report: (message) => latestActions.current.report(message),
+    forward: (message) => latestActions.current.forward(message),
+    save: (...args) => void latestActions.current.save(...args),
+    info: (message) => latestActions.current.info(message),
+    votes: (message) => latestActions.current.votes(message),
+    vote: (...args) => void latestActions.current.vote(...args),
+    closePoll: (message) => void latestActions.current.closePoll(message),
     jump: (id) => void latestActions.current.jump(id),
     profile: (username) => latestActions.current.profile(username),
   }));
@@ -358,6 +410,7 @@ export default function RoomView({ name }: { name: string }) {
     room?.members.find((m) => m.user.username === username)?.user.name ??
     username;
   const typing = r.typing.map(nameOf);
+  const listed = people && messages.find((m) => m._id === people.id);
   const online = room?.members.filter((m) => m.online).length ?? 0;
   const toggle = (next: PanelName) => setPanel(panel === next ? null : next);
   const other = room?.person ?? null;
@@ -558,6 +611,7 @@ export default function RoomView({ name }: { name: string }) {
                         }
                         showSeen={message === myLast}
                         found={found === message._id}
+                        saved={chat.saved.has(message._id)}
                         actions={actions}
                       />
                     </Fragment>
@@ -637,7 +691,7 @@ export default function RoomView({ name }: { name: string }) {
               )
             }
             onEditLast={() => {
-              if (myLast && !myLast.deleted) setEditing(myLast);
+              if (myLast && canEdit(myLast)) setEditing(myLast);
             }}
             onTyping={r.sendTyping}
             onSent={() => void goToNewest()}
@@ -667,6 +721,44 @@ export default function RoomView({ name }: { name: string }) {
           username={person}
           room={room}
           onClose={() => setPerson(null)}
+        />
+      )}
+      {forwarding && (
+        <ForwardDialog
+          message={forwarding}
+          onClose={() => setForwarding(null)}
+        />
+      )}
+      {people && listed && (
+        <PeopleDialog
+          title={people.of === 'votes' ? 'Votes' : 'Seen and reactions'}
+          groups={
+            people.of === 'votes'
+              ? (listed.poll?.options ?? []).map(({ text, users }) => ({
+                  title: text,
+                  usernames: users,
+                }))
+              : [
+                  ...listed.reactions.map(({ emoji, users }) => ({
+                    title: emoji,
+                    usernames: users,
+                  })),
+                  {
+                    title: 'Seen by',
+                    usernames: seenBy(listed, r.readers).filter(
+                      (username) => username !== me.username,
+                    ),
+                  },
+                ]
+          }
+          empty={
+            people.of === 'votes'
+              ? `Nobody has voted on “${plainText(listed.content)}” yet.`
+              : 'Nobody else has seen this message or reacted to it yet.'
+          }
+          members={room?.members ?? []}
+          onPerson={setPerson}
+          onClose={() => setPeople(null)}
         />
       )}
       {reporting && room && (

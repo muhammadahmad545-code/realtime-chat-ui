@@ -2,6 +2,7 @@ export const API_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:3000'
 ).replace(/\/$/, '');
 
+/** Pictures and recordings. */
 export const imageUrl = (id: string) => `${API_URL}/images/${id}`;
 
 export class ApiError extends Error {
@@ -47,7 +48,7 @@ export async function request<T>(path: string, options: Options = {}) {
 }
 
 function problem(response: Response, data: unknown): string {
-  if (response.status === 413) return 'That picture is too big (3 MB at most).';
+  if (response.status === 413) return 'That file is too big (3 MB at most).';
   if (response.status >= 500) {
     return 'Something went wrong on the server. Please try again.';
   }

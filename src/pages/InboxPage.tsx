@@ -4,6 +4,7 @@ import Avatar from '../components/Avatar';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
 import { timeAgo } from '../lib/dates';
+import { plainText } from '../lib/messages';
 import type { Notice } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useMinute } from '../lib/useMinute';
@@ -97,7 +98,7 @@ export default function InboxPage() {
                     dir="auto"
                     className="text-soft line-clamp-2 wrap-anywhere"
                   >
-                    {notice.text}
+                    {plainText(notice.text)}
                   </p>
                 )}
                 {notice.type === 'invite' && (

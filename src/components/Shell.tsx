@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Bell,
+  Bookmark,
   Compass,
   MessagesSquare,
   type LucideIcon,
@@ -22,7 +23,7 @@ function useChatsPath() {
   return sideBySide && known ? `/chat/${lastChat}` : '/';
 }
 
-/** The four parts of the app: on the left, or on a phone along the bottom. */
+/** The five parts of the app: on the left, or on a phone along the bottom. */
 export default function Shell({
   title,
   children,
@@ -58,9 +59,12 @@ export default function Shell({
   const inChats = pathname === '/' || pathname.startsWith('/chat');
   const open = rooms?.find((room) => pathname === `/chat/${room.name}`);
   const here =
-    { '/discover': 'Discover', '/inbox': 'Inbox', '/settings': 'your profile' }[
-      pathname
-    ] ?? (open ? titleOf(open) : YOUR_CHATS);
+    {
+      '/discover': 'Discover',
+      '/inbox': 'Inbox',
+      '/saved': 'Saved messages',
+      '/settings': 'your profile',
+    }[pathname] ?? (open ? titleOf(open) : YOUR_CHATS);
   /** Tells the next page what to go back to. Pressing the page you are on changes nothing. */
   const link = (to: string) =>
     pathname === to
@@ -112,6 +116,7 @@ export default function Shell({
         {item(chats, MessagesSquare, 'Chats', unread, inChats)}
         {item('/discover', Compass, 'Discover')}
         {item('/inbox', Bell, 'Inbox', notices)}
+        {item('/saved', Bookmark, 'Saved')}
         <NavLink
           {...link('/settings')}
           className={({ isActive }) =>

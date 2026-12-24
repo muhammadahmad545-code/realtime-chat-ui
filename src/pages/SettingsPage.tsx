@@ -130,7 +130,7 @@ function ProfileForm() {
   const { me, call } = useChat();
   const { setUser } = useSession();
   const { attempt } = useUi();
-  const { values, changed, change, reset } = useDraft('profile', {
+  const { values, changed, change, done, reset } = useDraft('profile', {
     // An empty field means "use my username".
     name: me.name === me.username ? '' : me.name,
     status: me.status,
@@ -162,7 +162,7 @@ function ProfileForm() {
         }),
       'Profile saved',
     );
-    if (saved) reset();
+    if (saved) done(values);
   };
 
   return (

@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   account,
   actionsFor,
+  API,
+  box,
   live,
   makeRoom,
   messagesIn,
@@ -11,6 +13,29 @@ import {
   PASSWORD,
   unique,
 } from './helpers';
+
+/** Not a real recording: these tests only look at it. */
+async function sendVoice(
+  who: Awaited<ReturnType<typeof account>>,
+  room: string,
+) {
+  const body = new FormData();
+  body.append(
+    'voice',
+    new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]), 'x'.repeat(20)]),
+  );
+  const response = await fetch(`${API}/chat/voice`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${who.token}` },
+    body,
+  });
+  const { id } = (await response.json()) as { id: string };
+  return who.api<{ _id: string }>('POST', '/chat/send', {
+    room,
+    voiceId: id,
+    voiceSeconds: 65,
+  });
+}
 
 /** A room with a bit of everything in it. */
 async function setUp() {
@@ -24,6 +49,17 @@ async function setUp() {
   const first = await send(bob, `Hello @${ann.username}`);
   await send(ann, 'Hello to you https://example.com', first._id);
   await send(bob, `One long word ${'na'.repeat(120)}`);
+  await send(bob, '*Bold*, _italic_, ~gone~ and `code`');
+  const poll = await ann.api<{ _id: string }>('POST', '/chat/send', {
+    room,
+    content: 'Where do we play?',
+    pollOptions: ['Park', `A long answer ${'na'.repeat(30)}`],
+  });
+  await bob.api('PUT', `/chat/messages/${poll._id}/vote`, { options: [0] });
+  const voice = await sendVoice(bob, room);
+  await ann.api('POST', `/chat/messages/${voice._id}/forward`, { room });
+  await ann.api('PUT', `/saved/${first._id}`);
+  await ann.api('PATCH', `/rooms/${room}/me`, { top: true });
   const last = await send(ann, 'Bye');
   await ann.api('PUT', `/chat/messages/${first._id}/pin`, { pinned: true });
   for (const [who, id] of [
@@ -56,9 +92,11 @@ async function setUp() {
   return { ann, bob, room, code, direct };
 }
 
-/** Goes through every screen and calls `check` on each. */
-async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
-  const { ann, bob, room, code, direct } = await setUp();
+type Check = (name: string) => Promise<void>;
+
+/** Goes through all pages and calls `check` on each. */
+async function pages(page: Page, check: Check) {
+  const { ann, room, code } = await setUp();
   for (const path of ['/', '/login', '/register', '/recover']) {
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
@@ -96,17 +134,47 @@ async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
   await page.goto('/inbox');
   await expect(page.getByRole('button', { name: 'No thanks' })).toBeVisible();
   await check('inbox');
+  await page.goto('/saved');
+  await expect(
+    page.getByRole('list', { name: 'Saved messages' }),
+  ).toContainText('Hello');
+  await check('saved messages');
   await page.goto('/settings');
   await expect(page.getByText('This device,')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Unblock/ })).toBeVisible();
   await check('settings');
+}
+
+/** Everything in an open room and a conversation. */
+async function chats(page: Page, check: Check) {
+  const { ann, bob, room, direct } = await setUp();
+  await openAs(page, ann);
   await page.goto(`/chat/${room}`);
   await live(page);
   await expect(messagesIn(page).getByText('Bye')).toBeVisible();
   await check('room');
   await actionsFor(page, 'Bye');
   await check('menu');
+  await page.getByRole('button', { name: 'Forward' }).click();
+  await check('forward');
   await page.keyboard.press('Escape');
+  await (
+    await actionsFor(page, 'Bye')
+  )
+    .getByRole('button', { name: 'Seen and reactions' })
+    .click();
+  await check('seen and reactions');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add a picture or a poll' }).click();
+  await check('add');
+  await page.getByRole('button', { name: 'Poll', exact: true }).click();
+  await check('new poll');
+  await page.keyboard.press('Escape');
+  await box(page).fill('Some text');
+  await box(page).press('ControlOrMeta+a');
+  await expect(page.getByRole('toolbar')).toBeVisible();
+  await check('text style');
+  await box(page).fill('');
   await page.getByRole('button', { name: `About #${room}` }).click();
   await expect(page.getByText('Reason:')).toBeVisible();
   await check('room settings');
@@ -138,18 +206,26 @@ async function everyScreen(page: Page, check: (name: string) => Promise<void>) {
   await check('about a person');
 }
 
+const PARTS = [
+  ['pages', pages],
+  ['chats', chats],
+] as const;
+
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`no accessibility problems, ${colorScheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    await everyScreen(page, async (name) => {
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      const found = violations.map((v) => [
-        v.id,
-        v.nodes.map((n) => [n.html.slice(0, 200), n.failureSummary]),
-      ]);
-      expect.soft(found, name).toEqual([]);
+  for (const [part, walk] of PARTS)
+    test(`no accessibility problems, ${part}, ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await walk(page, async (name) => {
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        const found = violations.map((v) => [
+          v.id,
+          v.nodes.map((n) => [n.html.slice(0, 200), n.failureSummary]),
+        ]);
+        expect.soft(found, name).toEqual([]);
+      });
     });
-  });
 }
 
 for (const [width, height] of [
@@ -158,21 +234,20 @@ for (const [width, height] of [
   [1024, 768],
   [1920, 1080],
 ] as const) {
-  test(`everything fits at ${width} pixels, without errors`, async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-      // The browser itself logs the answer for the room that is not there.
-      if (message.type() === 'error' && !/404/.test(message.text())) {
-        errors.push(message.text());
-      }
+  for (const [part, walk] of PARTS)
+    test(`${part} fit at ${width} pixels, without errors`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        // The browser itself logs the answer for the room that is not there.
+        if (message.type() === 'error' && !/404/.test(message.text())) {
+          errors.push(message.text());
+        }
+      });
+      await page.setViewportSize({ width, height });
+      await walk(page, () => noSidewaysScroll(page));
+      expect(errors).toEqual([]);
     });
-    await page.setViewportSize({ width, height });
-    await everyScreen(page, () => noSidewaysScroll(page));
-    expect(errors).toEqual([]);
-  });
 }
 
 test('the chosen colours are remembered', async ({ page }) => {

@@ -7,6 +7,7 @@ import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
 import { CapacityField } from './CreateRoomDialog';
 import IconPicker from './IconPicker';
+import KeepOnTop from './KeepOnTop';
 import { Reports } from './RoomPanel';
 import RoomTile from './RoomTile';
 import SaveBar from './SaveBar';
@@ -108,6 +109,9 @@ export default function RoomSettings({
             </option>
           ))}
         </select>
+        <div className="mt-3">
+          <KeepOnTop room={room} />
+        </div>
       </section>
 
       {staff && <EditRoom room={room} owner={owner} />}
@@ -143,12 +147,15 @@ export default function RoomSettings({
 function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
   const { call } = useChat();
   const { attempt } = useUi();
-  const { values, changed, change, reset } = useDraft(`room ${room.name}`, {
-    description: room.description,
-    icon: room.icon,
-    visibility: room.visibility,
-    capacity: String(room.capacity),
-  });
+  const { values, changed, change, done, reset } = useDraft(
+    `room ${room.name}`,
+    {
+      description: room.description,
+      icon: room.icon,
+      visibility: room.visibility,
+      capacity: String(room.capacity),
+    },
+  );
   const { description, icon, visibility, capacity } = values;
   const [busy, setBusy] = useState(false);
 
@@ -169,7 +176,7 @@ function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
       'Room saved',
     );
     setBusy(false);
-    if (saved) reset();
+    if (saved) done(values);
   };
 
   return (

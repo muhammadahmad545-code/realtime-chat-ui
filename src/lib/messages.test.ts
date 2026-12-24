@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyUpdate,
+  canEdit,
   catchUp,
+  keptFirst,
   listNames,
   mentionAt,
   mergeMessages,
+  plainText,
+  preview,
   seenBy,
   splitLinks,
   splitText,
@@ -13,7 +17,7 @@ import {
   keepPlaces,
   titleOf,
 } from './messages';
-import type { FoundRoom, Message } from './types';
+import type { FoundRoom, Message, RoomSummary } from './types';
 
 const message = (id: number, values: Partial<Message> = {}): Message => ({
   _id: String(id).padStart(4, '0'),
@@ -23,6 +27,9 @@ const message = (id: number, values: Partial<Message> = {}): Message => ({
   avatar: null,
   content: `${id}`,
   image: null,
+  voice: null,
+  poll: null,
+  forwarded: false,
   replyTo: null,
   mentions: [],
   reactions: [],
@@ -151,6 +158,8 @@ describe('changed messages', () => {
       name: 'Ann',
       content: '1',
       hasImage: false,
+      hasVoice: false,
+      hasPoll: false,
       deleted: false,
     };
     const list = [message(1), message(2, { replyTo: quote }), message(3)];
@@ -205,4 +214,89 @@ it('a conversation is called after the other person', () => {
   const ann = { username: 'ann', name: 'Ann Lee', avatar: null, status: '' };
   expect(titleOf({ name: 'dm.1', person: ann })).toBe('Ann Lee');
   expect(titleOf({ name: 'general', person: null })).toBe('#general');
+});
+
+describe('text styles', () => {
+  /** Written as marks around the text, to read the result easily. */
+  const styled = (text: string, mentions?: string[]) =>
+    splitText(text, mentions)
+      .map((p) => {
+        const marks = [
+          p.bold && 'b',
+          p.italic && 'i',
+          p.strike && 's',
+          p.code,
+          p.href && 'link',
+          p.mention && 'name',
+        ].filter(Boolean);
+        return marks.length ? `[${marks.join(' ')}:${p.text}]` : p.text;
+      })
+      .join('');
+
+  it.each([
+    ['*bold* and _italic_ and ~gone~', '[b:bold] and [i:italic] and [s:gone]'],
+    ['*all of _this_ is bold*', '[b:all of ][b i:this][b: is bold]'],
+    ['(*really*!)', '([b:really]!)'],
+    ['*اردو* text', '[b:اردو] text'],
+    ['use `npm *run* x` now', 'use [line:npm *run* x] now'],
+    ['```\na _b_\n  c\n```', '[block:a _b_\n  c]'],
+    ['*run `x`*', '[b:run ][b line:x]'],
+    ['*see https://a.com/a_b_c*', '[b:see ][b link:https://a.com/a_b_c]'],
+  ])('%s', (text, result) => expect(styled(text)).toBe(result));
+
+  it.each([
+    '5*3*2 = 30',
+    'my_file_name',
+    'a * b * c',
+    '*not\nover lines*',
+    '** and __ and ~~',
+    '*_*',
+    'one ` alone',
+    '* a list\n* of things',
+  ])('leaves "%s" as it is', (text) => expect(styled(text)).toBe(text));
+
+  it('keeps links and names whole', () => {
+    expect(styled('https://a.com/_x_/~me~z')).toBe(
+      '[link:https://a.com/_x_/~me~z]',
+    );
+    expect(styled('*hi @a_b_c*', ['a_b_c'])).toBe('[b:hi ][b name:@a_b_c]');
+  });
+
+  it('stays fast with many signs', () => {
+    const start = performance.now();
+    splitText('*a '.repeat(660));
+    splitText('*_~'.repeat(660));
+    expect(performance.now() - start).toBeLessThan(300);
+  });
+
+  it('shows a message in one line without the signs', () => {
+    expect(plainText('*Hi* `you`')).toBe('Hi you');
+    expect(preview(message(1, { content: '_ok_' }))).toBe('ok');
+    expect(preview(message(1, { content: '' }))).toBe('Picture');
+    const voice = { id: 'v', seconds: 67 };
+    expect(preview(message(1, { content: '', voice }))).toBe(
+      'Voice message (1:07)',
+    );
+    const poll = { options: [], multiple: false, closed: false };
+    expect(preview(message(1, { content: 'Where?', poll }))).toBe(
+      'Poll: Where?',
+    );
+    expect(canEdit(message(1, { poll }))).toBe(false);
+    expect(canEdit(message(1))).toBe(true);
+  });
+});
+
+it('chats kept on top come first, the rest stays in order', () => {
+  const list = [
+    ['a', false],
+    ['b', true],
+    ['c', false],
+    ['d', true],
+  ].map(([name, top]) => ({ name, top }) as RoomSummary);
+  expect(keptFirst(list).map((room) => room.name)).toEqual([
+    'b',
+    'd',
+    'a',
+    'c',
+  ]);
 });

@@ -152,6 +152,40 @@
   .link {
     @apply text-brand font-semibold underline underline-offset-3;
   }
+  /* The position in a voice message, in the colour of the text around it. */
+  .slider {
+    @apply h-6 cursor-pointer appearance-none bg-transparent;
+    --bar: linear-gradient(
+      to right,
+      currentColor var(--at),
+      color-mix(in srgb, currentColor 30%, transparent) var(--at)
+    );
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--bar);
+    }
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    &::-moz-range-track {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--bar);
+    }
+    &::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: 0;
+      border-radius: 50%;
+      background: currentColor;
+    }
+  }
   .toast {
     @apply shadow-float fixed inset-x-0 top-auto bottom-24 mx-auto my-0 w-fit max-w-[calc(100vw-2rem)] rounded-xl border-0 px-4 py-3 font-medium;
     animation: rise 0.2s ease-out;

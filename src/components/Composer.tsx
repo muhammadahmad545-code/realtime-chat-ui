@@ -1,9 +1,18 @@
 import {
+  Bold,
+  ChartBarBig,
+  Code,
   ImagePlus,
+  Italic,
+  Mic,
   Pencil,
+  Plus,
   Reply,
   SendHorizontal,
   Smile,
+  Square,
+  Strikethrough,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -15,17 +24,33 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useChat } from '../lib/chat';
+import { flushSync } from 'react-dom';
+import { useChat, type Attachment } from '../lib/chat';
+import { duration } from '../lib/dates';
 import { mentionAt } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
-import type { Member, Message, Picture, Quote } from '../lib/types';
+import { placeNextTo } from '../lib/placeNextTo';
+import type { Member, Message, Quote, Voice } from '../lib/types';
+import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
+import Dialog from './Dialog';
 import { QuoteText } from './MessageItem';
+import PollDialog from './PollDialog';
+import VoicePlayer from './VoicePlayer';
 
 const EmojiPanel = lazy(() => import('./EmojiPanel'));
 const MAX_LENGTH = 2000;
 const TYPING_EVERY_MS = 2500;
 const now = () => performance.now();
+const STYLES = [
+  ['*', 'Bold', Bold],
+  ['_', 'Italic', Italic],
+  ['~', 'Crossed out', Strikethrough],
+  ['`', 'Code', Code],
+] as const;
+
+const SEND =
+  'bg-brand text-on-brand hover:bg-brand-strong m-1 grid size-9 shrink-0 place-items-center rounded-xl transition active:scale-95 disabled:opacity-35';
 
 /** Writes a new message, an answer, or a changed version of one (`editing`). */
 export default function Composer({
@@ -53,11 +78,19 @@ export default function Composer({
   onTyping: (typing: boolean) => void;
   onSent: () => void;
 }) {
-  const { send, drafts, me } = useChat();
+  const { send, drafts, attached, me } = useChat();
   const [text, setText] = useState(editing?.content ?? drafts.get(room) ?? '');
-  const [picture, setPicture] = useState<Picture | null>(null);
+  const [files, setFiles] = useState<Attachment>(
+    () => (!editing && attached.get(room)) || {},
+  );
+  const { picture, voice } = files;
   const [error, setError] = useState('');
   const [emoji, setEmoji] = useState(false);
+  /** Where the button is that opened the list of things to add. */
+  const [adding, setAdding] = useState<DOMRect | null>(null);
+  const [asking, setAsking] = useState(false);
+  /** Some of the text is selected, so its style can be changed. */
+  const [selected, setSelected] = useState(false);
   const [saving, setSaving] = useState(false);
   /** The "@name" being typed. */
   const [query, setQuery] = useState<string | null>(null);
@@ -118,6 +151,18 @@ export default function Composer({
     };
   }, [emoji]);
 
+  // Selected with the mouse, the keyboard or a finger.
+  useEffect(() => {
+    const check = () => {
+      const area = input.current;
+      if (!area || document.activeElement !== area) return;
+      const { value, selectionStart, selectionEnd } = area;
+      setSelected(!!value.slice(selectionStart, selectionEnd).trim());
+    };
+    document.addEventListener('selectionchange', check);
+    return () => document.removeEventListener('selectionchange', check);
+  }, []);
+
   const stopTyping = () => {
     if (typingSent.current < 0) return;
     typingSent.current = -Infinity;
@@ -143,11 +188,10 @@ export default function Composer({
     const next = text.slice(0, start) + added + text.slice(area.selectionEnd);
     if (next.length > MAX_LENGTH) return;
     const caret = start + added.length;
-    change(next, caret);
-    requestAnimationFrame(() => {
-      area.focus();
-      area.setSelectionRange(caret, caret);
-    });
+    // At once, so that the next key already finds the cursor in its place.
+    flushSync(() => change(next, caret));
+    area.focus();
+    area.setSelectionRange(caret, caret);
   };
 
   const mention = ({ user }: Member) => {
@@ -156,12 +200,62 @@ export default function Composer({
     setQuery(null);
   };
 
+  /** Kept with the room, so it is still here after looking at another chat. */
+  const attach = (next: Attachment) => {
+    setFiles(next);
+    if (next.picture || next.voice) attached.set(room, next);
+    else attached.delete(room);
+  };
+
+  /** Puts the signs for a style around the selected text, or takes them away. */
+  const setStyle = (mark: string) => {
+    const area = input.current!;
+    const [from, to] = [area.selectionStart, area.selectionEnd];
+    const chosen = text.slice(from, to);
+    const words = chosen.trim();
+    if (!words) return;
+    const on =
+      words.length > 2 && words.startsWith(mark) && words.endsWith(mark);
+    const styled = on ? words.slice(1, -1) : mark + words + mark;
+    const start = from + chosen.indexOf(words);
+    const next =
+      text.slice(0, start) + styled + text.slice(start + words.length);
+    if (next.length > MAX_LENGTH) return;
+    flushSync(() => {
+      change(next);
+      setQuery(null);
+    });
+    area.focus();
+    area.setSelectionRange(start, start + styled.length);
+  };
+
+  const sendVoice = (recorded: Voice) => {
+    send({ room, content: '', voice: recorded, replyTo: replyTo ?? undefined });
+    attached.delete(room);
+    setFiles({});
+    onCancel();
+    onSent();
+  };
+  const recorder = useRecorder((recorded: Voice, after: After) => {
+    if (after === 'send') sendVoice(recorded);
+    else attach({ voice: recorded });
+  });
+  const recording = recorder.starting || recorder.seconds !== null;
+  const record = async () => {
+    setError('');
+    try {
+      await recorder.start();
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  };
+
   const addPicture = async (added: File) => {
     setError('');
     try {
       const next = await preparePicture(added);
       if (picture) URL.revokeObjectURL(picture.preview);
-      setPicture(next);
+      attach({ picture: next });
       input.current?.focus();
     } catch (problem) {
       setError((problem as Error).message);
@@ -170,6 +264,7 @@ export default function Composer({
 
   const ready = !!text.trim() || !!picture || !!editing?.image;
   const submit = async () => {
+    if (voice) return sendVoice(voice);
     if (!ready || saving) return;
     if (editing) {
       setSaving(true);
@@ -180,14 +275,15 @@ export default function Composer({
     send({
       room,
       content: text.trim(),
-      picture: picture ?? undefined,
+      picture,
       replyTo: replyTo ?? undefined,
     });
     setText('');
     drafts.delete(room);
-    setPicture(null);
+    attach({});
     setError('');
     setEmoji(false);
+    setSelected(false);
     setQuery(null);
     typingSent.current = -Infinity;
     onCancel();
@@ -217,6 +313,14 @@ export default function Composer({
         return;
       }
     }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+      const mark = { b: '*', i: '_' }[key.toLowerCase()];
+      if (mark) {
+        event.preventDefault();
+        setStyle(mark);
+        return;
+      }
+    }
     if (key === 'Escape' && (editing || replyTo)) {
       event.preventDefault();
       onCancel();
@@ -238,191 +342,385 @@ export default function Composer({
 
   const label = editing ? 'Edit your message' : `Message ${title}`;
   return (
-    <form
-      className="relative px-3 pt-1 pb-3 sm:px-5 sm:pb-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      {error && (
-        <p role="alert" className="text-danger pb-2 text-sm">
-          {error}
-        </p>
-      )}
-      {suggestions.length > 0 && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="People to mention"
-          className="bg-raised shadow-float border-line absolute bottom-full left-3 z-20 mb-1 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border p-1 sm:left-5"
-        >
-          {suggestions.map((member) => (
-            <li
-              key={member.user.username}
-              id={`${listId}-${member.user.username}`}
-              role="option"
-              aria-selected={member === suggestion}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 ${member === suggestion ? 'bg-tint' : 'hover:bg-field'}`}
-              // Before the text box loses focus.
-              onPointerDown={(event) => {
-                event.preventDefault();
-                mention(member);
-              }}
-            >
-              <Avatar user={member.user} size={28} />
-              <span className="truncate font-medium">{member.user.name}</span>
-              <span className="text-soft truncate text-sm">
-                @{member.user.username}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {(editing || replyTo) && (
-        <div className="border-brand mb-2 flex items-center gap-3 border-l-3 pl-3 text-sm">
-          <span className="text-brand" aria-hidden="true">
-            {editing ? <Pencil size={18} /> : <Reply size={18} />}
-          </span>
-          <div className="min-w-0 flex-1">
-            {editing ? (
-              <span className="font-semibold">Editing your message</span>
-            ) : (
-              <>
-                <span className="sr-only">Answering </span>
-                <QuoteText quote={replyTo!} />
-              </>
-            )}
-          </div>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onCancel}
-            aria-label={editing ? 'Stop editing' : 'Do not reply'}
+    <>
+      <form
+        className="relative px-3 pt-1 pb-3 sm:px-5 sm:pb-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        {error && (
+          <p role="alert" className="text-danger pb-2 text-sm">
+            {error}
+          </p>
+        )}
+        {suggestions.length > 0 && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="People to mention"
+            className="bg-raised shadow-float border-line absolute bottom-full left-3 z-20 mb-1 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border p-1 sm:left-5"
           >
-            <X size={18} />
-          </button>
-        </div>
-      )}
-      {picture && (
-        <div className="relative mb-2 w-fit">
-          <img
-            src={picture.preview}
-            alt="Picture to send"
-            className="border-line max-h-32 max-w-48 rounded-xl border"
-          />
-          <button
-            type="button"
-            className="bg-ink text-ground absolute -top-2 -right-2 grid size-7 place-items-center rounded-full"
-            aria-label="Remove picture"
-            onClick={() => {
-              URL.revokeObjectURL(picture.preview);
-              setPicture(null);
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-      <div className="bg-field focus-within:ring-brand flex items-end rounded-2xl focus-within:ring-2">
-        <div ref={panel}>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Add an emoji"
-            aria-expanded={emoji}
-            onClick={() => setEmoji(!emoji)}
-          >
-            <Smile size={22} />
-          </button>
-          {emoji && (
-            <div className="shadow-float absolute bottom-full left-3 z-20 mb-1 max-w-[calc(100vw-1.5rem)] rounded-lg sm:left-5">
-              <Suspense
-                fallback={<p className="bg-raised rounded-xl p-4">Loading…</p>}
+            {suggestions.map((member) => (
+              <li
+                key={member.user.username}
+                id={`${listId}-${member.user.username}`}
+                role="option"
+                aria-selected={member === suggestion}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 ${member === suggestion ? 'bg-tint' : 'hover:bg-field'}`}
+                // Before the text box loses focus.
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  mention(member);
+                }}
               >
-                <EmojiPanel
-                  onPick={(symbol) =>
-                    insert(input.current!.selectionStart, symbol)
-                  }
-                />
-              </Suspense>
+                <Avatar user={member.user} size={28} />
+                <span className="truncate font-medium">{member.user.name}</span>
+                <span className="text-soft truncate text-sm">
+                  @{member.user.username}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {(editing || replyTo) && (
+          <div className="border-brand mb-2 flex items-center gap-3 border-l-3 pl-3 text-sm">
+            <span className="text-brand" aria-hidden="true">
+              {editing ? <Pencil size={18} /> : <Reply size={18} />}
+            </span>
+            <div className="min-w-0 flex-1">
+              {editing ? (
+                <span className="font-semibold">Editing your message</span>
+              ) : (
+                <>
+                  <span className="sr-only">Answering </span>
+                  <QuoteText quote={replyTo!} />
+                </>
+              )}
             </div>
-          )}
-        </div>
-        {!editing && (
-          <>
             <button
               type="button"
               className="icon-button"
-              aria-label="Add a picture"
-              onClick={() => file.current?.click()}
+              onClick={onCancel}
+              aria-label={editing ? 'Stop editing' : 'Do not reply'}
             >
-              <ImagePlus size={22} />
+              <X size={18} />
             </button>
-            <input
-              ref={file}
-              type="file"
-              accept="image/*"
-              hidden
-              aria-label="Picture"
-              onChange={(event) => {
-                const added = event.target.files?.[0];
-                event.target.value = '';
-                if (added) void addPicture(added);
-              }}
-            />
-          </>
+          </div>
         )}
-        <textarea
-          ref={input}
-          rows={1}
-          dir="auto"
-          value={text}
-          maxLength={MAX_LENGTH}
-          placeholder={label}
-          aria-label={label}
-          aria-autocomplete="list"
-          aria-controls={suggestion && listId}
-          aria-activedescendant={
-            suggestion && `${listId}-${suggestion.user.username}`
-          }
-          className="placeholder:text-soft min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 leading-6 outline-none"
-          onChange={({ target }) => change(target.value, target.selectionStart)}
-          onSelect={({ currentTarget }) =>
-            setQuery((old) =>
-              // Moving the cursor away closes the list; it only opens by typing.
-              old === null
-                ? null
-                : mentionAt(currentTarget.value, currentTarget.selectionStart),
-            )
-          }
-          onBlur={() => {
-            stopTyping();
-            setQuery(null);
-          }}
-          onPaste={(event) => {
-            const pasted = [...event.clipboardData.files].find((f) =>
-              f.type.startsWith('image/'),
-            );
-            if (!pasted || editing) return;
-            event.preventDefault();
-            void addPicture(pasted);
-          }}
-          onKeyDown={onKeyDown}
-        />
-        <button
-          className="bg-brand text-on-brand hover:bg-brand-strong m-1 grid size-9 shrink-0 place-items-center rounded-xl transition active:scale-95 disabled:opacity-35"
-          disabled={!ready || saving}
-          aria-label={editing ? 'Save' : 'Send'}
+        {picture && (
+          <div className="relative mb-2 w-fit">
+            <img
+              src={picture.preview}
+              alt="Picture to send"
+              className="border-line max-h-32 max-w-48 rounded-xl border"
+            />
+            <button
+              type="button"
+              className="bg-ink text-ground absolute -top-2 -right-2 grid size-7 place-items-center rounded-full"
+              aria-label="Remove picture"
+              onClick={() => {
+                URL.revokeObjectURL(picture.preview);
+                attach({});
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {selected && suggestions.length === 0 && (
+          <div
+            role="toolbar"
+            aria-label="Text style"
+            className="bg-raised shadow-float border-line absolute bottom-full left-3 z-20 mb-1 flex rounded-xl border p-1 sm:left-5"
+          >
+            {STYLES.map(([mark, name, Icon]) => (
+              <button
+                key={name}
+                type="button"
+                // The keyboard has Ctrl+B and Ctrl+I, or the signs themselves.
+                tabIndex={-1}
+                className="hover:bg-field grid size-10 place-items-center rounded-lg"
+                aria-label={name}
+                title={`${name}: ${mark}text${mark}`}
+                // The text must stay selected.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => setStyle(mark)}
+              >
+                <Icon size={18} />
+              </button>
+            ))}
+          </div>
+        )}
+        {recording && (
+          <Recording
+            seconds={recorder.seconds}
+            onDrop={() => recorder.stop('drop')}
+            onStop={() => recorder.stop('keep')}
+            onSend={() => recorder.stop('send')}
+          />
+        )}
+        {!recording && voice && (
+          <div className="bg-field flex items-center gap-1 rounded-2xl">
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Delete recording"
+              onClick={() => {
+                URL.revokeObjectURL(voice.preview);
+                attach({});
+              }}
+            >
+              <Trash2 size={20} />
+            </button>
+            <div className="min-w-0 flex-1 py-1">
+              <VoicePlayer
+                src={voice.preview}
+                seconds={voice.seconds}
+                label="your recording"
+              />
+            </div>
+            <button className={SEND} aria-label="Send">
+              <SendHorizontal size={19} />
+            </button>
+          </div>
+        )}
+        <div
+          // The text stays as it is while there is a recording.
+          hidden={recording || !!voice}
+          className="bg-field focus-within:ring-brand flex items-end rounded-2xl focus-within:ring-2 [&[hidden]]:hidden"
         >
-          <SendHorizontal size={19} />
-        </button>
-      </div>
-      {text.length > MAX_LENGTH - 200 && (
-        <p className="text-soft mt-1 text-right text-xs">
-          {MAX_LENGTH - text.length} characters left
-        </p>
+          <div ref={panel}>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Add an emoji"
+              aria-expanded={emoji}
+              onClick={() => setEmoji(!emoji)}
+            >
+              <Smile size={22} />
+            </button>
+            {emoji && (
+              <div className="shadow-float absolute bottom-full left-3 z-20 mb-1 max-w-[calc(100vw-1.5rem)] rounded-lg sm:left-5">
+                <Suspense
+                  fallback={
+                    <p className="bg-raised rounded-xl p-4">Loading…</p>
+                  }
+                >
+                  <EmojiPanel
+                    onPick={(symbol) =>
+                      insert(input.current!.selectionStart, symbol)
+                    }
+                  />
+                </Suspense>
+              </div>
+            )}
+          </div>
+          {!editing && (
+            <>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Add a picture or a poll"
+                title="Add a picture or a poll"
+                aria-haspopup="dialog"
+                onClick={(event) =>
+                  setAdding(event.currentTarget.getBoundingClientRect())
+                }
+              >
+                <Plus size={24} />
+              </button>
+              <input
+                ref={file}
+                type="file"
+                accept="image/*"
+                hidden
+                aria-label="Picture"
+                onChange={(event) => {
+                  const added = event.target.files?.[0];
+                  event.target.value = '';
+                  if (added) void addPicture(added);
+                }}
+              />
+            </>
+          )}
+          <textarea
+            ref={input}
+            rows={1}
+            dir="auto"
+            value={text}
+            maxLength={MAX_LENGTH}
+            placeholder={label}
+            aria-label={label}
+            aria-autocomplete="list"
+            aria-controls={suggestion && listId}
+            aria-activedescendant={
+              suggestion && `${listId}-${suggestion.user.username}`
+            }
+            className="placeholder:text-soft min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 leading-6 outline-none"
+            onChange={({ target }) =>
+              change(target.value, target.selectionStart)
+            }
+            onSelect={({ currentTarget }) => {
+              const { value, selectionStart } = currentTarget;
+
+              setQuery((old) =>
+                // Moving the cursor away closes the list; it only opens by typing.
+                old === null ? null : mentionAt(value, selectionStart),
+              );
+            }}
+            onBlur={() => {
+              stopTyping();
+              setQuery(null);
+              setSelected(false);
+            }}
+            onPaste={(event) => {
+              const pasted = [...event.clipboardData.files].find((f) =>
+                f.type.startsWith('image/'),
+              );
+              if (!pasted || editing) return;
+              event.preventDefault();
+              void addPicture(pasted);
+            }}
+            onKeyDown={onKeyDown}
+          />
+          {ready || editing ? (
+            <button
+              className={SEND}
+              disabled={!ready || saving}
+              aria-label={editing ? 'Save' : 'Send'}
+            >
+              <SendHorizontal size={19} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Record a voice message"
+              title="Record a voice message"
+              onClick={() => void record()}
+            >
+              <Mic size={22} />
+            </button>
+          )}
+        </div>
+        {text.length > MAX_LENGTH - 200 && (
+          <p className="text-soft mt-1 text-right text-xs">
+            {MAX_LENGTH - text.length} characters left
+          </p>
+        )}
+        {adding && (
+          <Dialog
+            look="menu"
+            title="Add to your message"
+            style={placeNextTo(adding, 0)}
+            onClose={() => setAdding(null)}
+          >
+            <button
+              type="button"
+              className="button-plain w-full"
+              onClick={() => {
+                setAdding(null);
+                file.current?.click();
+              }}
+            >
+              <ImagePlus size={20} aria-hidden="true" /> Picture
+            </button>
+            <button
+              type="button"
+              className="button-plain w-full"
+              onClick={() => {
+                setAdding(null);
+                setAsking(true);
+              }}
+            >
+              <ChartBarBig size={20} aria-hidden="true" /> Poll
+            </button>
+          </Dialog>
+        )}
+      </form>
+      {/* Not inside the form above, because it is a form itself. */}
+      {asking && (
+        <PollDialog
+          title={title}
+          onClose={() => setAsking(false)}
+          onCreate={(question, poll) => {
+            send({
+              room,
+              content: question,
+              poll,
+              replyTo: replyTo ?? undefined,
+            });
+            onCancel();
+            onSent();
+          }}
+        />
       )}
-    </form>
+    </>
+  );
+}
+
+/** Takes the place of the text box while the microphone is on. */
+function Recording({
+  seconds,
+  onDrop,
+  onStop,
+  onSend,
+}: {
+  /** Null until the microphone is ready. */
+  seconds: number | null;
+  onDrop: () => void;
+  onStop: () => void;
+  onSend: () => void;
+}) {
+  return (
+    <div className="bg-field flex items-center gap-1 rounded-2xl">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Delete recording"
+        onClick={onDrop}
+      >
+        <Trash2 size={20} />
+      </button>
+      <p className="flex flex-1 items-center gap-2.5 px-1 font-medium">
+        <span
+          aria-hidden="true"
+          className={`size-3 animate-pulse rounded-full ${seconds === null ? 'bg-soft' : 'bg-danger'}`}
+        />
+        <span role="status">
+          {seconds === null ? 'Starting the microphone…' : 'Recording'}
+        </span>
+        {seconds !== null && (
+          <span className="tabular-nums" aria-hidden="true">
+            {duration(seconds)}
+          </span>
+        )}
+      </p>
+      {seconds !== null && (
+        <>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Stop and listen first"
+            title="Stop and listen first"
+            // The button that started it is gone.
+            autoFocus
+            onClick={onStop}
+          >
+            <Square size={18} fill="currentColor" />
+          </button>
+          <button
+            type="button"
+            className={SEND}
+            aria-label="Send recording"
+            onClick={onSend}
+          >
+            <SendHorizontal size={19} />
+          </button>
+        </>
+      )}
+    </div>
   );
 }

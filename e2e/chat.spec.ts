@@ -486,3 +486,31 @@ test('moving between pages keeps the one live connection', async ({ page }) => {
   await live(page);
   expect(sockets).toBe(1);
 });
+
+test('a message that arrives while the list of chats loads is not lost from it', async ({
+  browser,
+}) => {
+  const [ann, bob] = await Promise.all([
+    person(browser, 'ann'),
+    person(browser, 'bob'),
+  ]);
+  const room = await makeRoom(ann, [bob]);
+  await ann.api('POST', '/chat/send', { room, content: 'one' });
+  await expect(roomLink(bob.page, room)).toContainText('one');
+  // The next answer is on its way for so long that it is old when it arrives.
+  await bob.page.route(
+    '**/rooms',
+    async (route) => {
+      const response = await route.fetch();
+      await ann.api('POST', '/chat/send', { room, content: 'two' });
+      await expect(roomLink(bob.page, room)).toContainText('two');
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const again = bob.page.waitForResponse('**/rooms');
+  await bob.api('PATCH', `/rooms/${room}/me`, { notify: 'mentions' });
+  await again;
+  await bob.page.waitForTimeout(500);
+  await expect(roomLink(bob.page, room)).toContainText('two');
+});

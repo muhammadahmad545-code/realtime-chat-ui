@@ -1,4 +1,5 @@
-import type { FoundRoom, Message, User } from './types';
+import { duration } from './dates';
+import type { FoundRoom, Message, RoomSummary, User } from './types';
 
 /** A conversation between two people is a room whose name starts like this. */
 export const isDirect = (room: string) => room.startsWith('dm.');
@@ -55,6 +56,8 @@ export function applyUpdate(list: Message[], changed: Message): Message[] {
         ...message.replyTo,
         content: changed.content,
         hasImage: !!changed.image,
+        hasVoice: !!changed.voice,
+        hasPoll: !!changed.poll,
         deleted: changed.deleted,
       },
     };
@@ -121,10 +124,113 @@ export function toRoomName(text: string): string {
     .replace(/-$/, '');
 }
 
-export type TextPart = { text: string; href?: string; mention?: string };
+export interface TextPart {
+  text: string;
+  href?: string;
+  mention?: string;
+  code?: 'line' | 'block';
+  bold?: true;
+  italic?: true;
+  strike?: true;
+}
+
+const CODE = /```\n?([^]+?)\n?```|`([^`\n]+)`/g;
+/** Stands for one letter of a link, a name or code while looking for styles. */
+const FIXED = '\uE000';
+const STYLES = { '*': 'bold', _: 'italic', '~': 'strike' } as const;
+// Only around whole words, so "5*3*2" and "my_file_name" stay as they are.
+const STYLED =
+  /(?<![\p{L}\p{N}\uE000])([*_~])(?!\s|\1)([^\n]*?\S)\1(?![\p{L}\p{N}\uE000])/gu;
+const HAS_WORDS = /[\p{L}\p{N}\p{Extended_Pictographic}\uE000]/u;
+
+/**
+ * Splits a message into plain text, links, the names of mentioned people, and text in
+ * *bold*, _italic_, ~crossed out~ or `code`.
+ */
+export function splitText(text: string, mentions: string[] = []): TextPart[] {
+  /** The text in order. Nothing inside a fixed piece is a style. */
+  const pieces: { from: number; to: number; fixed?: TextPart }[] = [];
+  let end = 0;
+  const add = (length: number, fixed?: TextPart) =>
+    pieces.push({ from: end, to: (end += length), fixed });
+  const addWords = (words: string) => {
+    for (const part of splitNames(words, mentions)) {
+      const fixed = part.href || part.mention ? part : undefined;
+      add(part.text.length, fixed);
+    }
+  };
+  for (const match of text.matchAll(CODE)) {
+    addWords(text.slice(end, match.index));
+    const [all, block, line] = match;
+    add(all.length, {
+      text: block ?? line!,
+      code: block === undefined ? 'line' : 'block',
+    });
+  }
+  addWords(text.slice(end));
+
+  const masked = pieces
+    .map(({ from, to, fixed }) =>
+      fixed ? FIXED.repeat(to - from) : text.slice(from, to),
+    )
+    .join('');
+  const parts: TextPart[] = [];
+  const show = (from: number, to: number, look: Partial<TextPart>) => {
+    for (const piece of pieces) {
+      const start = Math.max(from, piece.from);
+      const stop = Math.min(to, piece.to);
+      if (start < stop) {
+        parts.push({
+          ...(piece.fixed ?? { text: text.slice(start, stop) }),
+          ...look,
+        });
+      }
+    }
+  };
+  const walk = (from: number, to: number, look: Partial<TextPart>) => {
+    let at = from;
+    for (const match of masked.slice(from, to).matchAll(STYLED)) {
+      const [all, mark, inside] = match;
+      if (!HAS_WORDS.test(inside!)) continue;
+      const start = from + match.index;
+      show(at, start, look);
+      at = start + all.length;
+      walk(start + 1, at - 1, {
+        ...look,
+        [STYLES[mark as keyof typeof STYLES]]: true,
+      });
+    }
+    show(at, to, look);
+  };
+  walk(0, text.length, {});
+  return parts;
+}
+
+/** The same text without the signs for bold and so on. */
+export const plainText = (text: string) =>
+  splitText(text)
+    .map((part) => part.text)
+    .join('');
+
+/** A message in one line, for lists and notifications. */
+export function preview(message: Pick<Message, 'content' | 'voice' | 'poll'>) {
+  const text = plainText(message.content);
+  if (message.voice) {
+    return `Voice message (${duration(message.voice.seconds)})`;
+  }
+  return message.poll ? `Poll: ${text}` : text || 'Picture';
+}
+
+/** People already voted on a question, and a forwarded text is not your own. */
+export const canEdit = (message: Message) =>
+  !message.deleted && !message.voice && !message.poll && !message.forwarded;
+
+/** Chats you keep on top come first; the others stay in their order. */
+export const keptFirst = (rooms: RoomSummary[]) =>
+  rooms.toSorted((a, b) => Number(b.top) - Number(a.top));
 
 /** Splits a message into plain text, web links and the names of mentioned people. */
-export function splitText(text: string, mentions: string[] = []): TextPart[] {
+function splitNames(text: string, mentions: string[]): TextPart[] {
   const parts = splitLinks(text);
   if (!mentions.length) return parts;
   const names = mentions
@@ -164,8 +270,8 @@ export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let end = 0;
   for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
-    // A full stop or bracket right after a link belongs to the sentence.
-    const url = match[0].replace(/[.,!?;:'"]+$|\)+[.,!?;:]*$/, (tail) =>
+    // A full stop, bracket or style sign right after a link belongs to the sentence.
+    const url = match[0].replace(/[.,!?;:'"*~]+$|\)+[.,!?;:*~]*$/, (tail) =>
       tail.startsWith(')') && match[0].includes('(') ? tail.slice(0, 1) : '',
     );
     if (!URL.canParse(url)) continue;

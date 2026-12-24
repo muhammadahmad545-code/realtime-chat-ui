@@ -1,20 +1,30 @@
-import { BellOff, Lock, Plus, Search, SquarePen } from 'lucide-react';
+import {
+  BellOff,
+  Lock,
+  Pin,
+  PinOff,
+  Plus,
+  Search,
+  SquarePen,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { shortTime } from '../lib/dates';
-import { titleOf } from '../lib/messages';
+import { preview, titleOf } from '../lib/messages';
 import type { RoomSummary } from '../lib/types';
 import Avatar from './Avatar';
 import CreateRoomDialog from './CreateRoomDialog';
 import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
 import RoomTile from './RoomTile';
+import { useKeepOnTop } from '../lib/useKeepOnTop';
 import { useMinute } from '../lib/useMinute';
 
 export default function RoomList({ current }: { current?: string }) {
   const { me, rooms, roomsError, loadRooms } = useChat();
   useMinute();
+  const keepOnTop = useKeepOnTop();
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -119,13 +129,28 @@ export default function RoomList({ current }: { current?: string }) {
         )}
         <ul className="space-y-0.5">
           {found.map((room) => (
-            <li key={room.name}>
+            <li key={room.name} className="group relative">
               <RoomLink
                 room={room}
                 me={me.username}
                 open={room.name === current}
                 onOpen={() => setText('')}
               />
+              {/* On a phone this is in the details of the chat. */}
+              <button
+                className={`bg-raised shadow-float absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-xl opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden`}
+                aria-label={
+                  room.top
+                    ? `Stop keeping ${titleOf(room)} at the top`
+                    : `Keep ${titleOf(room)} at the top`
+                }
+                title={
+                  room.top ? 'No longer keep at the top' : 'Keep at the top'
+                }
+                onClick={() => void keepOnTop(room, !room.top)}
+              >
+                {room.top ? <PinOff size={17} /> : <Pin size={17} />}
+              </button>
             </li>
           ))}
         </ul>
@@ -136,13 +161,13 @@ export default function RoomList({ current }: { current?: string }) {
   );
 }
 
-function preview({ lastMessage, person }: RoomSummary, me: string) {
+function lastLine({ lastMessage, person }: RoomSummary, me: string) {
   if (!lastMessage) return 'No messages yet';
   if (lastMessage.deleted) return 'Message deleted';
   const mine = lastMessage.sender === me;
   // With one other person it is clear who wrote it.
-  if (person && !mine) return lastMessage.content || 'Sent a picture';
-  return `${mine ? 'You' : lastMessage.name}: ${lastMessage.content || 'sent a picture'}`;
+  if (person && !mine) return preview(lastMessage);
+  return `${mine ? 'You' : lastMessage.name}: ${preview(lastMessage)}`;
 }
 
 function RoomLink({
@@ -195,6 +220,13 @@ function RoomLink({
               aria-label="Private"
             />
           )}
+          {room.top && (
+            <Pin
+              size={13}
+              className="text-soft shrink-0"
+              aria-label="Kept at the top"
+            />
+          )}
           {room.notify === 'off' && (
             <BellOff
               size={13}
@@ -213,7 +245,7 @@ function RoomLink({
         <span
           className={`flex items-center gap-2 text-sm ${open ? '' : 'text-soft'}`}
         >
-          <span className="truncate">{preview(room, me)}</span>
+          <span className="truncate">{lastLine(room, me)}</span>
           {online > (person ? 1 : 0) && (
             <span className="sr-only">
               , {person ? 'online' : `${online} online`}

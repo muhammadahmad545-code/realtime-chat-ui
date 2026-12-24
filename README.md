@@ -10,6 +10,8 @@ A real-time chat for the browser and the phone. This is the website, built with 
 | ---------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
 | ![The same room in dark colours](docs/screenshots/chat-dark.png) | ![A conversation between two people](docs/screenshots/direct.png) | ![Public rooms](docs/screenshots/discover.png) |
 
+![A poll, a voice message and text styles](docs/screenshots/poll-voice.png)
+
 | Start page                                | Phone: a room                                         | Phone: your rooms                                          |
 | ----------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
 | ![Start page](docs/screenshots/start.png) | ![A room on a phone](docs/screenshots/phone-chat.png) | ![Your rooms on a phone](docs/screenshots/phone-rooms.png) |
@@ -21,7 +23,12 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Rooms**: public rooms anyone can find and join, or private rooms that only invited people know about. Invite someone by name or with a link that you can replace.
 - **Direct messages**: write to one person without a room, from their profile or by searching for their name. Hide a conversation, or block someone you do not want to hear from.
 - **Messages**: text, pictures, emoji, answers, reactions, editing, deleting and pins. Search finds old messages and jumps to them. Languages written from right to left, such as Urdu, are shown correctly.
-- **Live details**: who is online, who is typing, and who has seen your message.
+- **Voice messages**: record up to five minutes, listen before you send, skip through and play faster.
+- **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
+- **Forward and save**: send a copy of a message to other chats, or keep it on a private list to find it again.
+- **Text styles**: `*bold*`, `_italic_`, `~crossed out~` and `` `code` ``, by typing the signs, with Ctrl+B and Ctrl+I, or with the buttons that appear when you select text.
+- **Your order**: keep the chats you use most at the top.
+- **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
 - **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and desktop notifications if you want them. For each room you choose every message, only mentions, or nothing.
 - **Running a room**: make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the room to someone else.
 - **Your account**: picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
@@ -66,6 +73,7 @@ If the server runs somewhere else, copy `.env.example` to `.env` and set `VITE_A
 
 - `src/lib/chat.tsx` holds the one live connection, your rooms, the inbox and the messages waiting to be sent.
 - A conversation between two people is a room for two without an owner, so it works with the same code. `src/lib/useLoad.ts` loads everything else and keeps it current: on live events, after a lost connection, and when you come back to the tab.
+- `src/lib/useRecorder.ts` records voice messages. Leaving the room while recording keeps what was said.
 - `src/lib/useDraft.ts` keeps the unsaved changes of a form. The open side panel is part of the browser's history, so the back button of a phone closes it first.
 - `src/lib/useRoom.ts` opens a room. It starts listening before it loads the history, so nothing sent in between is missed.
 - Each message gets an id in the browser before it is sent. If the answer gets lost, sending it again with the same id gives back the saved message instead of a second one.

@@ -12,6 +12,7 @@ const ChatPage = lazy(() => import('./pages/ChatPage'));
 const DiscoverPage = lazy(() => import('./pages/DiscoverPage'));
 const InboxPage = lazy(() => import('./pages/InboxPage'));
 const InvitePage = lazy(() => import('./pages/InvitePage'));
+const SavedPage = lazy(() => import('./pages/SavedPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/chat/:room" element={<ChatPage />} />
           <Route path="/discover" element={<DiscoverPage />} />
           <Route path="/inbox" element={<InboxPage />} />
+          <Route path="/saved" element={<SavedPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/invite/:code" element={<InvitePage />} />
         </Route>

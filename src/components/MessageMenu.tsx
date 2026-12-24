@@ -1,6 +1,11 @@
 import {
+  Bookmark,
+  BookmarkX,
+  ChartBarBig,
   Copy,
+  Eye,
   Flag,
+  Forward,
   Pencil,
   Pin,
   PinOff,
@@ -9,8 +14,9 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useState, type CSSProperties } from 'react';
-import { isDirect } from '../lib/messages';
+import { lazy, Suspense, useState } from 'react';
+import { canEdit, isDirect, plainText } from '../lib/messages';
+import { placeNextTo } from '../lib/placeNextTo';
 import type { Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import Dialog from './Dialog';
@@ -26,20 +32,16 @@ export interface MessageActions {
   react: (message: Message, emoji: string, on: boolean) => void;
   pin: (message: Message, pinned: boolean) => void;
   report: (message: Message) => void;
+  forward: (message: Message) => void;
+  save: (message: Message, on: boolean) => void;
+  /** Who has seen it and who reacted. */
+  info: (message: Message) => void;
+  vote: (message: Message, options: number[]) => void;
+  /** Who voted for what. */
+  votes: (message: Message) => void;
+  closePoll: (message: Message) => void;
   jump: (id: string) => void;
   profile: (username: string) => void;
-}
-
-/** Next to the button on a wide screen; the phone style is in index.css. */
-function placeNextTo(button: DOMRect): CSSProperties | undefined {
-  if (!matchMedia('(min-width: 48rem)').matches) return undefined;
-  const above = button.top > innerHeight / 2;
-  return {
-    left: Math.max(8, Math.min(button.left - 110, innerWidth - 340)),
-    right: 'auto',
-    top: above ? 'auto' : button.bottom + 4,
-    bottom: above ? innerHeight - button.top + 4 : 'auto',
-  };
 }
 
 export default function MessageMenu({
@@ -47,6 +49,7 @@ export default function MessageMenu({
   me,
   role,
   muted,
+  saved,
   actions,
   anchor,
   onClose,
@@ -55,6 +58,7 @@ export default function MessageMenu({
   me: string;
   role: Role;
   muted: boolean;
+  saved: boolean;
   actions: MessageActions;
   anchor: DOMRect;
   onClose: () => void;
@@ -79,7 +83,7 @@ export default function MessageMenu({
     red = false,
   ) => (
     <button
-      className={`button-plain w-full ${red ? 'text-danger' : ''}`}
+      className={`button-plain w-full md:min-h-9 ${red ? 'text-danger' : ''}`}
       onClick={() => {
         onClose();
         act();
@@ -96,7 +100,9 @@ export default function MessageMenu({
         look="menu"
         title="Choose an emoji"
         onClose={onClose}
-        style={style && { ...style, width: 'auto', padding: 0 }}
+        style={
+          style && { ...style, width: 'auto', padding: 0, maxHeight: 'none' }
+        }
       >
         <div className="flex justify-center">
           <Suspense fallback={<p className="p-6">Loading…</p>}>
@@ -132,8 +138,23 @@ export default function MessageMenu({
       )}
       {!muted && item(Reply, 'Reply', () => actions.reply(message))}
       {message.content &&
-        item(Copy, 'Copy text', () => void copy(message.content))}
-      {mine && !muted && item(Pencil, 'Edit', () => actions.edit(message))}
+        item(Copy, 'Copy text', () => void copy(plainText(message.content)))}
+      {!message.poll &&
+        item(Forward, 'Forward', () => actions.forward(message))}
+      {saved
+        ? item(BookmarkX, 'Remove from saved', () =>
+            actions.save(message, false),
+          )
+        : item(Bookmark, 'Save for later', () => actions.save(message, true))}
+      {item(Eye, 'Seen and reactions', () => actions.info(message))}
+      {mine &&
+        !muted &&
+        canEdit(message) &&
+        item(Pencil, 'Edit', () => actions.edit(message))}
+      {message.poll &&
+        !message.poll.closed &&
+        (mine || staff) &&
+        item(ChartBarBig, 'End poll', () => actions.closePoll(message))}
       {(staff || direct) &&
         (message.pinned
           ? item(PinOff, 'Unpin', () => actions.pin(message, false))

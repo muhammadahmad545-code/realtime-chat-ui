@@ -16,6 +16,7 @@ function contentSecurityPolicy(apiUrl: string): Plugin {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data: ${api}`,
+    `media-src blob: ${api}`,
     `connect-src 'self' ${api} ${api.replace(/^http/, 'ws')}`,
     "object-src 'none'",
     "base-uri 'none'",

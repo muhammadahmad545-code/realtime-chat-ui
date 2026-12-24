@@ -12,10 +12,11 @@ import { useNavigate } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
 import { showNotification } from './desktop-notifications';
-import { isDirect } from './messages';
+import { isDirect, keptFirst, preview } from './messages';
 import { useSession, type Session } from './session';
 import type {
   Message,
+  NewPoll,
   Notice,
   OutgoingMessage,
   Picture,
@@ -24,6 +25,7 @@ import type {
   RoomInfo,
   RoomSummary,
   User,
+  Voice,
 } from './types';
 import { useUi } from './ui';
 
@@ -40,6 +42,10 @@ interface ChatContext {
   inbox: { items: Notice[]; unread: number } | null;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
+  /** A picture or recording that is not sent yet, by room. */
+  attached: Map<string, Attachment>;
+  /** Ids of the messages you saved. */
+  saved: Set<string>;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
   /** The conversation that was open last, to come back to. */
@@ -59,10 +65,14 @@ export type Call = <T = void>(
   path: string,
   options?: { method?: string; body?: object; signal?: AbortSignal },
 ) => Promise<T>;
-export interface NewMessage {
+export interface Attachment {
+  picture?: Picture;
+  voice?: Voice;
+}
+export interface NewMessage extends Attachment {
   room: string;
   content: string;
-  picture?: Picture;
+  poll?: NewPoll;
   replyTo?: Quote;
 }
 
@@ -107,6 +117,8 @@ export function ChatProvider({
   const [inbox, setInbox] = useState<ChatContext['inbox']>(null);
   const [outbox, setOutbox] = useState<OutgoingMessage[]>([]);
   const [drafts] = useState(() => new Map<string, string>());
+  const [attached] = useState(() => new Map<string, Attachment>());
+  const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [forms] = useState(() => new Map<string, object>());
   const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
@@ -132,13 +144,26 @@ export function ChatProvider({
     [token, signOut],
   );
 
+  /** Goes up when something about the rooms arrives live, and with every request. */
+  const heard = useRef(0);
+  const asked = useRef(0);
   const loadRooms = useCallback(() => {
-    call<RoomSummary[]>('/rooms')
-      .then((list) => {
+    const load = async (triesLeft: number) => {
+      const mine = ++asked.current;
+      const before = heard.current;
+      try {
+        const list = await call<RoomSummary[]>('/rooms');
+        // A newer request is on its way.
+        if (mine !== asked.current) return;
+        // The list was made before what arrived in the meantime, so it is out of date.
+        if (before !== heard.current && triesLeft) return load(triesLeft - 1);
         setRooms(list);
         setRoomsError('');
-      })
-      .catch((error: Error) => setRoomsError(error.message));
+      } catch (error) {
+        if (mine === asked.current) setRoomsError((error as Error).message);
+      }
+    };
+    void load(3);
   }, [call]);
 
   const loadInbox = useCallback(() => {
@@ -149,6 +174,7 @@ export function ChatProvider({
   }, [call]);
 
   const markRead = useCallback((name: string) => {
+    heard.current++;
     setRooms((list) =>
       list?.some((room) => room.name === name && room.unread)
         ? list.map((room) =>
@@ -175,6 +201,9 @@ export function ChatProvider({
       setConnection((n) => n + 1);
       loadRooms();
       loadInbox();
+      call<string[]>('/saved/ids')
+        .then((ids) => setSaved(new Set(ids)))
+        .catch(() => {});
       // It may have been changed on another device in the meantime.
       call<Profile>('/auth/me')
         .then(setUser)
@@ -198,6 +227,9 @@ export function ChatProvider({
       reload = window.setTimeout(loadRooms, 80);
     };
     socket.on('rooms', loadSoon);
+    for (const event of ['room', 'message:update', 'room:update', 'online']) {
+      socket.on(event, () => heard.current++);
+    }
     socket.on(
       'room',
       ({ name, lastMessage }: { name: string; lastMessage: Message }) => {
@@ -209,7 +241,7 @@ export function ChatProvider({
           const old = list?.find((r) => r.name === name);
           if (!list || !old) return list;
           const names = lastMessage.mentions.includes(me);
-          return [
+          return keptFirst([
             {
               ...old,
               lastMessage,
@@ -217,14 +249,14 @@ export function ChatProvider({
               mentions: old.mentions + (isNew && names ? 1 : 0),
             },
             ...list.filter((r) => r !== old),
-          ];
+          ]);
         });
         if (isNew && (room?.notify ?? 'all') === 'all') {
           showNotification(
             isDirect(name)
               ? lastMessage.name
               : `${lastMessage.name} in #${name}`,
-            lastMessage.content || 'Sent a picture',
+            preview(lastMessage),
             `room-${name}`,
             () => open(name),
           );
@@ -246,6 +278,14 @@ export function ChatProvider({
     );
     socket.on('online', ({ room, count }: { room: string; count: number }) =>
       patchRoom(room, { online: count }),
+    );
+    socket.on('saved', (event: { id: string; saved: boolean }) =>
+      setSaved((old) => {
+        const next = new Set(old);
+        if (event.saved) next.add(event.id);
+        else next.delete(event.id);
+        return next;
+      }),
     );
     socket.on('read', ({ room }: { room: string }) => markRead(room));
     socket.on(
@@ -318,17 +358,18 @@ export function ChatProvider({
         );
       const post = async () => {
         const signal = AbortSignal.timeout(SEND_TIMEOUT_MS);
-        let { imageId } = item;
-        if (item.picture && !imageId) {
+        const { picture, voice, poll } = item;
+        let { uploadId } = item;
+        const file = picture ?? voice;
+        if (file && !uploadId) {
           const form = new FormData();
-          form.append('image', item.picture.blob, 'picture');
-          const upload = await call<{ id: string }>('/chat/images', {
-            method: 'POST',
-            body: form,
-            signal,
-          });
-          imageId = upload.id;
-          change({ imageId });
+          form.append(picture ? 'image' : 'voice', file.blob, 'file');
+          const upload = await call<{ id: string }>(
+            picture ? '/chat/images' : '/chat/voice',
+            { method: 'POST', body: form, signal },
+          );
+          uploadId = upload.id;
+          change({ uploadId });
         }
         await call<Message>('/chat/send', {
           method: 'POST',
@@ -338,9 +379,16 @@ export function ChatProvider({
             content: item.content,
             clientId: item.clientId,
             replyTo: item.replyTo?._id,
-            imageId,
-            imageWidth: imageId && item.picture?.width,
-            imageHeight: imageId && item.picture?.height,
+            ...(picture && {
+              imageId: uploadId,
+              imageWidth: picture.width,
+              imageHeight: picture.height,
+            }),
+            ...(voice && { voiceId: uploadId, voiceSeconds: voice.seconds }),
+            ...(poll && {
+              pollOptions: poll.options,
+              pollMultiple: poll.multiple,
+            }),
           },
         });
       };
@@ -354,7 +402,8 @@ export function ChatProvider({
             setOutbox((list) =>
               list.filter((o) => o.clientId !== item.clientId),
             );
-            if (item.picture) URL.revokeObjectURL(item.picture.preview);
+            const file = item.picture ?? item.voice;
+            if (file) URL.revokeObjectURL(file.preview);
           }, 3000);
         },
         (error: Error) => {
@@ -364,8 +413,8 @@ export function ChatProvider({
               ? error.message
               : 'It goes out by itself when you are back online.',
             offline: !answered,
-            // An uploaded picture is only kept for an hour; after a refusal, upload again.
-            ...(answered && { imageId: undefined }),
+            // An upload is only kept for an hour; after a refusal, upload again.
+            ...(answered && { uploadId: undefined }),
           });
         },
       );
@@ -429,6 +478,8 @@ export function ChatProvider({
       inbox,
       outbox,
       drafts,
+      attached,
+      saved,
       forms,
       lastChat,
       setLastChat,
@@ -451,6 +502,8 @@ export function ChatProvider({
       inbox,
       outbox,
       drafts,
+      attached,
+      saved,
       forms,
       lastChat,
       setLastChat,

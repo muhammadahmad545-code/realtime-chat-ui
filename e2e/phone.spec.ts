@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   account,
+  actionsFor,
   box,
   fillRoom,
   makeRoom,
@@ -112,4 +113,42 @@ test('the arrow goes back, so the phone does not lead into the room again', asyn
   await page.goto('/chat/not-a-room-at-all');
   await page.getByRole('link', { name: 'Your chats' }).tap();
   await expect(roomLink(page, room)).toBeVisible();
+});
+
+test('voice, polls and saving on a phone', async ({ page }) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  // The microphone itself is tested on the desktop; here it stays off.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
+  await openAs(page, ann);
+  await roomLink(page, room).tap();
+  await page.getByRole('button', { name: 'Record a voice message' }).tap();
+  await expect(page.getByText('Starting the microphone…')).toBeInViewport();
+  await noSidewaysScroll(page);
+  await page.getByRole('button', { name: 'Delete recording' }).tap();
+
+  await page.getByRole('button', { name: 'Add a picture or a poll' }).tap();
+  await page.getByRole('button', { name: 'Poll', exact: true }).tap();
+  await page.getByLabel('Question').fill('Tea?');
+  await page.getByLabel('Answer 1').fill('Yes');
+  await page.getByLabel('Answer 2').fill('No');
+  await page.getByLabel('Allow more than one answer').check();
+  await page.getByRole('button', { name: 'Send poll' }).tap();
+  const yes = messagesIn(page).getByRole('button', { name: /^Yes/ });
+  await yes.tap();
+  await messagesIn(page).getByRole('button', { name: /^No / }).tap();
+  await expect(yes).toHaveAccessibleName('Yes 1 vote');
+  await expect(yes).toHaveAttribute('aria-pressed', 'true');
+
+  const menu = await actionsFor(page, 'Tea?');
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await menu.getByRole('button', { name: 'Save for later' }).tap();
+  await page.getByRole('link', { name: 'Back', exact: true }).tap();
+  await page.getByRole('link', { name: 'Saved' }).tap();
+  await expect(
+    page.getByRole('list', { name: 'Saved messages' }),
+  ).toContainText('Poll: Tea?');
+  await noSidewaysScroll(page);
 });

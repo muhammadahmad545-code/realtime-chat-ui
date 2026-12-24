@@ -304,3 +304,25 @@ test('a person in the search can be pressed anywhere', async ({ page }) => {
   await page.mouse.click(row.x + 5, row.y + 5);
   await expect(box(page)).toHaveAccessibleName(`Message ${bob.username}`);
 });
+
+test('what you type while the last change is being saved stays', async ({
+  page,
+}) => {
+  await openAs(page, await account('ann'), '/settings');
+  const status = page.getByLabel('Status');
+  let answer = () => {};
+  const waiting = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/users/me', async (route) => {
+    const response = await route.fetch();
+    await waiting;
+    await route.fulfill({ response });
+  });
+  await status.fill('First');
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await status.fill('Second');
+  answer();
+  await expect(page.getByText('Profile saved')).toBeVisible();
+  await expect(status).toHaveValue('Second');
+  await page.getByRole('button', { name: 'Undo changes' }).click();
+  await expect(status).toHaveValue('First');
+});

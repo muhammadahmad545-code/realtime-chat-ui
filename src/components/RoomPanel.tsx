@@ -2,7 +2,7 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName, timeAgo, untilTime } from '../lib/dates';
-import { isDirect, titleOf } from '../lib/messages';
+import { isDirect, plainText, preview, titleOf } from '../lib/messages';
 import type { Member, Message, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDebounced } from '../lib/useDebounced';
@@ -220,7 +220,7 @@ function Found({
           </time>
         </span>
         <span dir="auto" className="line-clamp-3 block wrap-anywhere">
-          {message.content || 'Picture'}
+          {preview(message)}
         </span>
       </button>
     </li>
@@ -355,7 +355,7 @@ export function Reports({
               {timeAgo(report.createdAt).toLowerCase()}
             </p>
             <p dir="auto" className="mt-1 line-clamp-4 wrap-anywhere">
-              {report.text || 'Picture'}
+              {plainText(report.text)}
             </p>
             {report.reason && (
               <p className="mt-1 text-sm wrap-anywhere">

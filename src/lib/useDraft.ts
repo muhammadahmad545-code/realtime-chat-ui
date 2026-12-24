@@ -23,7 +23,16 @@ export function useDraft<T extends Record<string, string>>(
       forms.set(key, all);
       setTyped(all);
     },
-    /** After saving, or to go back to what is saved. */
+    /** After saving. What was typed in the meantime stays. */
+    done: (sent: Partial<T>) => {
+      const now = (forms.get(key) ?? {}) as Partial<T>;
+      const left = Object.fromEntries(
+        Object.entries(now).filter(([name, value]) => value !== sent[name]),
+      ) as Partial<T>;
+      forms.set(key, left);
+      setTyped(left);
+    },
+    /** To go back to what is saved. */
     reset: () => {
       forms.delete(key);
       setTyped({});

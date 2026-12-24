@@ -50,6 +50,10 @@ export function timeAgo(iso: string): string {
   return shortTime(iso);
 }
 
+/** How long a recording is: 67 seconds are "1:07". */
+export const duration = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
 export const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString([], {
     day: 'numeric',

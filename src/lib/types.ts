@@ -17,12 +17,21 @@ export interface MessageImage {
   height?: number;
 }
 
+export interface Poll {
+  options: { text: string; users: string[] }[];
+  /** Everyone may choose more than one answer. */
+  multiple: boolean;
+  closed: boolean;
+}
+
 export interface Quote {
   _id: string;
   sender: string;
   name: string;
   content: string;
   hasImage: boolean;
+  hasVoice: boolean;
+  hasPoll: boolean;
   deleted: boolean;
 }
 
@@ -34,6 +43,10 @@ export interface Message {
   avatar: string | null;
   content: string;
   image: MessageImage | null;
+  voice: { id: string; seconds: number } | null;
+  /** The question is the text of the message. */
+  poll: Poll | null;
+  forwarded: boolean;
   replyTo: Quote | null;
   mentions: string[];
   reactions: { emoji: string; users: string[] }[];
@@ -61,6 +74,8 @@ export interface RoomInfo {
 export interface Membership {
   role: Role;
   notify: Notify;
+  /** Kept above your other chats. */
+  top: boolean;
   mutedUntil: string | null;
 }
 /** A room in your list. */
@@ -87,6 +102,12 @@ export interface RoomDetails extends RoomInfo, Membership {
   blocked: boolean;
 }
 
+/** A message you keep to find it again, and the chat it is in. */
+export interface SavedMessage {
+  message: Message;
+  room: { name: string; person: User | null };
+}
+
 export interface Notice {
   _id: string;
   type: 'mention' | 'reply' | 'invite' | 'report';
@@ -105,14 +126,28 @@ export interface OutgoingMessage {
   content: string;
   replyTo?: Quote;
   picture?: Picture;
-  /** Set once the picture is uploaded, so trying again does not upload it twice. */
-  imageId?: string;
+  voice?: Voice;
+  poll?: NewPoll;
+  /** Set once the picture or recording is uploaded, so it is not uploaded twice. */
+  uploadId?: string;
   error?: string;
   /** The server was never reached; it is sent again with the next connection. */
   offline?: boolean;
   /** Saved by the server; stays a moment until the room shows the saved copy. */
   sent?: boolean;
   createdAt: string;
+}
+
+export interface NewPoll {
+  options: string[];
+  multiple: boolean;
+}
+
+/** A recording made on this device, ready to upload. */
+export interface Voice {
+  blob: Blob;
+  preview: string;
+  seconds: number;
 }
 
 /** A picture chosen on this device, ready to upload. */
