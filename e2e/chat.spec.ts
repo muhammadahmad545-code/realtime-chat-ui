@@ -291,6 +291,9 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   await search.fill('nothing like this');
   await expect(page.getByText('No messages with that text')).toBeVisible();
   // Characters that mean something in a search pattern are plain text here.
+  // A slow computer, where a page drawn in the wrong place for a moment matters.
+  const slow = await page.context().newCDPSession(page);
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await search.fill('(100%)');
   await page
     .getByRole('list', { name: 'Messages found' })

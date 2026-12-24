@@ -43,6 +43,8 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
   const [readBefore, setReadBefore] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const lastSeen = useRef('');
+  /** Goes up when another part of the history is shown, so late answers are ignored. */
+  const view = useRef(0);
   const now = useRef({ messages, hasNewer });
   useEffect(() => {
     now.current = { messages, hasNewer };
@@ -189,7 +191,10 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
               )
             : mergeMessages(list, page.messages),
         );
-        if (next.replaced) setHasMore(page.hasMore);
+        if (next.replaced) {
+          view.current++;
+          setHasMore(page.hasMore);
+        }
       }
       setError(null);
       setLoaded(true);
@@ -225,10 +230,17 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
   ]);
 
   const loadPage = useCallback(
-    async (query: string, show: (page: HistoryPage) => void) => {
+    async (
+      query: string,
+      show: (page: HistoryPage) => void,
+      replaces = false,
+    ) => {
+      const mine = replaces ? ++view.current : view.current;
       setBusy(true);
       try {
-        show(await call<HistoryPage>(`/chat/${name}${query}`));
+        const page = await call<HistoryPage>(`/chat/${name}${query}`);
+        if (mine !== view.current) return false;
+        show(page);
         return true;
       } catch {
         // The buttons stay, so it can be tried again.
@@ -261,21 +273,29 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
   /** Shows a message from any time, with the ones around it. */
   const loadAround = useCallback(
     (id: string) =>
-      loadPage(`?around=${id}`, (page) => {
-        setMessages(page.messages);
-        setHasMore(page.hasMore);
-        setHasNewer(page.hasNewer);
-      }),
+      loadPage(
+        `?around=${id}`,
+        (page) => {
+          setMessages(page.messages);
+          setHasMore(page.hasMore);
+          setHasNewer(page.hasNewer);
+        },
+        true,
+      ),
     [loadPage],
   );
 
   const loadNewest = useCallback(
     () =>
-      loadPage('', (page) => {
-        setMessages(page.messages);
-        setHasMore(page.hasMore);
-        setHasNewer(false);
-      }),
+      loadPage(
+        '',
+        (page) => {
+          setMessages(page.messages);
+          setHasMore(page.hasMore);
+          setHasNewer(false);
+        },
+        true,
+      ),
     [loadPage],
   );
 

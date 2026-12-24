@@ -116,6 +116,8 @@ export default function RoomView({ name }: { name: string }) {
 
   // When older messages are added above, keep looking at the same message.
   const before = useRef({ firstId: '', height: 0 });
+  /** On the way back from old messages to the newest. */
+  const goingDown = useRef(false);
   useLayoutEffect(() => {
     const box = scroller.current!;
     const firstId = messages[0]?._id ?? '';
@@ -123,12 +125,16 @@ export default function RoomView({ name }: { name: string }) {
     if (!stick.current && old.firstId && firstId < old.firstId) {
       box.scrollTop += box.scrollHeight - old.height;
     }
+    if (goingDown.current && !hasNewer) {
+      goingDown.current = false;
+      stick.current = true;
+    }
     if (stick.current) toBottom();
     before.current = { firstId, height: box.scrollHeight };
-  }, [messages, toBottom]);
+  }, [messages, hasNewer, toBottom]);
 
-  // Show the message that was jumped to, once it is on the page.
-  useEffect(() => {
+  // Show the message that was jumped to, before the page is drawn anywhere else.
+  useLayoutEffect(() => {
     if (!target) return;
     const element = document.getElementById(`message-${target}`);
     if (!element) return;
@@ -155,6 +161,8 @@ export default function RoomView({ name }: { name: string }) {
       if (!near) setLeftAt(messages.at(-1)?._id ?? '');
     }
     before.current.height = box.scrollHeight;
+    // Still on the way to a message: this is not someone scrolling.
+    if (target || goingDown.current) return;
     if (box.scrollTop < 120) void loadOlder();
     if (near && hasNewer) void loadNewer();
   };
@@ -182,18 +190,25 @@ export default function RoomView({ name }: { name: string }) {
   useEffect(() => () => setReading(null), [setReading]);
 
   const goToNewest = async () => {
-    if (hasNewer && !(await r.loadNewest())) return;
-    stick.current = true;
+    if (hasNewer) {
+      goingDown.current = true;
+      if (!(await r.loadNewest())) {
+        goingDown.current = false;
+        return;
+      }
+    } else {
+      stick.current = true;
+      toBottom(true);
+    }
     setAtBottom(true);
-    toBottom(!hasNewer);
   };
 
   const jump = async (id: string) => {
     stick.current = false;
-    if (!messages.some((m) => m._id === id) && !(await r.loadAround(id))) {
-      return;
-    }
+    goingDown.current = false;
     setTarget(id);
+    if (messages.some((m) => m._id === id)) return;
+    if (!(await r.loadAround(id))) setTarget('');
   };
 
   // The rows keep the same functions, so typing or a new message does not redraw them all.
