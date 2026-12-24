@@ -195,6 +195,8 @@ test('notifications follow the choice made for the room', async ({
     .poll(() => bob.api<{ notify: string }>('GET', `/rooms/${room}`))
     .toMatchObject({ notify: 'mentions' });
   await page.getByRole('link', { name: 'Discover' }).click();
+  // While the room is still on screen there is nothing to tell.
+  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible();
   await send('Two');
   await send(`Three @${bob.username}`);
   await expect.poll(shown).toHaveLength(2);
@@ -282,9 +284,17 @@ test('search and pins lead to an old message and back', async ({ page }) => {
       content: `Hay ${i}`,
     });
   }
+  const history: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.port === '3210' && url.pathname === `/chat/${room}`) {
+      history.push(url.search);
+    }
+  });
   await openAs(page, await account('ann'), `/chat/${room}`);
   const messages = messagesIn(page);
   await expect(messages.getByText('Hay 111')).toBeInViewport();
+  expect(history).toEqual(['']);
 
   await page.getByRole('button', { name: 'Search messages' }).click();
   const search = page.getByRole('searchbox', { name: `Search in #${room}` });
@@ -300,6 +310,8 @@ test('search and pins lead to an old message and back', async ({ page }) => {
     .getByRole('button')
     .click();
   await expect(messages.getByText('The needle')).toBeInViewport();
+  // Only the part around it was loaded.
+  expect(history).toEqual(['', `?around=${needle._id}`]);
   await expect(messages.getByText('Hay 111')).toHaveCount(0);
 
   // A message sent meanwhile leaves no gap: it shows after going back down.
