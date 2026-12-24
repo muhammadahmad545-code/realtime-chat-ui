@@ -281,7 +281,8 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   for (let i = 0; i < 112; i++) {
     await others[i % 14]!.api('POST', '/chat/send', {
       room,
-      content: `Hay ${i}`,
+      // The full stop keeps it apart from the time that follows it on the page.
+      content: `Hay ${i}.`,
     });
   }
   const history: string[] = [];
@@ -293,7 +294,7 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   });
   await openAs(page, await account('ann'), `/chat/${room}`);
   const messages = messagesIn(page);
-  await expect(messages.getByText('Hay 111')).toBeInViewport();
+  await expect(messages.getByText('Hay 111.')).toBeInViewport();
   expect(history).toEqual(['']);
 
   await page.getByRole('button', { name: 'Search messages' }).click();
@@ -312,13 +313,13 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   await expect(messages.getByText('The needle')).toBeInViewport();
   // Only the part around it was loaded.
   expect(history).toEqual(['', `?around=${needle._id}`]);
-  await expect(messages).not.toContainText('Hay 111');
+  await expect(messages).not.toContainText('Hay 111.');
 
   // A message sent meanwhile leaves no gap: it shows after going back down.
   await send('Newest of all');
   await page.getByRole('button', { name: /Newest messages/ }).click();
   await expect(messages.getByText('Newest of all')).toBeInViewport();
-  await expect(messages.getByText('Hay 111')).toBeAttached();
+  await expect(messages.getByText('Hay 111.')).toBeAttached();
 
   await page.getByRole('button', { name: 'Pinned messages' }).click();
   await page
