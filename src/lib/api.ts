@@ -19,10 +19,12 @@ interface Options {
   body?: object;
   token?: string;
   signal?: AbortSignal;
+  /** Finish it even when the page is closed. */
+  keepalive?: boolean;
 }
 
 export async function request<T>(path: string, options: Options = {}) {
-  const { method = 'GET', body, token, signal } = options;
+  const { method = 'GET', body, token, signal, keepalive } = options;
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   const isForm = body instanceof FormData;
@@ -34,6 +36,7 @@ export async function request<T>(path: string, options: Options = {}) {
       method,
       headers,
       signal,
+      keepalive,
       body: isForm ? body : body && JSON.stringify(body),
     });
   } catch (error) {
@@ -49,10 +52,12 @@ export async function request<T>(path: string, options: Options = {}) {
 
 function problem(response: Response, data: unknown): string {
   if (response.status === 413) return 'That file is too big (3 MB at most).';
-  if (response.status >= 500) {
+  const message = (data as { message?: string | string[] } | null)?.message;
+  // Too busy or full, which our server explains. Other problems are only in its log.
+  const explained = [503, 507].includes(response.status) && message;
+  if (response.status >= 500 && !explained) {
     return 'Something went wrong on the server. Please try again.';
   }
-  const message = (data as { message?: string | string[] } | null)?.message;
   // Our own limits explain themselves; the general one does not.
   if (response.status === 429 && /Throttler/.test(String(message))) {
     return 'Too many tries. Please wait a few minutes.';

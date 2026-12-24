@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
 import { showNotification } from './desktop-notifications';
+import { keepOutbox, keptFor } from './kept';
 import { isDirect, keptFirst, preview } from './messages';
 import { useSession, type Session } from './session';
 import type {
@@ -41,6 +42,8 @@ interface ChatContext {
   rooms: RoomSummary[] | null;
   roomsError: string;
   inbox: { items: Notice[]; unread: number } | null;
+  /** Why there is no inbox to show. */
+  inboxError: string;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
   /** A picture or recording that is not sent yet, by room. */
@@ -58,6 +61,10 @@ interface ChatContext {
   loadRooms: () => void;
   loadInbox: () => void;
   markRead: (room: string) => void;
+  /** Shows a change in your list at once, before the server has it. */
+  patchRoom: (room: string, change: Partial<RoomSummary>) => void;
+  /** Hears about each message of yours that the server has saved. */
+  onSaved: (listener: (message: Message) => void) => () => void;
   /** The room whose newest messages are on screen right now, so they do not count as unread. */
   setReading: (room: string | null) => void;
   send: (message: NewMessage) => void;
@@ -80,8 +87,17 @@ export interface NewMessage extends Attachment {
 }
 
 const Context = createContext<ChatContext | null>(null);
-const SEND_TIMEOUT_MS = 45_000;
-const SESSION_ENDED = 'Your sign-in has ended. Please sign in again.';
+const SEND_TIMEOUT_MS = 30_000;
+/** A big file on a slow connection. The server gives up after two minutes. */
+const UPLOAD_TIMEOUT_MS = 120_000;
+/** The server allows ten messages in ten seconds. */
+const TOO_FAST_WAIT_MS = 2500;
+const TOO_FAST_TRIES = 8;
+const TRY_AGAIN_MS = 10_000;
+const RECONNECT_MS = 5000;
+/** Time for another tab, where the message is on screen, to say that it was read. */
+const NOTIFY_AFTER_MS = 700;
+const WAITING = 'It goes out by itself when you are back online.';
 const REMOVED: Record<RemovedReason, string> = {
   left: '',
   removed: 'You were removed from',
@@ -104,7 +120,7 @@ export function ChatProvider({
   session: Session;
   children: ReactNode;
 }) {
-  const { signOut, setUser } = useSession();
+  const { sessionEnded, setUser } = useSession();
   const { toast } = useUi();
   // The router makes a new function for every page, and the connection must outlive pages.
   const navigateNow = useNavigate();
@@ -118,12 +134,17 @@ export function ChatProvider({
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [roomsError, setRoomsError] = useState('');
   const [inbox, setInbox] = useState<ChatContext['inbox']>(null);
-  const [outbox, setOutbox] = useState<OutgoingMessage[]>([]);
-  const [drafts] = useState(() => new Map<string, string>());
-  const [attached] = useState(() => new Map<string, Attachment>());
+  const [inboxError, setInboxError] = useState('');
+  const [kept] = useState(() => keptFor(me.username));
+  const { drafts, attached, forms } = kept;
+  const [outbox, setOutbox] = useState<OutgoingMessage[]>(() =>
+    // What was still waiting when the last sign-in ended goes out now.
+    kept.outbox
+      .filter((item) => !item.sent)
+      .map((item) => ({ ...item, error: WAITING, offline: true })),
+  );
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [later, setLater] = useState<LaterMessage[]>([]);
-  const [forms] = useState(() => new Map<string, object>());
   const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
   const roomsNow = useRef(rooms);
@@ -140,12 +161,12 @@ export function ChatProvider({
         return await request(path, { ...options, token });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
-          signOut({ notice: SESSION_ENDED });
+          sessionEnded(token);
         }
         throw error;
       }
     },
-    [token, signOut],
+    [token, sessionEnded],
   );
 
   /** Goes up when something about the rooms arrives live, and with every request. */
@@ -171,10 +192,12 @@ export function ChatProvider({
   }, [call]);
 
   const loadInbox = useCallback(() => {
-    // The number is only an extra: without it the page itself shows the problem.
     call<NonNullable<ChatContext['inbox']>>('/notifications')
-      .then(setInbox)
-      .catch(() => {});
+      .then((next) => {
+        setInbox(next);
+        setInboxError('');
+      })
+      .catch((error: Error) => setInboxError(error.message));
   }, [call]);
 
   const loadLater = useCallback(() => {
@@ -196,17 +219,33 @@ export function ChatProvider({
     );
   }, []);
 
-  useEffect(() => {
-    const me = session.user.username;
-    const patchRoom = (name: string, change: Partial<RoomSummary>) =>
+  const patchRoom = useCallback(
+    (name: string, change: Partial<RoomSummary>) => {
+      heard.current++;
       setRooms(
         (list) =>
           list?.map((room) =>
             room.name === name ? { ...room, ...change } : room,
           ) ?? null,
       );
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const me = session.user.username;
     const open = (room: string) => navigateRef.current(`/chat/${room}`);
     let reload = 0;
+    let reconnect = 0;
+    /** Notifications that wait a moment, with the room they are about. */
+    const soon = new Map<number, string>();
+    const notifySoon = (room: string, show: () => void) => {
+      const timer = window.setTimeout(() => {
+        soon.delete(timer);
+        if (reading.current !== room) show();
+      }, NOTIFY_AFTER_MS);
+      soon.set(timer, room);
+    };
 
     socket.on('connect', () => {
       setConnected(true);
@@ -219,7 +258,7 @@ export function ChatProvider({
         .catch(() => {});
       // It may have been changed on another device in the meantime.
       call<Profile>('/auth/me')
-        .then(setUser)
+        .then((user) => setUser(user, token))
         .catch(() => {});
     });
     socket.on('disconnect', (reason) => {
@@ -228,9 +267,18 @@ export function ChatProvider({
       if (reason === 'io server disconnect') socket.connect();
     });
     socket.on('connect_error', (error) => {
-      if (error.message === 'unauthorized') signOut({ notice: SESSION_ENDED });
-      else if (!socket.connected) {
-        setRoomsError('Cannot reach the server. Trying again…');
+      if (error.message === 'unauthorized') return sessionEnded(token);
+      if (socket.connected) return;
+      const problem =
+        error.message === 'too many connections'
+          ? 'The chat is open in too many places at once. Close some of them.'
+          : 'Cannot reach the server. Trying again…';
+      setRoomsError(problem);
+      setInboxError(problem);
+      // After an answer from the server, it does not try again by itself.
+      if (!socket.active) {
+        clearTimeout(reconnect);
+        reconnect = window.setTimeout(() => socket.connect(), RECONNECT_MS);
       }
     });
 
@@ -271,18 +319,27 @@ export function ChatProvider({
           ]);
         });
         if (isNew && (room?.notify ?? 'all') === 'all') {
-          showNotification(
-            isDirect(name)
-              ? lastMessage.name
-              : `${lastMessage.name} in #${name}`,
-            preview(lastMessage),
-            `room-${name}`,
-            () => open(name),
+          notifySoon(name, () =>
+            showNotification(
+              isDirect(name)
+                ? lastMessage.name
+                : `${lastMessage.name} in #${name}`,
+              preview(lastMessage),
+              `room-${name}`,
+              () => open(name),
+            ),
           );
         }
       },
     );
     socket.on('message:update', (message: Message) => {
+      // It may have been one that still counted as unread.
+      if (
+        message.deleted &&
+        roomsNow.current?.find((r) => r.name === message.room)?.unread
+      ) {
+        loadSoon();
+      }
       setRooms(
         (list) =>
           list?.map((room) =>
@@ -306,13 +363,25 @@ export function ChatProvider({
         return next;
       }),
     );
-    socket.on('read', ({ room }: { room: string }) => markRead(room));
+    socket.on('read', ({ room }: { room: string }) => {
+      markRead(room);
+      for (const [timer, about] of soon) {
+        if (about !== room) continue;
+        clearTimeout(timer);
+        soon.delete(timer);
+      }
+    });
     socket.on(
       'removed',
       ({ room, reason }: { room: string; reason: RemovedReason }) => {
         setRooms((list) => list?.filter((r) => r.name !== room) ?? null);
         loadInbox();
-        if (REMOVED[reason]) toast(`${REMOVED[reason]} #${room}`);
+        // They can never be sent, and nobody would find them again.
+        setOutbox((list) => list.filter((item) => item.room !== room));
+        // A conversation only goes away when it is empty.
+        if (REMOVED[reason] && !isDirect(room)) {
+          toast(`${REMOVED[reason]} #${room}`);
+        }
       },
     );
 
@@ -326,44 +395,66 @@ export function ChatProvider({
       // With "all" the message itself was already shown.
       if (loud === 'all' && type !== 'report') return;
       if (reading.current === room) return;
-      showNotification(
-        type === 'invite'
-          ? `${from.name} invites you to #${room}`
-          : type === 'report'
-            ? `${from.name} reported a message in #${room}`
-            : `${from.name} in #${room}`,
-        notice.text,
-        `notice-${notice._id}`,
-        () => (type === 'invite' ? navigateRef.current('/inbox') : open(room)),
+      notifySoon(room, () =>
+        showNotification(
+          type === 'invite'
+            ? `${from.name} invites you to #${room}`
+            : type === 'report'
+              ? `${from.name} reported a message in #${room}`
+              : `${from.name} in #${room}`,
+          notice.text,
+          `notice-${notice._id}`,
+          () =>
+            type === 'invite' ? navigateRef.current('/inbox') : open(room),
+        ),
       );
     });
     socket.on('notifications', loadInbox);
     socket.on('profile', (user: Profile) => {
       // Also reaches your own other tabs and devices.
-      if (user.username === me) setUser(user);
+      if (user.username === me) setUser(user, token);
       setRooms((list) => list?.map((room) => withPerson(room, user)) ?? null);
     });
     socket.connect();
     return () => {
       clearTimeout(reload);
+      clearTimeout(reconnect);
+      soon.forEach((_, timer) => clearTimeout(timer));
       socket.off();
       socket.disconnect();
     };
   }, [
     socket,
+    token,
     session.user.username,
     call,
     loadRooms,
     loadInbox,
     loadLater,
     markRead,
-    signOut,
+    patchRoom,
+    sessionEnded,
     setUser,
     toast,
   ]);
 
   const setReading = useCallback((room: string | null) => {
     reading.current = room;
+  }, []);
+
+  const listeners = useRef(new Set<(message: Message) => void>());
+  const onSaved: ChatContext['onSaved'] = useCallback((listener) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
+
+  /** After signing out, nothing more may leave in this person's name. */
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
   }, []);
 
   /** One after the other, so they arrive in the order they were written. */
@@ -376,24 +467,27 @@ export function ChatProvider({
             o.clientId === item.clientId ? { ...o, ...values } : o,
           ),
         );
+      let { uploadId } = item;
       const post = async () => {
-        const signal = AbortSignal.timeout(SEND_TIMEOUT_MS);
         const { picture, voice, poll } = item;
-        let { uploadId } = item;
         const file = picture ?? voice;
         if (file && !uploadId) {
           const form = new FormData();
           form.append(picture ? 'image' : 'voice', file.blob, 'file');
           const upload = await call<{ id: string }>(
             picture ? '/chat/images' : '/chat/voice',
-            { method: 'POST', body: form, signal },
+            {
+              method: 'POST',
+              body: form,
+              signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+            },
           );
           uploadId = upload.id;
           change({ uploadId });
         }
-        await call<Message>('/chat/send', {
+        const message = await call<Message>('/chat/send', {
           method: 'POST',
-          signal,
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           body: {
             room: item.room,
             content: item.content,
@@ -411,11 +505,29 @@ export function ChatProvider({
             }),
           },
         });
+        listeners.current.forEach((listener) => listener(message));
+      };
+      /** After writing a lot without a connection, the server asks for some patience. */
+      const postSlowly = async () => {
+        for (let tries = 1; ; tries++) {
+          try {
+            return await post();
+          } catch (error) {
+            const tooFast = error instanceof ApiError && error.status === 429;
+            if (!tooFast || tries >= TOO_FAST_TRIES || !open.current) {
+              throw error;
+            }
+            await new Promise((done) => setTimeout(done, TOO_FAST_WAIT_MS));
+          }
+        }
       };
 
       change({ error: undefined, offline: false });
-      queue.current = queue.current.then(post).then(
-        () => {
+      queue.current = queue.current.then(async () => {
+        // It stays with the things that are kept for the next sign-in.
+        if (!open.current) return;
+        try {
+          await postSlowly();
           change({ sent: true });
           // The room shows the saved copy, which arrives live or with the history.
           setTimeout(() => {
@@ -425,19 +537,20 @@ export function ChatProvider({
             const file = item.picture ?? item.voice;
             if (file) URL.revokeObjectURL(file.preview);
           }, 3000);
-        },
-        (error: Error) => {
-          const answered = error instanceof ApiError && error.status > 0;
+        } catch (error) {
+          // 401: the sign-in has ended, and it goes out after the next one.
+          const answered =
+            error instanceof ApiError &&
+            error.status > 0 &&
+            error.status !== 401;
           change({
-            error: answered
-              ? error.message
-              : 'It goes out by itself when you are back online.',
+            error: answered ? error.message : WAITING,
             offline: !answered,
             // An upload is only kept for an hour; after a refusal, upload again.
             ...(answered && { uploadId: undefined }),
           });
-        },
-      );
+        }
+      });
     },
     [call],
   );
@@ -455,12 +568,28 @@ export function ChatProvider({
   const outboxNow = useRef(outbox);
   useEffect(() => {
     outboxNow.current = outbox;
-  }, [outbox]);
+    keepOutbox(me.username, outbox);
+  }, [outbox, me.username]);
+  const deliverWaiting = useCallback(
+    () => outboxNow.current.filter((item) => item.offline).forEach(deliver),
+    [deliver],
+  );
   useEffect(() => {
-    if (connection) {
-      outboxNow.current.filter((item) => item.offline).forEach(deliver);
-    }
-  }, [connection, deliver]);
+    if (connection) deliverWaiting();
+  }, [connection, deliverWaiting]);
+  // The live connection may not have noticed that the network was away.
+  const waiting = outbox.some((item) => item.offline);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      if (navigator.onLine) deliverWaiting();
+    }, TRY_AGAIN_MS);
+    window.addEventListener('online', deliverWaiting);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', deliverWaiting);
+    };
+  }, [waiting, deliverWaiting]);
 
   const send = useCallback(
     (message: NewMessage) => {
@@ -496,6 +625,7 @@ export function ChatProvider({
       rooms,
       roomsError,
       inbox,
+      inboxError,
       outbox,
       drafts,
       attached,
@@ -508,6 +638,8 @@ export function ChatProvider({
       loadRooms,
       loadInbox,
       markRead,
+      patchRoom,
+      onSaved,
       setReading,
       send,
       retry,
@@ -521,6 +653,7 @@ export function ChatProvider({
       rooms,
       roomsError,
       inbox,
+      inboxError,
       outbox,
       drafts,
       attached,
@@ -533,6 +666,8 @@ export function ChatProvider({
       loadRooms,
       loadInbox,
       markRead,
+      patchRoom,
+      onSaved,
       setReading,
       send,
       retry,

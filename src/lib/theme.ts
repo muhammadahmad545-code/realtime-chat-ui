@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { store } from './store';
 
 const KEY = 'realtime-chat.theme';
 export type Theme = 'system' | 'light' | 'dark';
 
 const saved = (): Theme => {
-  const value = localStorage.getItem(KEY);
+  const value = store.get(KEY);
   return value === 'light' || value === 'dark' ? value : 'system';
 };
 
@@ -14,8 +15,8 @@ export function useTheme() {
   return {
     theme,
     setTheme: (next: Theme) => {
-      if (next === 'system') localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, next);
+      if (next === 'system') store.remove(KEY);
+      else store.set(KEY, next);
       const dark =
         next === 'system'
           ? matchMedia('(prefers-color-scheme: dark)').matches

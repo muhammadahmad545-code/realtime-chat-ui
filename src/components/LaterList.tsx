@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { inSentence, momentName } from '../lib/dates';
-import { plainText, titleOf } from '../lib/messages';
+import { plainText, sentence, titleOf } from '../lib/messages';
 import type { LaterMessage } from '../lib/types';
 import { useUi } from '../lib/ui';
 import LaterDialog from './LaterDialog';
@@ -43,7 +43,12 @@ export default function LaterList({
 
   return (
     <>
-      <ul aria-label="Messages for later" className="divide-line divide-y">
+      {/* Without a list there may still be one that is being changed. */}
+      <ul
+        aria-label="Messages for later"
+        hidden={!items.length}
+        className="divide-line divide-y"
+      >
         {items.map((item) => (
           <li key={item._id} className="py-3 first:pt-0">
             <p className="text-soft text-sm">
@@ -66,7 +71,8 @@ export default function LaterList({
             </p>
             {item.problem && (
               <p className="text-danger mt-1 text-sm">
-                Not sent. {item.problem}. Choose a new time to try again.
+                Not sent. {sentence(item.problem)} Choose a new time to try
+                again.
               </p>
             )}
             <div className="mt-2 flex flex-wrap gap-2">

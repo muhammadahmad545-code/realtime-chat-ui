@@ -45,6 +45,13 @@ export async function preparePicture(
     if (blob && blob.type !== 'image/webp' && file.type === 'image/jpeg') {
       blob = await toBlob(canvas, 'image/jpeg');
     }
+    if (blob && blob.size > MAX_BYTES) {
+      // Much smaller, but without see-through parts: those would turn black.
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, width, height);
+      blob = await toBlob(canvas, 'image/jpeg');
+    }
   }
   source.close();
 

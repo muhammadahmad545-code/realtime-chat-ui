@@ -33,7 +33,8 @@ export const SEARCH_ID = 'search-chats';
 const KEPT = 'search chats';
 
 export default function RoomList({ current }: { current?: string }) {
-  const { me, rooms, roomsError, loadRooms, forms } = useChat();
+  const { me, rooms, roomsError, loadRooms, forms, outbox } = useChat();
+  const notSent = new Set(outbox.filter((m) => m.error).map((m) => m.room));
   const { state } = useLocation() as { state: { search?: boolean } | null };
   useMinute();
   // Kept while you look at a message that was found, to go on with the next one.
@@ -53,7 +54,7 @@ export default function RoomList({ current }: { current?: string }) {
   const wanted = text.trim().toLowerCase().replace(/^[#@]/, '');
   const found = (rooms ?? []).filter(({ name, description, person }) =>
     (person ? [person.name, person.username] : [name, description]).some(
-      (words) => words.toLowerCase().includes(wanted),
+      (words) => (words ?? '').toLowerCase().includes(wanted),
     ),
   );
 
@@ -160,6 +161,7 @@ export default function RoomList({ current }: { current?: string }) {
                 room={room}
                 me={me.username}
                 open={room.name === current}
+                notSent={notSent.has(room.name)}
                 onOpen={() => setText('')}
               />
               {/* On a phone this is in the details of the chat. */}
@@ -194,9 +196,10 @@ export default function RoomList({ current }: { current?: string }) {
 function FoundMessages({ text }: { text: string }) {
   const { me } = useChat();
   const query = useDebounced(text);
-  const { data, error, reload } = useLoad<MessageInChat[]>(
+  const { data, error, current, reload } = useLoad<MessageInChat[]>(
     query.length > 1 ? `/search?q=${encodeURIComponent(query)}` : null,
   );
+  const found = text === query && current ? data : null;
   return (
     <section aria-label="Messages found" className="mt-4">
       <h2 className="px-2 font-bold">Messages</h2>
@@ -208,14 +211,14 @@ function FoundMessages({ text }: { text: string }) {
       <p role="status" className="text-soft px-2 text-sm">
         {error
           ? ''
-          : !data
+          : !found
             ? 'Searching…'
-            : data.length
-              ? `${data.length} found, newest first`
+            : found.length
+              ? `${found.length} found, newest first`
               : 'No messages with that text.'}
       </p>
       <ul className="mt-1">
-        {data?.map(({ message, room }) => {
+        {found?.map(({ message, room }) => {
           const part = snippet(preview(message), query);
           return (
             <li key={message._id}>
@@ -311,11 +314,14 @@ function RoomLink({
   room,
   me,
   open,
+  notSent,
   onOpen,
 }: {
   room: RoomSummary;
   me: string;
   open: boolean;
+  /** Something you wrote here is still waiting or was refused. */
+  notSent: boolean;
   onOpen: () => void;
 }) {
   const { name, person, lastMessage, unread, marked, mentions, online } = room;
@@ -382,7 +388,13 @@ function RoomLink({
         <span
           className={`flex items-center gap-2 text-sm ${open ? '' : 'text-soft'}`}
         >
-          <span className="truncate">{lastLine(room, me)}</span>
+          {notSent ? (
+            <span className="text-danger truncate font-semibold">
+              A message is not sent
+            </span>
+          ) : (
+            <span className="truncate">{lastLine(room, me)}</span>
+          )}
           {online > (person ? 1 : 0) && (
             <span className="sr-only">
               , {person ? 'online' : `${online} online`}

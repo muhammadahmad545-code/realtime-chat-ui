@@ -19,7 +19,9 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
     path: string | null;
     data: T | null;
     error: string;
-  }>({ path: null, data: null, error: '' });
+    /** Of the refusal: 404 when it is not there. 0 without an answer. */
+    status: number;
+  }>({ path: null, data: null, error: '', status: 0 });
   const [round, setRound] = useState(0);
   const events = options.events?.join(' ') ?? '';
   const merge = useRef(options.merge);
@@ -41,6 +43,7 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
               ? merge.current(data, next)
               : next,
           error: '',
+          status: 0,
         })),
       )
       .catch((error: Error) => {
@@ -51,7 +54,7 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
           // Without a connection, what is on screen is better than nothing.
           !refused && old.path === path && old.data !== null
             ? old
-            : { path, data: null, error: error.message },
+            : { path, data: null, error: error.message, status },
         );
       });
     return () => abort.abort();
@@ -72,6 +75,7 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
   return {
     data: state.data,
     error: state.error,
+    status: state.status,
     current: state.path === path,
     reload,
   };

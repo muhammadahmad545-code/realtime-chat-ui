@@ -6,6 +6,7 @@ import {
   momentName,
   toLocalInput,
 } from '../lib/dates';
+import { isBlank } from '../lib/messages';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 
@@ -15,6 +16,7 @@ export default function LaterDialog({
   text: before,
   sendAt,
   action,
+  note,
   onClose,
   onSave,
 }: {
@@ -23,6 +25,8 @@ export default function LaterDialog({
   text: string;
   sendAt?: string;
   action: string;
+  /** What does not go with it. */
+  note?: string;
   onClose: () => void;
   /** True when it worked, which closes the dialog. */
   onSave: (content: string, sendAt: string) => Promise<boolean>;
@@ -40,11 +44,13 @@ export default function LaterDialog({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const close = useSafeClose(text !== before, onClose);
-  const chosen = new Date(time);
+  // When the clocks go back, one hour exists twice, and the field cannot say which.
+  const exact = choices.find(([, date]) => toLocalInput(date) === time);
+  const chosen = exact ? exact[1] : new Date(time);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim()) return setError('Write a message.');
+    if (isBlank(text)) return setError('Write a message.');
     if (!isAhead(chosen)) {
       return setError('Choose a time in the future.');
     }
@@ -76,6 +82,7 @@ export default function LaterDialog({
             onChange={(event) => setText(event.target.value)}
             autoFocus
           />
+          {note && <p className="text-soft mt-1.5 text-sm">{note}</p>}
         </div>
         <div>
           <label className="label" htmlFor={`${id}-time`}>

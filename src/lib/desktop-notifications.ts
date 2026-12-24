@@ -1,3 +1,5 @@
+import { store } from './store';
+
 const KEY = 'realtime-chat.notifications';
 
 export const canNotify = () => 'Notification' in window;
@@ -5,17 +7,17 @@ export const canNotify = () => 'Notification' in window;
 export const notificationsOn = () =>
   canNotify() &&
   Notification.permission === 'granted' &&
-  localStorage.getItem(KEY) === 'on';
+  store.get(KEY) === 'on';
 
 /** Asks the browser for permission. Returns why it did not work, or an empty text. */
 export async function turnOnNotifications(): Promise<string> {
   if ((await Notification.requestPermission()) !== 'granted') {
     return 'Your browser blocks notifications for this site. Allow them in the browser’s site settings, then try again.';
   }
-  localStorage.setItem(KEY, 'on');
+  store.set(KEY, 'on');
   return '';
 }
-export const turnOffNotifications = () => localStorage.removeItem(KEY);
+export const turnOffNotifications = () => store.remove(KEY);
 
 export function showNotification(
   title: string,

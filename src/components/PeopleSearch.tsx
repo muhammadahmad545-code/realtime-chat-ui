@@ -17,10 +17,12 @@ export default function PeopleSearch({
   const id = useId();
   const [text, setText] = useState('');
   const query = useDebounced(text.trim());
-  const { data, error } = useLoad<User[]>(
+  const { data, error, current } = useLoad<User[]>(
     query.length > 1 ? `/users?q=${encodeURIComponent(query)}` : null,
   );
-  const people = text.trim().length > 1 ? data : null;
+  // Not those of the name before: a quick click would choose the wrong person.
+  const typed = text.trim();
+  const people = typed.length > 1 && typed === query && current ? data : null;
   return (
     <>
       <form onSubmit={(event) => event.preventDefault()} role="search">

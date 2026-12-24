@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
 import { request } from '../lib/api';
-import { useSession, type SignInReply } from '../lib/session';
+import { pageAfter, useSession, type SignInReply } from '../lib/session';
 
 /** Choose a new password with the recovery code. */
 export default function RecoverPage() {
   const { session, recoveryCode, signIn } = useSession();
+  const { state } = useLocation() as { state: unknown };
   const [username, setUsername] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -18,11 +19,12 @@ export default function RecoverPage() {
     document.title = 'Get back in · Realtime Chat';
   }, []);
   if (session) {
+    const from = pageAfter(state, session.user.username, '/')!;
     return (
       <Navigate
-        to={recoveryCode ? '/welcome' : '/'}
+        to={recoveryCode ? '/welcome' : from}
         replace
-        state={{ from: '/', back: true }}
+        state={{ from, back: true }}
       />
     );
   }
@@ -101,7 +103,7 @@ export default function RecoverPage() {
         </button>
       </form>
       <p className="mt-6">
-        <Link className="link" to="/login">
+        <Link className="link" to="/login" state={state}>
           Back to sign in
         </Link>
       </p>

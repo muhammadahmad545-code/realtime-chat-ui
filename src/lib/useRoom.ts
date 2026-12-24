@@ -26,9 +26,15 @@ export interface Problem {
 /** "Typing" disappears by itself if the other person's connection drops. */
 const TYPING_LASTS_MS = 5000;
 
+/** The room itself is closed to you, unlike a problem that passes. */
+const CLOSED = [403, 404, 409];
+/** How many live messages are remembered while a part of the history loads. */
+const RECENT = 50;
+
 /** Opens a room and keeps its messages, people, typing and read marks up to date. */
 export function useRoom(name: string, atNewest: RefObject<boolean>) {
-  const { me, socket, connected, connection, call, markRead } = useChat();
+  const { me, socket, connected, connection, call, markRead, onSaved } =
+    useChat();
   const [room, setRoom] = useState<RoomDetails | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -42,13 +48,40 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
   /** What you had read when you opened the room. */
   const [readBefore, setReadBefore] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** The last message of someone else that came in while you were here. */
+  const [heard, setHeard] = useState<Message | null>(null);
   const lastSeen = useRef('');
+  const recent = useRef<Message[]>([]);
   /** Goes up when another part of the history is shown, so late answers are ignored. */
   const view = useRef(0);
   const now = useRef({ messages, hasNewer });
   useEffect(() => {
     now.current = { messages, hasNewer };
   }, [messages, hasNewer]);
+
+  /**
+   * The newest part of the history, with what came in while it was on its way. The answer
+   * was made before that, so it would be missing.
+   */
+  const withRecent = useCallback((list: Message[]) => {
+    const newest = list.at(-1)?._id ?? '';
+    return mergeMessages(
+      list,
+      recent.current.filter((message) => message._id > newest),
+    );
+  }, []);
+  const add = useCallback(
+    (message: Message) => {
+      if (message.room !== name) return;
+      recent.current = [...recent.current.slice(1 - RECENT), message];
+      // While older messages are on screen a new one would leave a silent gap.
+      if (now.current.hasNewer) return;
+      setMessages((list) => mergeMessages(list, [message]));
+    },
+    [name],
+  );
+  // Your own message, also when the live connection is away for a moment.
+  useEffect(() => onSaved(add), [onSaved, add]);
 
   useEffect(() => {
     if (!connected) return;
@@ -78,17 +111,17 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
       message: (message: Message) => {
         if (message.room !== name) return;
         stopTyping(message.sender);
-        // While older messages are on screen a new one would leave a silent gap.
-        if (now.current.hasNewer) return;
-        setMessages((list) => mergeMessages(list, [message]));
+        if (message.sender !== me.username) setHeard(message);
+        add(message);
       },
       'message:update': (message: Message) => {
-        if (message.room === name) {
-          setMessages((list) => applyUpdate(list, message));
-        }
+        if (message.room !== name) return;
+        recent.current = applyUpdate(recent.current, message);
+        setMessages((list) => applyUpdate(list, message));
       },
       'messages:gone': (event: { room: string; ids: string[] }) => {
         if (event.room !== name) return;
+        recent.current = withoutGone(recent.current, event.ids);
         setMessages((list) => withoutGone(list, event.ids));
         // Nothing is left on screen, but there may be older ones.
         const left = withoutGone(now.current.messages, event.ids);
@@ -163,9 +196,11 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
         changeMember(username, (m) => ({ ...m, user }));
         setRoom((old) => old && withPerson(old, user));
         setMessages((list) =>
-          list.map((m) =>
-            m.sender === username ? { ...m, avatar, name: user.name } : m,
-          ),
+          list.some((m) => m.sender === username)
+            ? list.map((m) =>
+                m.sender === username ? { ...m, avatar, name: user.name } : m,
+              )
+            : list,
         );
       },
     };
@@ -179,7 +214,8 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
     const start = async () => {
       const reply = (await socket
         .timeout(10_000)
-        .emitWithAck('join', { room: name })) as JoinReply;
+        // Only looking must not join: you may have left, or someone removed you.
+        .emitWithAck('join', { room: name, join: false })) as JoinReply;
       if (signal.aborted) return;
       if (!reply.ok) throw new ApiError(reply.error, reply.status);
       setReaders((marks) => ({ ...marks, ...reply.readers }));
@@ -241,6 +277,7 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
     attempt,
     call,
     atNewest,
+    add,
   ]);
 
   // Nobody tells the page when a mute runs out.
@@ -281,12 +318,12 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
       setBusy(true);
       try {
         const page = await call<HistoryPage>(`/chat/${name}${query}`);
-        if (mine !== view.current) return false;
+        if (mine !== view.current) return 'late';
         show(page);
-        return true;
+        return 'shown';
       } catch {
         // The buttons stay, so it can be tried again.
-        return false;
+        return 'failed';
       } finally {
         setBusy(false);
       }
@@ -297,7 +334,7 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
   const loadOlder = useCallback(async () => {
     const oldest = messages[0];
     if (!oldest || busy || !hasMore) return;
-    await loadPage(`?before=${oldest._id}`, (page) => {
+    return loadPage(`?before=${oldest._id}`, (page) => {
       setMessages((list) => mergeMessages(page.messages, list));
       setHasMore(page.hasMore);
     });
@@ -307,26 +344,32 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
     const newest = messages.at(-1);
     if (!newest || busy || !hasNewer) return;
     await loadPage(`?after=${newest._id}`, (page) => {
-      setMessages((list) => mergeMessages(list, page.messages));
+      setMessages((list) => {
+        const next = mergeMessages(list, page.messages);
+        return page.hasNewer ? next : withRecent(next);
+      });
       setHasNewer(page.hasNewer);
     });
-  }, [messages, busy, hasNewer, loadPage]);
+  }, [messages, busy, hasNewer, loadPage, withRecent]);
 
   /** Shows a message from any time, with the ones around it. */
   const loadAround = useCallback(
     async (id: string) => {
+      // Of two quick jumps only the last one counts.
+      const mine = ++view.current;
       const page = await call<HistoryPage>(`/chat/${name}?around=${id}`).catch(
         () => null,
       );
+      if (mine !== view.current) return 'late';
+      if (!page) return 'failed';
       // It may have disappeared since.
-      if (!page?.messages.some((message) => message._id === id)) return false;
-      view.current++;
-      setMessages(page.messages);
+      if (!page.messages.some((message) => message._id === id)) return 'gone';
+      setMessages(page.hasNewer ? page.messages : withRecent(page.messages));
       setHasMore(page.hasMore);
       setHasNewer(page.hasNewer);
-      return true;
+      return 'shown';
     },
-    [call, name],
+    [call, name, withRecent],
   );
 
   const loadNewest = useCallback(
@@ -334,13 +377,13 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
       loadPage(
         '',
         (page) => {
-          setMessages(page.messages);
+          setMessages(withRecent(page.messages));
           setHasMore(page.hasMore);
           setHasNewer(false);
         },
         true,
       ),
-    [loadPage],
+    [loadPage, withRecent],
   );
 
   /** Tells the others you have read everything shown. */
@@ -369,6 +412,14 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
     hasNewer,
     loaded,
     error,
+    /** Nothing of the room can be shown. */
+    closed: !!error && CLOSED.includes(error.status),
+    heard,
+    /** Shows a newer version of a message, from an answer of the server. */
+    update: useCallback(
+      (message: Message) => setMessages((list) => applyUpdate(list, message)),
+      [],
+    ),
     busy,
     readers,
     readBefore,

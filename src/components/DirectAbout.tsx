@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
@@ -7,6 +6,7 @@ import { GONE } from '../lib/messages';
 import type { Profile, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
+import { useNotify } from '../lib/useNotify';
 import Avatar from './Avatar';
 import ListChoices from './ListChoices';
 import TimerChoice from './TimerChoice';
@@ -19,7 +19,7 @@ export default function DirectAbout({
   room: RoomDetails;
   person: User;
 }) {
-  const { call, loadRooms } = useChat();
+  const { call } = useChat();
   const { attempt } = useUi();
   const navigate = useNavigate();
   const block = useBlock();
@@ -28,22 +28,11 @@ export default function DirectAbout({
     gone ? null : `/users/${encodeURIComponent(person.username)}`,
     { events: ['profile'] },
   );
-  const [quiet, setQuiet] = useState(room.notify === 'off');
+  const [notify, changeNotify] = useNotify(room);
   const online = room.members.some(
     (m) => m.user.username === person.username && m.online,
   );
 
-  const changeQuiet = async (next: boolean) => {
-    setQuiet(next);
-    const saved = await attempt(() =>
-      call(`/rooms/${room.name}/me`, {
-        method: 'PATCH',
-        body: { notify: next ? 'off' : 'all' },
-      }),
-    );
-    if (saved) loadRooms();
-    else setQuiet(!next);
-  };
   const hide = async () => {
     const hidden = await attempt(
       () => call(`/direct/${room.name}/hide`, { method: 'POST' }),
@@ -80,8 +69,10 @@ export default function DirectAbout({
           <input
             type="checkbox"
             className="accent-brand size-5 shrink-0"
-            checked={quiet}
-            onChange={(event) => void changeQuiet(event.target.checked)}
+            checked={notify === 'off'}
+            onChange={(event) =>
+              void changeNotify(event.target.checked ? 'off' : 'all')
+            }
           />
           <span>
             <span className="block font-semibold">Mute notifications</span>

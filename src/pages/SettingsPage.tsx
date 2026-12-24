@@ -45,7 +45,7 @@ export default function SettingsPage() {
         action: 'Sign out',
         danger: true,
       }));
-    if (yes) signOut({ tellServer: true });
+    if (yes) signOut();
   };
   return (
     <Shell title="Settings">
@@ -128,7 +128,7 @@ function Section({
 
 function ProfileForm() {
   const { me, call } = useChat();
-  const { setUser } = useSession();
+  const { session, setUser } = useSession();
   const { attempt } = useUi();
   const { values, changed, change, done, reset } = useDraft('profile', {
     // An empty field means "use my username".
@@ -140,7 +140,11 @@ function ProfileForm() {
 
   const run = async (action: () => Promise<Profile>, done: string) => {
     setBusy(true);
-    const worked = await attempt(async () => setUser(await action()), done);
+    const { token } = session!;
+    const worked = await attempt(
+      async () => setUser(await action(), token),
+      done,
+    );
     setBusy(false);
     return worked;
   };
@@ -625,7 +629,7 @@ function DeleteAccount() {
               method: 'POST',
               body: { password },
             });
-            signOut({ notice: 'Your account is deleted.' });
+            signOut('Your account is deleted.');
           }}
         />
       )}

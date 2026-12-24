@@ -17,6 +17,13 @@ export default function WelcomePage() {
   useEffect(() => {
     document.title = 'Your recovery code · Realtime Chat';
   }, []);
+  // Closing or reloading the page now would lose the code for good.
+  useEffect(() => {
+    if (!recoveryCode) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [recoveryCode]);
   if (!session) return <Navigate to="/login" replace />;
   if (!recoveryCode) return <Navigate to={next} replace />;
 
@@ -35,7 +42,11 @@ export default function WelcomePage() {
             : 'Keep this recovery code somewhere safe. We never ask for your email address, so it is the only way back in if you forget your password.'}
         </p>
         <RecoveryCode code={recoveryCode} username={session.user.username} />
-        <label className="mt-6 flex cursor-pointer items-center gap-3 py-2">
+        <p className="text-soft mt-4 text-sm">
+          You only see it now. If it gets lost while you are signed in, you can
+          make a new one under You.
+        </p>
+        <label className="mt-4 flex cursor-pointer items-center gap-3 py-2">
           <input
             type="checkbox"
             className="accent-brand size-5"

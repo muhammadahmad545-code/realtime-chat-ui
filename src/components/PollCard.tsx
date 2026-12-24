@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type { Message, Poll } from '../lib/types';
 
 /** The answers of a poll. The question is the text above them. */
@@ -14,16 +15,28 @@ export default function PollCard({
   poll: Poll;
   me: string;
   disabled: boolean;
-  onVote: (options: number[]) => void;
+  onVote: (options: number[]) => Promise<unknown>;
   onShowVotes: () => void;
 }) {
   const voters = new Set(poll.options.flatMap((option) => option.users)).size;
-  const mine = poll.options.flatMap(({ users }, i) =>
-    users.includes(me) ? [i] : [],
-  );
+  /** Your choice until the server has it, so that quick clicks add up. */
+  const [chosenNow, setChosenNow] = useState<number[] | null>(null);
+  const clicks = useRef(0);
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const mine =
+    chosenNow ??
+    poll.options.flatMap(({ users }, i) => (users.includes(me) ? [i] : []));
   const choose = (option: number) => {
     const others = poll.multiple ? mine.filter((i) => i !== option) : [];
-    onVote(mine.includes(option) ? others : [...others, option]);
+    const next = mine.includes(option) ? others : [...others, option];
+    const click = ++clicks.current;
+    setChosenNow(next);
+    // One after the other, or an earlier choice could arrive last.
+    sending.current = sending.current
+      .then(() => (click === clicks.current ? onVote(next) : undefined))
+      .then(() => {
+        if (click === clicks.current) setChosenNow(null);
+      });
   };
   return (
     <div className="w-72 max-w-full px-3.5 pb-2.5">

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
 import Shell from '../components/Shell';
 import { useChat } from '../lib/chat';
@@ -12,7 +13,14 @@ export default function InvitePage() {
   const { call } = useChat();
   const navigate = useNavigate();
   const path = `/invites/${encodeURIComponent(code)}`;
-  const { data: room, error } = useLoad<RoomInfo & { joined: boolean }>(path);
+  const {
+    data: room,
+    error,
+    status,
+    reload,
+  } = useLoad<RoomInfo & { joined: boolean }>(path);
+  // Anything else, such as a lost connection, says nothing about the link.
+  const broken = status === 404 || status === 400;
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +38,8 @@ export default function InvitePage() {
   return (
     <Shell title="Invitation">
       <main className="mx-auto flex h-full max-w-md flex-col items-start justify-center overflow-y-auto p-6">
-        {error && (
+        {error && !broken && <Problem text={error} onRetry={reload} />}
+        {error && broken && (
           <>
             <h1 className="text-3xl font-bold">
               This invitation does not work

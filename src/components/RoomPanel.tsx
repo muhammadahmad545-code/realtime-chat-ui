@@ -279,12 +279,14 @@ function SearchMessages({
   onJump: (id: string) => void;
 }) {
   const query = useDebounced(text.trim());
-  const { data, error, reload } = useLoad<Message[]>(
+  const { data, error, current, reload } = useLoad<Message[]>(
     query.length > 1
       ? `/rooms/${room}/search?q=${encodeURIComponent(query)}`
       : null,
   );
-  const results = text.trim().length > 1 ? data : null;
+  // Not those of the word before.
+  const typed = text.trim();
+  const results = typed.length > 1 && typed === query && current ? data : null;
   return (
     <>
       <div className="relative">
@@ -307,7 +309,11 @@ function SearchMessages({
       {error && <Problem text={error} onRetry={reload} />}
       <p role="status" className="text-soft mt-3 text-sm">
         {!results
-          ? 'Type at least two letters.'
+          ? typed.length < 2
+            ? 'Type at least two letters.'
+            : error
+              ? ''
+              : 'Searching…'
           : results.length === 0
             ? 'No messages with that text.'
             : `${results.length} ${results.length === 1 ? 'message' : 'messages'}, newest first`}

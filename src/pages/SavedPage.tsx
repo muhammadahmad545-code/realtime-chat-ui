@@ -30,12 +30,15 @@ export default function SavedPage() {
   return (
     <Shell title="Saved messages">
       <Page title="Saved messages">
-        {later.length > 0 && (
-          <section aria-label="To be sent later" className="mb-8">
+        <section
+          aria-label="To be sent later"
+          className={later.length ? 'mb-8' : ''}
+        >
+          {later.length > 0 && (
             <h2 className="mb-3 text-xl font-bold">To be sent later</h2>
-            <LaterList items={later} showRoom />
-          </section>
-        )}
+          )}
+          <LaterList items={later} showRoom />
+        </section>
         {later.length > 0 && !!data?.length && (
           <h2 className="text-xl font-bold">Saved</h2>
         )}

@@ -119,8 +119,9 @@ function Toast({
   const show = useCallback(
     (element: HTMLDivElement | null) => {
       if (element && text) {
-        element.hidePopover();
-        element.showPopover();
+        // Older browsers show it as a normal element, behind an open dialog.
+        element.hidePopover?.();
+        element.showPopover?.();
       }
     },
     [text],

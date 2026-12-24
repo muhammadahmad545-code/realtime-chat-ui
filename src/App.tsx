@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
 import { ChatProvider } from './lib/chat';
 import { useSession } from './lib/session';
 import LandingPage from './pages/LandingPage';
@@ -16,6 +17,15 @@ const SavedPage = lazy(() => import('./pages/SavedPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 export default function App() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary at={pathname}>
+      <Pages />
+    </ErrorBoundary>
+  );
+}
+
+function Pages() {
   return (
     <Suspense fallback={<div className="bg-side h-dvh" />}>
       <Routes>
@@ -40,13 +50,14 @@ export default function App() {
 
 /** One live connection for all pages, kept while moving between them. */
 function SignedIn() {
-  const { session, notice, recoveryCode } = useSession();
+  const { session, lastUser, notice, recoveryCode } = useSession();
   const { pathname } = useLocation();
   if (!session) {
     if (pathname === '/' && !notice) return <LandingPage />;
     // After signing out, the next person should not land in the settings.
     const from = pathname === '/settings' ? undefined : pathname;
-    return <Navigate to="/login" replace state={{ from }} />;
+    const state = { from, of: lastUser || undefined };
+    return <Navigate to="/login" replace state={state} />;
   }
   if (recoveryCode) {
     return <Navigate to="/welcome" replace state={{ from: pathname }} />;
@@ -54,7 +65,10 @@ function SignedIn() {
   // The key gives a different person a completely fresh start.
   return (
     <ChatProvider key={session.token} session={session}>
-      <Outlet />
+      {/* Inside, so that the connection and what you typed outlive a problem. */}
+      <ErrorBoundary at={pathname}>
+        <Outlet />
+      </ErrorBoundary>
     </ChatProvider>
   );
 }

@@ -5,6 +5,7 @@ import type { Notify, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
+import { useNotify } from '../lib/useNotify';
 import { CapacityField } from './CreateRoomDialog';
 import IconPicker from './IconPicker';
 import ListChoices from './ListChoices';
@@ -28,24 +29,11 @@ export default function RoomSettings({
   room: RoomDetails;
   onJump: (id: string) => void;
 }) {
-  const { call, loadRooms } = useChat();
+  const { call } = useChat();
   const { attempt, confirm } = useUi();
-  const [notify, setNotify] = useState(room.notify);
+  const [notify, changeNotify] = useNotify(room);
   const staff = room.role !== 'member';
   const owner = room.role === 'owner';
-
-  const changeNotify = async (next: Notify) => {
-    const old = notify;
-    setNotify(next);
-    const saved = await attempt(() =>
-      call(`/rooms/${room.name}/me`, {
-        method: 'PATCH',
-        body: { notify: next },
-      }),
-    );
-    if (saved) loadRooms();
-    else setNotify(old);
-  };
 
   const leave = async () => {
     const yes = await confirm({

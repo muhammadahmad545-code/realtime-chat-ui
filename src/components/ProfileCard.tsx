@@ -1,4 +1,5 @@
 import { Ban, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { longDate, untilTime } from '../lib/dates';
@@ -143,6 +144,7 @@ function Manage({
 }) {
   const { call } = useChat();
   const { attempt, confirm } = useUi();
+  const [minutes, setMinutes] = useState(0);
   const path = `/rooms/${room.name}/members/${encodeURIComponent(username)}`;
   const change = (body: object, done: string) =>
     attempt(() => call(path, { method: 'PATCH', body }), done);
@@ -213,15 +215,10 @@ function Manage({
           <span>Mute, so they can read but not write</span>
           <select
             className="field w-auto shrink-0"
-            value=""
-            onChange={(event) =>
-              change(
-                { muteMinutes: Number(event.target.value) },
-                `${name} is muted`,
-              )
-            }
+            value={minutes}
+            onChange={(event) => setMinutes(Number(event.target.value))}
           >
-            <option value="" disabled>
+            <option value={0} disabled>
               For…
             </option>
             {MUTES.map(([minutes, text]) => (
@@ -231,6 +228,20 @@ function Manage({
             ))}
           </select>
         </label>
+      )}
+      {!mutedUntil && minutes > 0 && (
+        <button
+          className="button my-2 w-full"
+          onClick={async () => {
+            const done = await change(
+              { muteMinutes: minutes },
+              `${name} is muted`,
+            );
+            if (done) setMinutes(0);
+          }}
+        >
+          Mute {name}
+        </button>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {room.role === 'owner' && (

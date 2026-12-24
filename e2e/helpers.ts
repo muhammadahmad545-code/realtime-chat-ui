@@ -134,6 +134,13 @@ export async function makeRoom(
   return name;
 }
 
+/** Someone new who is already in the room. */
+export async function member(room: string) {
+  const who = await account('ann');
+  await who.api('POST', `/rooms/${room}/join`);
+  return who;
+}
+
 export const messagesIn = (page: Page) =>
   page.getByRole('list', { name: 'Messages', exact: true });
 export const box = (page: Page) =>
@@ -143,15 +150,19 @@ export const roomLink = (page: Page, room: string) =>
     .getByRole('region', { name: 'Your chats' })
     .getByRole('link', { name: new RegExp(room) });
 
-/** Opens a room and waits until it is live. */
+export const joinButton = (page: Page) =>
+  page.getByRole('button', { name: 'Join the room' });
+
+/** Opens a room, joins it if that is needed, and waits until it is live. */
 export async function enter(page: Page, room: string) {
   await page.goto(`/chat/${room}`);
+  await expect(joinButton(page).or(whoIsHere(page))).toBeVisible();
+  if (await joinButton(page).isVisible()) await joinButton(page).click();
   await live(page);
 }
-export const live = (page: Page) =>
-  expect(
-    page.getByRole('button', { name: /^People, [1-9]\d* online/ }),
-  ).toBeVisible();
+const whoIsHere = (page: Page) =>
+  page.getByRole('button', { name: /^People, [1-9]\d* online/ });
+export const live = (page: Page) => expect(whoIsHere(page)).toBeVisible();
 
 export async function say(page: Page, text: string) {
   await box(page).fill(text);

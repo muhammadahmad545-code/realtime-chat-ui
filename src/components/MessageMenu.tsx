@@ -20,8 +20,11 @@ import { placeNextTo } from '../lib/placeNextTo';
 import type { Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import Dialog from './Dialog';
+import ErrorBoundary from './ErrorBoundary';
 
 const EmojiPanel = lazy(() => import('./EmojiPanel'));
+export const NO_EMOJI =
+  'The emoji could not be loaded. Load the page again to try once more.';
 const QUICK = ['👍', '❤️', '😂', '😮', '🎉', '🙏'];
 
 /** What can be done with a message. The same functions for every message in the room. */
@@ -36,7 +39,8 @@ export interface MessageActions {
   save: (message: Message, on: boolean) => void;
   /** Who has seen it and who reacted. */
   info: (message: Message) => void;
-  vote: (message: Message, options: number[]) => void;
+  /** Ends when the server has it, or has refused it. */
+  vote: (message: Message, options: number[]) => Promise<unknown>;
   /** Who voted for what. */
   votes: (message: Message) => void;
   closePoll: (message: Message) => void;
@@ -105,9 +109,11 @@ export default function MessageMenu({
         }
       >
         <div className="flex justify-center">
-          <Suspense fallback={<p className="p-6">Loading…</p>}>
-            <EmojiPanel onPick={react} />
-          </Suspense>
+          <ErrorBoundary small={NO_EMOJI}>
+            <Suspense fallback={<p className="p-6">Loading…</p>}>
+              <EmojiPanel onPick={react} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </Dialog>
     );

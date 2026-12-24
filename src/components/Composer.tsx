@@ -28,7 +28,7 @@ import {
 import { flushSync } from 'react-dom';
 import { useChat, type Attachment } from '../lib/chat';
 import { duration, inSentence } from '../lib/dates';
-import { EVERYONE, mentionAt } from '../lib/messages';
+import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import { placeNextTo } from '../lib/placeNextTo';
 import type { Member, Message, Quote, User, Voice } from '../lib/types';
@@ -36,9 +36,11 @@ import { useUi } from '../lib/ui';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import ErrorBoundary from './ErrorBoundary';
 import LaterDialog from './LaterDialog';
 import LaterList from './LaterList';
 import { QuoteText } from './MessageItem';
+import { NO_EMOJI } from './MessageMenu';
 import PollDialog from './PollDialog';
 import VoicePlayer from './VoicePlayer';
 
@@ -74,6 +76,7 @@ export default function Composer({
   replyTo,
   editing,
   onCancel,
+  onEdited,
   onEdit,
   onEditLast,
   onTyping,
@@ -91,6 +94,8 @@ export default function Composer({
   replyTo: Quote | null;
   editing: Message | null;
   onCancel: () => void;
+  /** The changed message is saved. */
+  onEdited: (message: Message) => void;
   onEdit: (message: Message, content: string) => Promise<boolean>;
   onEditLast: () => void;
   onTyping: (typing: boolean) => void;
@@ -98,7 +103,11 @@ export default function Composer({
 }) {
   const { send, drafts, attached, me, call, later } = useChat();
   const { attempt } = useUi();
-  const [text, setText] = useState(editing?.content ?? drafts.get(room) ?? '');
+  /** A changed message that is not saved yet is kept too, for when they edit it again. */
+  const draft = editing ? `edit ${editing._id}` : room;
+  const [text, setText] = useState(
+    () => drafts.get(draft) ?? editing?.content ?? '',
+  );
   const [files, setFiles] = useState<Attachment>(
     () => (!editing && attached.get(room)) || {},
   );
@@ -195,8 +204,8 @@ export default function Composer({
     setText(value);
     setQuery(mentionAt(value, caret));
     setChosen(0);
+    drafts.set(draft, value);
     if (editing) return;
-    drafts.set(room, value);
     if (!value.trim()) stopTyping();
     else if (now() - typingSent.current > TYPING_EVERY_MS) {
       typingSent.current = now();
@@ -284,14 +293,35 @@ export default function Composer({
     }
   };
 
-  const ready = !!text.trim() || !!picture || !!editing?.image;
+  // A picture dropped anywhere in the window, unless a dialog is open.
+  const latestAdd = useRef(addPicture);
+  useEffect(() => {
+    latestAdd.current = addPicture;
+  });
+  const takesPictures = !editing && !recording && !voice;
+  useEffect(() => {
+    if (!takesPictures) return;
+    const drop = (event: DragEvent) => {
+      const dropped = [...(event.dataTransfer?.files ?? [])].find((f) =>
+        f.type.startsWith('image/'),
+      );
+      if (!dropped || document.querySelector('dialog[open]')) return;
+      void latestAdd.current(dropped);
+    };
+    window.addEventListener('drop', drop);
+    return () => window.removeEventListener('drop', drop);
+  }, [takesPictures]);
+
+  const ready = !isBlank(text) || !!picture || !!editing?.image;
   const submit = async () => {
     if (voice) return sendVoice(voice);
     if (!ready || saving) return;
     if (editing) {
       setSaving(true);
-      if (await onEdit(editing, text.trim())) onCancel();
-      else setSaving(false);
+      if (await onEdit(editing, text.trim())) {
+        drafts.delete(draft);
+        onEdited(editing);
+      } else setSaving(false);
       return;
     }
     send({
@@ -315,7 +345,8 @@ export default function Composer({
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const { key } = event;
-    if (event.nativeEvent.isComposing) return;
+    // Safari says 229 for the Enter that ends a Japanese or Chinese word.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (suggestion) {
       const move = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
       if (move) {
@@ -541,17 +572,19 @@ export default function Composer({
             </button>
             {emoji && (
               <div className="shadow-float absolute bottom-full left-3 z-20 mb-1 max-w-[calc(100vw-1.5rem)] rounded-lg sm:left-5">
-                <Suspense
-                  fallback={
-                    <p className="bg-raised rounded-xl p-4">Loading…</p>
-                  }
-                >
-                  <EmojiPanel
-                    onPick={(symbol) =>
-                      insert(input.current!.selectionStart, symbol)
+                <ErrorBoundary small={NO_EMOJI}>
+                  <Suspense
+                    fallback={
+                      <p className="bg-raised rounded-xl p-4">Loading…</p>
                     }
-                  />
-                </Suspense>
+                  >
+                    <EmojiPanel
+                      onPick={(symbol) =>
+                        insert(input.current!.selectionStart, symbol)
+                      }
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               </div>
             )}
           </div>
@@ -617,6 +650,8 @@ export default function Composer({
               const pasted = [...event.clipboardData.files].find((f) =>
                 f.type.startsWith('image/'),
               );
+              // Excel and Word add a picture of what is really text.
+              if (event.clipboardData.getData('text/plain').trim()) return;
               if (!pasted || editing) return;
               event.preventDefault();
               void addPicture(pasted);
@@ -694,6 +729,13 @@ export default function Composer({
           title={title}
           text={text.trim()}
           action="Send later"
+          note={
+            picture
+              ? 'Only text can be sent later. Your picture stays in the message box.'
+              : replyTo
+                ? 'It goes out as a new message, not as an answer.'
+                : undefined
+          }
           onClose={() => setTiming(null)}
           onSave={async (content, sendAt) => {
             const saved = await attempt(
@@ -705,13 +747,19 @@ export default function Composer({
               `Goes out ${inSentence(sendAt)}`,
             );
             // The text moved there; a picture stays for the next message.
-            if (saved) change('');
+            if (saved) {
+              change('');
+              onCancel();
+            }
             return saved;
           }}
         />
       )}
-      {timing === 'list' && waiting.length > 0 && (
+      {timing === 'list' && (
         <Dialog title="To be sent later" onClose={() => setTiming(null)}>
+          {waiting.length === 0 && (
+            <p className="text-soft">Nothing is waiting any more.</p>
+          )}
           <LaterList items={waiting} />
         </Dialog>
       )}

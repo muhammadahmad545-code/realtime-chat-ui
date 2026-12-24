@@ -74,6 +74,18 @@ Open http://localhost:3001. To try a conversation, sign up a second person in a 
 
 If the server runs somewhere else, copy `.env.example` to `.env` and set `VITE_API_URL`. The server must also allow the website's address with its `CLIENT_URL` setting.
 
+### Going online
+
+```bash
+VITE_API_URL=https://your-chat-server npm run build
+```
+
+Put the `dist` folder on any host for static websites. The address of the server becomes part of the build, so build again when it changes. Without it the build stops.
+
+- Every address must show `index.html`, or links to a room do not open. `public/_redirects` says so to hosts that read this file, such as Netlify and Cloudflare Pages. Others have a setting for "single-page apps".
+- `public/_headers` stops other websites from showing the chat inside their own page. If your host does not read this file, set the same headers there.
+- Use `https` for both. Browsers only allow recording and notifications there.
+
 ## How it works
 
 - `src/lib/chat.tsx` holds the one live connection, your rooms, the inbox and the messages waiting to be sent.

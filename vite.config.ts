@@ -35,8 +35,14 @@ function contentSecurityPolicy(apiUrl: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const { VITE_API_URL } = loadEnv(mode, process.cwd());
+  if (command === 'build' && !VITE_API_URL) {
+    // The finished site would look for the server on the computer of each visitor.
+    throw new Error(
+      'Set VITE_API_URL to the address of the chat server, for example VITE_API_URL=https://chat-api.example.com npm run build',
+    );
+  }
   return {
     plugins: [
       react(),

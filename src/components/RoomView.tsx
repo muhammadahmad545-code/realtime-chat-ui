@@ -29,7 +29,9 @@ import {
   KEEP_TIMES,
   listNames,
   plainText,
+  preview,
   seenBy,
+  sentence,
   toRows,
 } from '../lib/messages';
 import type { Message, User } from '../lib/types';
@@ -51,6 +53,7 @@ import { useMinute } from '../lib/useMinute';
 
 const NEAR_BOTTOM_PX = 80;
 const FOUND_MS = 2000;
+const NOT_LOADED = 'Could not load the messages. Please try again.';
 
 const toQuote = (message: Message) => ({
   _id: message._id,
@@ -171,19 +174,23 @@ export default function RoomView({ name }: { name: string }) {
   }, []);
 
   // Stay at the bottom while pictures load, the keyboard opens or the box grows.
+  const { closed } = r;
   useEffect(() => {
+    // A room that is closed to you has no messages on screen.
+    if (closed) return;
     const observer = new ResizeObserver(() => stick.current && toBottom());
     observer.observe(content.current!);
     observer.observe(scroller.current!);
     return () => observer.disconnect();
-  }, [toBottom]);
+  }, [toBottom, closed]);
 
   // When older messages are added above, keep looking at the same message.
   const before = useRef({ firstId: '', height: 0 });
   /** On the way back from old messages to the newest. */
   const goingDown = useRef(false);
   useLayoutEffect(() => {
-    const box = scroller.current!;
+    const box = scroller.current;
+    if (!box) return;
     const firstId = messages[0]?._id ?? '';
     const old = before.current;
     if (!stick.current && old.firstId && firstId < old.firstId) {
@@ -195,7 +202,7 @@ export default function RoomView({ name }: { name: string }) {
     }
     if (stick.current) toBottom();
     before.current = { firstId, height: box.scrollHeight };
-  }, [messages, hasNewer, toBottom]);
+  }, [messages, hasNewer, toBottom, closed]);
 
   // Show the message that was jumped to, before the page is drawn anywhere else.
   useLayoutEffect(() => {
@@ -235,6 +242,8 @@ export default function RoomView({ name }: { name: string }) {
   useEffect(() => {
     const check = () => {
       const looking =
+        // On a small screen the panel is on top of the messages.
+        (!panel || isWide()) &&
         atBottom &&
         !hasNewer &&
         document.visibilityState === 'visible' &&
@@ -250,14 +259,16 @@ export default function RoomView({ name }: { name: string }) {
       events.forEach((event) => window.removeEventListener(event, check));
       document.removeEventListener('visibilitychange', check);
     };
-  }, [atBottom, hasNewer, markSeen, name, setReading]);
+  }, [atBottom, hasNewer, markSeen, name, setReading, panel]);
   useEffect(() => () => setReading(null), [setReading]);
 
   const goToNewest = async () => {
     if (hasNewer) {
       goingDown.current = true;
-      if (!(await r.loadNewest())) {
+      const result = await r.loadNewest();
+      if (result !== 'shown') {
         goingDown.current = false;
+        if (result === 'failed') toast(NOT_LOADED, true);
         return;
       }
     } else {
@@ -272,10 +283,14 @@ export default function RoomView({ name }: { name: string }) {
     goingDown.current = false;
     setTarget(id);
     if (messages.some((m) => m._id === id)) return;
-    if (!(await r.loadAround(id))) {
-      setTarget('');
-      toast('This message is not there any more', true);
-    }
+    const result = await r.loadAround(id);
+    // Another jump, or the way back to the newest, has taken over.
+    if (result === 'shown' || result === 'late') return;
+    setTarget('');
+    toast(
+      result === 'gone' ? 'This message is not there any more' : NOT_LOADED,
+      true,
+    );
   };
 
   // The rows keep the same functions, so typing or a new message does not redraw them all.
@@ -330,11 +345,13 @@ export default function RoomView({ name }: { name: string }) {
     info: ({ _id }: Message) => setPeople({ id: _id, of: 'info' }),
     votes: ({ _id }: Message) => setPeople({ id: _id, of: 'votes' }),
     vote: (message: Message, options: number[]) =>
-      attempt(() =>
-        call(`/chat/messages/${message._id}/vote`, {
-          method: 'PUT',
-          body: { options },
-        }),
+      attempt(async () =>
+        r.update(
+          await call<Message>(`/chat/messages/${message._id}/vote`, {
+            method: 'PUT',
+            body: { options },
+          }),
+        ),
       ),
     closePoll: async (message: Message) => {
       const yes = await confirm({
@@ -365,7 +382,7 @@ export default function RoomView({ name }: { name: string }) {
     save: (...args) => void latestActions.current.save(...args),
     info: (message) => latestActions.current.info(message),
     votes: (message) => latestActions.current.votes(message),
-    vote: (...args) => void latestActions.current.vote(...args),
+    vote: (...args) => latestActions.current.vote(...args),
     closePoll: (message) => void latestActions.current.closePoll(message),
     jump: (id) => void latestActions.current.jump(id),
     profile: (username) => latestActions.current.profile(username),
@@ -446,7 +463,11 @@ export default function RoomView({ name }: { name: string }) {
     ? '\u00a0'
     : other
       ? [
-          other.username !== GONE && (online > 1 ? 'Online' : 'Not online'),
+          // Before the first message, and after blocking, neither of the two can see it.
+          other.username !== GONE &&
+            messages.length > 0 &&
+            !room.blocked &&
+            (online > 1 ? 'Online' : 'Not online'),
           other.status,
         ]
           .filter(Boolean)
@@ -454,8 +475,8 @@ export default function RoomView({ name }: { name: string }) {
       : room.description ||
         `${room.members.length} ${room.members.length === 1 ? 'member' : 'members'}`;
 
-  if (r.error && r.error.status >= 400) {
-    return <NoRoom name={name} problem={r.error} onRetry={r.tryAgain} />;
+  if (r.closed) {
+    return <NoRoom name={name} problem={r.error!} onRetry={r.tryAgain} />;
   }
 
   const headerButton = (Icon: LucideIcon, text: string, which: PanelName) => (
@@ -543,6 +564,19 @@ export default function RoomView({ name }: { name: string }) {
           </p>
         )}
 
+        {connected && r.loaded && r.error && (
+          <p role="alert" className="bg-field px-5 py-1.5 text-sm font-medium">
+            {sentence(r.error.message)}{' '}
+            <button className="link" onClick={r.tryAgain}>
+              Try again
+            </button>
+          </p>
+        )}
+        {/* Read aloud: only what comes in now, not the history. */}
+        <p role="log" className="sr-only">
+          {r.heard && `${r.heard.name}: ${preview(r.heard)}`}
+        </p>
+
         <div className="relative min-h-0 flex-1">
           <div
             ref={scroller}
@@ -557,9 +591,9 @@ export default function RoomView({ name }: { name: string }) {
               ref={content}
               className="flex min-h-full flex-col justify-end px-3 py-3 sm:px-5"
             >
-              {r.error ? (
+              {r.error && !r.loaded ? (
                 <div role="alert" className="m-auto text-center">
-                  <p className="mb-3">{r.error.message}</p>
+                  <p className="mb-3">{sentence(r.error.message)}</p>
                   <button className="button" onClick={r.tryAgain}>
                     Try again
                   </button>
@@ -570,7 +604,11 @@ export default function RoomView({ name }: { name: string }) {
               {r.hasMore && (
                 <button
                   className="button-plain text-soft mx-auto text-sm"
-                  onClick={() => void loadOlder()}
+                  onClick={async () => {
+                    if ((await loadOlder()) === 'failed') {
+                      toast(NOT_LOADED, true);
+                    }
+                  }}
                   disabled={r.busy}
                 >
                   {r.busy ? 'Loading…' : 'Show older messages'}
@@ -589,11 +627,7 @@ export default function RoomView({ name }: { name: string }) {
                   </p>
                 </div>
               )}
-              <ol
-                aria-label="Messages"
-                aria-live="polite"
-                aria-relevant="additions"
-              >
+              <ol aria-label="Messages">
                 {rows.map(({ message, newDay, first, last }) => {
                   const mine = message.sender === me.username;
                   const seen = mine ? seenBy(message, r.readers) : [];
@@ -708,6 +742,10 @@ export default function RoomView({ name }: { name: string }) {
               setReplyTo(null);
               setEditing(null);
             }}
+            onEdited={(message) =>
+              // Not another one they have started to change since.
+              setEditing((old) => (old?._id === message._id ? null : old))
+            }
             onEdit={(message, text) =>
               attempt(() =>
                 call(`/chat/messages/${message._id}`, {
@@ -846,8 +884,21 @@ function NoRoom({
   problem: Problem;
   onRetry: () => void;
 }) {
+  const { call } = useChat();
   const [creating, setCreating] = useState(false);
+  const [refused, setRefused] = useState('');
+  const [busy, setBusy] = useState(false);
   const missing = problem.status === 404;
+  const join = async () => {
+    setBusy(true);
+    try {
+      await call(`/rooms/${name}/join`, { method: 'POST' });
+      onRetry();
+    } catch (error) {
+      setRefused((error as Error).message);
+      setBusy(false);
+    }
+  };
   if (isDirect(name)) {
     return (
       <div className="m-auto flex h-full max-w-md flex-col items-start justify-center p-6">
@@ -857,7 +908,7 @@ function NoRoom({
         <p className="text-soft mt-2" role="alert">
           {missing
             ? 'It was deleted, or it belongs to other people.'
-            : `${problem.message}.`}
+            : sentence(problem.message)}
         </p>
         <Link to="/" className="button mt-6">
           Your chats
@@ -874,7 +925,9 @@ function NoRoom({
       <p className="text-soft mt-2" role="alert">
         {missing
           ? 'The room does not exist, or it is private. For a private room, ask someone who runs it for an invitation.'
-          : `${problem.message}.`}
+          : refused
+            ? sentence(refused)
+            : 'You are not in this room. Join it to read and write here.'}
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
         {missing ? (
@@ -882,8 +935,12 @@ function NoRoom({
             Create #{name}
           </button>
         ) : (
-          <button className="button" onClick={onRetry}>
-            Try again
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => void join()}
+          >
+            {refused ? 'Try again' : 'Join the room'}
           </button>
         )}
         <Link to="/discover" className="button-quiet">

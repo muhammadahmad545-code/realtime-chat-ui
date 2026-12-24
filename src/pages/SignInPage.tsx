@@ -5,7 +5,7 @@ import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
 import { request } from '../lib/api';
 import { preparePicture } from '../lib/picture';
-import { useSession, type SignInReply } from '../lib/session';
+import { pageAfter, useSession, type SignInReply } from '../lib/session';
 import type { Picture } from '../lib/types';
 
 export const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
@@ -14,7 +14,6 @@ export const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
 export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   const { session, notice, recoveryCode, signIn } = useSession();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [picture, setPicture] = useState<Picture | null>(null);
@@ -26,6 +25,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   }, [isNew]);
 
   if (session) {
+    const from = pageAfter(location.state, session.user.username);
     return recoveryCode ? (
       <Navigate to="/welcome" replace state={{ from }} />
     ) : (
@@ -158,7 +158,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
       </p>
       {!isNew && (
         <p className="text-soft mt-2">
-          <Link className="link" to="/recover">
+          <Link className="link" to="/recover" state={location.state}>
             Forgot your password?
           </Link>
         </p>

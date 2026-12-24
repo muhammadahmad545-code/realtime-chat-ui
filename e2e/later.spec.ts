@@ -260,6 +260,10 @@ test('messages disappear, in a room and between two people', async ({
   await panelOf(bob.page)
     .getByLabel('New messages disappear')
     .selectOption('After 7 days');
+  // Going through the list with the arrow keys must not change it yet.
+  await bob.page
+    .getByRole('button', { name: 'Let them disappear after 7 days' })
+    .click();
   const line = 'New messages disappear after 7 days';
   await expect(ann.page.getByText(line)).toBeVisible();
   await say(ann.page, 'Only for a week');
@@ -302,8 +306,12 @@ test('messages disappear, in a room and between two people', async ({
   await openPanel(ann.page, `About #${room}`);
   const choice = ann.page.getByLabel('New messages disappear');
   await choice.selectOption('After one day');
+  await ann.page
+    .getByRole('button', { name: 'Let them disappear after one day' })
+    .click();
   await expect(bob.page.getByText('disappear after one day')).toBeVisible();
   await choice.selectOption('Never');
+  await ann.page.getByRole('button', { name: 'Keep them' }).click();
   await expect(bob.page.getByText('disappear after')).toHaveCount(0);
 });
 

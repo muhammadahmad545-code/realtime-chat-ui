@@ -8,6 +8,7 @@ import {
   fillRoom,
   live,
   makeRoom,
+  member,
   messagesIn,
   openAs,
   person,
@@ -256,7 +257,7 @@ test('long history loads while scrolling and new messages do not pull you down',
   page,
 }) => {
   const { room, send } = await fillRoom(70);
-  await openAs(page, await account('ann'), `/chat/${room}`);
+  await openAs(page, await member(room), `/chat/${room}`);
   const messages = messagesIn(page);
   const exactly = (text: string) => messages.getByText(text, { exact: true });
   await expect(exactly('Message 70')).toBeInViewport();
@@ -300,7 +301,7 @@ test('search and pins lead to an old message and back', async ({ page }) => {
       history.push(url.search);
     }
   });
-  await openAs(page, await account('ann'), `/chat/${room}`);
+  await openAs(page, await member(room), `/chat/${room}`);
   const messages = messagesIn(page);
   await expect(messages.getByText('Hay 111.')).toBeInViewport();
   expect(history).toEqual(['']);
@@ -341,7 +342,7 @@ test('unread messages are counted in the list and the tab title', async ({
   page,
 }) => {
   const [one, two] = await Promise.all([fillRoom(1), fillRoom(0)]);
-  await openAs(page, await account('ann'), `/chat/${one.room}`);
+  await openAs(page, await member(one.room), `/chat/${one.room}`);
   await expect(messagesIn(page).getByText('Message 1')).toBeVisible();
   await enter(page, two.room);
   const link = roomLink(page, one.room);
@@ -369,7 +370,7 @@ test('nothing is lost, doubled or mixed up when the connection drops', async ({
   context,
 }) => {
   const { room, send, owner } = await fillRoom(1);
-  await openAs(page, await account('ann'), `/chat/${room}`);
+  await openAs(page, await member(room), `/chat/${room}`);
   const messages = messagesIn(page);
   await expect(messages.getByText('Message 1')).toBeVisible();
   const wrong = await send('Wrong tim');

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar';
+import Problem from '../components/Problem';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
 import { timeAgo } from '../lib/dates';
@@ -17,7 +18,7 @@ const WHAT = {
 };
 
 export default function InboxPage() {
-  const { inbox, call, loadInbox } = useChat();
+  const { inbox, inboxError, call, loadInbox } = useChat();
   useMinute();
   const { attempt } = useUi();
   const navigate = useNavigate();
@@ -53,7 +54,10 @@ export default function InboxPage() {
   return (
     <Shell title="Inbox">
       <Page title="Inbox">
-        {!inbox && (
+        {!inbox && inboxError && (
+          <Problem text={inboxError} onRetry={loadInbox} />
+        )}
+        {!inbox && !inboxError && (
           <p role="status" className="text-soft">
             Loading…
           </p>

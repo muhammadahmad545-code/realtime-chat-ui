@@ -4,6 +4,7 @@ import {
   actionsFor,
   box,
   enter,
+  joinButton,
   makeRoom,
   messagesIn,
   openAs,
@@ -128,6 +129,7 @@ test('a full room says so', async ({ page }) => {
     page.getByRole('button', { name: `Full: #${room}` }),
   ).toBeDisabled();
   await page.goto(`/chat/${room}`);
+  await joinButton(page).click();
   await expect(page.getByRole('alert')).toContainText('This room is full');
 
   await bob.api('POST', `/rooms/${room}/leave`);
@@ -161,6 +163,7 @@ test('the owner picks admins, mutes, removes and bans', async ({ browser }) => {
     .getByRole('button', { name: new RegExp(cat.username) })
     .click();
   await bob.page.getByLabel(/^Mute/).selectOption({ label: '10 minutes' });
+  await bob.page.getByRole('button', { name: `Mute ${cat.username}` }).click();
   await expect(cat.page.getByText('An admin has muted you')).toBeVisible();
   await expect(box(cat.page)).toHaveCount(0);
   await bob.page.getByRole('button', { name: 'Unmute' }).click();
@@ -177,6 +180,7 @@ test('the owner picks admins, mutes, removes and bans', async ({ browser }) => {
   );
   await expect(roomLink(cat.page, room)).toHaveCount(0);
   await cat.page.goto(`/chat/${room}`);
+  await joinButton(cat.page).click();
   await expect(cat.page.getByRole('alert')).toContainText('You were removed');
 
   await panel.getByRole('button', { name: 'Room', exact: true }).click();
