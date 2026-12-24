@@ -1,17 +1,154 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import '@fontsource-variable/figtree';
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Colours come from real bird eggs: robin blue, deep emu green and a yolk accent. */
+:root {
+  color-scheme: light;
+  --ground: #ffffff;
+  --side: #eef6f6;
+  --raised: #ffffff;
+  --line: #d3e3e3;
+  --field: #e6f0f0;
+  --ink: #10292c;
+  --soft: #4d6669;
+  --brand: #0d5a61;
+  --brand-strong: #0a464c;
+  --on-brand: #ffffff;
+  --robin: #a9dede;
+  --theirs: #e6f0f0;
+  --mine: #0d5a61;
+  --on-mine: #ffffff;
+  --yolk: #ffbf2e;
+  --on-yolk: #2b1d00;
+  --danger: #b3261e;
+  --online: #1f8a4c;
+}
+.dark {
+  color-scheme: dark;
+  --ground: #0e1b1d;
+  --side: #132427;
+  --raised: #1a2f33;
+  --line: #26403f;
+  --field: #1b3236;
+  --ink: #e6f1f1;
+  --soft: #9db6b8;
+  --brand: #8fd3d6;
+  --brand-strong: #b4e4e5;
+  --on-brand: #06282c;
+  --robin: #12555b;
+  --theirs: #1d3539;
+  --mine: #155f66;
+  --on-mine: #ffffff;
+  --yolk: #ffc64a;
+  --danger: #ff9a90;
+  --online: #56cf88;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+@theme inline {
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --color-ground: var(--ground);
+  --color-side: var(--side);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-robin: var(--robin);
+  --color-theirs: var(--theirs);
+  --color-mine: var(--mine);
+  --color-on-mine: var(--on-mine);
+  --color-yolk: var(--yolk);
+  --color-on-yolk: var(--on-yolk);
+  --color-danger: var(--danger);
+  --color-online: var(--online);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-ground text-ink font-sans text-base antialiased;
+    overscroll-behavior: none;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  dialog {
+    margin: auto;
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(4 20 22 / 0.6);
+  }
+}
+
+@layer components {
+  .field {
+    @apply bg-field text-ink placeholder:text-soft min-h-11 w-full rounded-xl border border-transparent px-3.5 py-2.5 text-base outline-none;
+    &:focus-visible {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 1px var(--brand);
+    }
+  }
+  .button {
+    @apply bg-brand text-on-brand hover:bg-brand-strong inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:opacity-60;
+  }
+  .button-plain {
+    @apply text-ink hover:bg-field inline-flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium transition-colors disabled:opacity-60;
+  }
+  .icon-button {
+    @apply text-soft hover:bg-field hover:text-ink grid size-11 shrink-0 place-items-center rounded-xl transition-colors disabled:opacity-40;
+  }
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+.typing-dot {
+  animation: typing 1.2s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* The emoji panel in our own colours. */
+.EmojiPickerReact.EmojiPickerReact {
+  --epr-bg-color: var(--raised);
+  --epr-category-label-bg-color: var(--raised);
+  --epr-text-color: var(--soft);
+  --epr-hover-bg-color: var(--field);
+  --epr-focus-bg-color: var(--robin);
+  --epr-highlight-color: var(--brand);
+  --epr-search-input-bg-color: var(--field);
+  --epr-search-input-bg-color-active: var(--field);
+  --epr-search-input-text-color: var(--ink);
+  --epr-picker-border-color: var(--line);
+  font-family: inherit;
+  box-shadow: 0 8px 28px rgb(4 20 22 / 0.22);
 }

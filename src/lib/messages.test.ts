@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import {
+  catchUp,
+  listNames,
+  mergeMessages,
+  seenBy,
+  splitLinks,
+  toRoomName,
+  toRows,
+} from './messages';
+import type { Message } from './types';
+
+const message = (id: number, values: Partial<Message> = {}): Message => ({
+  _id: String(id).padStart(4, '0'),
+  room: 'r',
+  sender: 'ann',
+  avatar: null,
+  content: `${id}`,
+  image: null,
+  clientId: null,
+  createdAt: new Date(2026, 0, 5, 12, id).toISOString(),
+  ...values,
+});
+const ids = (list: Message[]) => list.map((m) => Number(m._id));
+
+describe('message lists', () => {
+  it('merges without doubles, oldest first', () => {
+    const a = [message(1), message(3)];
+    expect(ids(mergeMessages(a, [message(2), message(3)]))).toEqual([1, 2, 3]);
+  });
+
+  it('adds what was missed while offline', () => {
+    const result = catchUp(
+      [message(1), message(2)],
+      [message(2), message(3)],
+      true,
+    );
+    expect(ids(result.messages)).toEqual([1, 2, 3]);
+    expect(result.replaced).toBe(false);
+  });
+
+  it('starts again instead of hiding a gap', () => {
+    const result = catchUp([message(1)], [message(8), message(9)], true);
+    expect(ids(result.messages)).toEqual([8, 9]);
+    expect(result.replaced).toBe(true);
+  });
+});
+
+describe('rows', () => {
+  it('groups messages in a row from one person within five minutes', () => {
+    const rows = toRows([
+      message(1),
+      message(2),
+      message(3, { sender: 'bob' }),
+      message(20, { sender: 'bob' }),
+    ]);
+    expect(rows.map((r) => [r.first, r.last])).toEqual([
+      [true, false],
+      [false, true],
+      [true, true],
+      [true, true],
+    ]);
+  });
+
+  it('starts a new group and a heading at midnight', () => {
+    const at = (day: number, h: number, m: number) =>
+      new Date(2026, 0, day, h, m).toISOString();
+    const rows = toRows([
+      message(1, { createdAt: at(5, 23, 59) }),
+      message(2, { createdAt: at(6, 0, 1) }),
+    ]);
+    expect(rows.map((r) => [r.newDay, r.first])).toEqual([
+      [true, true],
+      [true, true],
+    ]);
+  });
+});
+
+describe('seen', () => {
+  it('lists people who read this far, without the sender', () => {
+    const readers = { ann: '0009', bob: '0002', cat: '0001' };
+    expect(seenBy(message(2), readers)).toEqual(['bob']);
+  });
+
+  it('writes names as a sentence', () => {
+    expect(listNames(['Ann'])).toBe('Ann');
+    expect(listNames(['Ann', 'Bob'])).toBe('Ann and Bob');
+    expect(listNames(['Ann', 'Bob', 'Cat'])).toBe('Ann, Bob and Cat');
+    expect(listNames(['Ann', 'Bob', 'Cat', 'Dan'])).toBe(
+      'Ann, Bob and 2 others',
+    );
+  });
+});
+
+describe('room names', () => {
+  it.each([
+    ['Book Club!', 'book-club'],
+    ['  --x--  ', 'x'],
+    ['a'.repeat(40), 'a'.repeat(30)],
+    [`${'a'.repeat(29)} b`, 'a'.repeat(29)],
+    ['!!!', ''],
+  ])('%s becomes "%s"', (typed, name) => {
+    expect(toRoomName(typed)).toBe(name);
+  });
+});
+
+describe('links', () => {
+  const links = (text: string) =>
+    splitLinks(text).flatMap((part) => part.href ?? []);
+
+  it('leaves the full stop out of the link and keeps all the text', () => {
+    const text = 'See https://a.example/x?y=1. Or (https://b.example/z), ok?';
+    expect(links(text)).toEqual([
+      'https://a.example/x?y=1',
+      'https://b.example/z',
+    ]);
+    expect(
+      splitLinks(text)
+        .map((p) => p.text)
+        .join(''),
+    ).toBe(text);
+  });
+
+  it('keeps brackets that belong to the address', () => {
+    const wiki = 'https://en.wikipedia.org/wiki/Nest_(bird)';
+    expect(links(`${wiki} is good`)).toEqual([wiki]);
+  });
+
+  it('never links to code', () => {
+    expect(links('javascript:alert(1) data:text/html,x')).toEqual([]);
+  });
+});

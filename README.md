@@ -1,121 +1,77 @@
-# NestJS Chat UI
+# Nest Chat
 
-A real-time chat application built with React and Socket.io, designed to work with the [nest-chat-api](https://github.com/ahmadrajpoot062/nest-chat-api) backend.
+[![CI](https://github.com/muhammadahmad545-code/nest-chat-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadahmad545-code/nest-chat-ui/actions/workflows/ci.yml)
 
+A real-time group chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [nest-chat-api](https://github.com/muhammadahmad545-code/nest-chat-api) (NestJS and MongoDB).
 
-## Features
+![A chat room with a picture, read receipts and someone typing](docs/screenshots/chat.png)
 
-- 💬 Real-time messaging using Socket.io
-- 👤 User authentication with JWT
-- 🖼️ Avatar upload and management
-- 🌓 Light/dark mode toggle
-- 🔔 Toast notifications
-- ⌨️ Typing indicators
+| Dark colours | Sign in |
+|---|---|
+| ![The same room in dark colours](docs/screenshots/chat-dark.png) | ![Sign-in page](docs/screenshots/sign-in.png) |
 
-## Prerequisites
+| Phone: a room | Phone: room list |
+|---|---|
+| ![A room on a phone](docs/screenshots/phone-chat.png) | ![The room list on a phone](docs/screenshots/phone-rooms.png) |
 
-Before you begin, ensure you have the following installed:
-- [Node.js](https://nodejs.org/) (v14 or later)
-- [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
-- [Git](https://git-scm.com/)
+The people and messages in the screenshots are samples. The app itself starts empty.
 
-## Installation
+## What it does
 
-### 1. Clone both repositories
+- **Accounts**: sign up with an optional picture, sign in, change or remove the picture later. Others see a new picture right away.
+- **Rooms**: find a room or create one by typing its name. The list shows the last message, people online and unread messages, live.
+- **Messages**: text, emoji, links and pictures. Older messages load as you scroll up. Right-to-left languages such as Urdu are shown correctly.
+- **Live details**: who is online, who is typing, and who has seen your message.
+- **Bad connections**: a message that could not be sent stays in place with "Try again", and is never sent twice. After a reconnect, anything you missed is loaded.
+- **Comfort**: light and dark colours, half-written messages are kept while you look at another room, and unread messages are counted in the tab title.
 
-```bash
-# Clone the backend repository
-git clone https://github.com/ahmadrajpoot062/nest-chat-api.git
+Rooms are open to everyone with an account; there are no private messages.
 
-# Clone the frontend repository
-git clone https://github.com/ahmadrajpoot062/nest-chat-ui.git
-```
+## Run it
 
-### 2. Set up the backend (API)
+You need Node 20.19 or newer. Start the server first, in its own terminal. It uses a temporary in-memory database, so nothing else has to be installed:
 
 ```bash
-# Navigate to the backend directory
+git clone https://github.com/muhammadahmad545-code/nest-chat-api.git
 cd nest-chat-api
-
-# Install dependencies
 npm install
-
-# Start the backend server (runs on port 3000)
-npm run start:dev
+npm run dev:memory
 ```
 
-The backend will be available at http://localhost:3000 with Swagger documentation at http://localhost:3000/api
-
-### 3. Set up the frontend (UI)
+Then the website:
 
 ```bash
-# Navigate to the frontend directory
+git clone https://github.com/muhammadahmad545-code/nest-chat-ui.git
 cd nest-chat-ui
-
-# Install dependencies
 npm install
-
-# Start the frontend development server (will run on port 3001)
-npm start
-
-It will tell that something is running on port 3000. so choose another port to run frontend by pressing yes. Then frontend will run on port 3001
+npm run dev
 ```
 
-> **Note:** The frontend is configured to connect to the backend at http://localhost:3000, so make sure the backend is running before starting the frontend.
+Open http://localhost:3001. To try a conversation, sign up a second person in a private window.
 
-## Usage
+If the server runs somewhere else, copy `.env.example` to `.env` and set `VITE_API_URL`. The server must also allow the website's address with its `CLIENT_URL` setting.
 
-1. Open your browser and go to http://localhost:3001
-2. Register a new account or login with existing credentials
-3. Join a chat room
-4. Start messaging in real-time!
+## How it works
 
-## Project Structure
+- `src/lib/chat.tsx` holds the one live connection, the room list and the messages waiting to be sent.
+- `src/lib/useRoom.ts` joins a room. It starts listening before it loads the history, so nothing sent in between is missed.
+- Each message gets an id in the browser before it is sent. If the answer gets lost, trying again with the same id gives back the saved message instead of a second one.
+- Pictures are made smaller in the browser before upload. This also removes hidden details such as where a photo was taken (animated GIFs are sent unchanged).
+- "Seen" is only reported when the newest message is on screen in the window you are using.
+- Emoji and default pictures are drawn on the device. Nothing is loaded from other websites.
 
-```
-nest-chat-ui
-├── public
-│   ├── favicon.ico
-│   ├── index.html
-│   └── logo192.png
-│   └── logo512.png
-│   └── manifest.json
-│   └── robots.txt
-└── src
-    ├── components
-    │   ├── Avatar
-    │   ├── PrivateRoute
-    ├── context
-    │   └── UserContext.tsx
-    ├── pages
-    │   ├── Chat
-    │   ├── Login
-    │   ├── Register
-    │   └── SelectRoom
-    ├── Services
-    │   └── api.ts
-    ├── theme
-    │   └── Colors.ts
-    ├── App.tsx
-    ├── index.tsx
-    └── reportWebVitals.ts
+The sign-in token is kept in the browser's local storage and lasts 12 hours by default.
+
+## Tests
+
+```bash
+npm test                          # unit tests
+npx playwright install chromium   # once
+npm run e2e                       # browser tests
 ```
 
-## Troubleshooting Common Issues
-
-- **Backend not starting:** Ensure that you have installed all dependencies and that there are no errors in the terminal.
-- **Frontend not connecting to backend:** Check that the backend server is running and that you have the correct URL in your frontend configuration.
-- **Socket.io issues:** Make sure that you have the latest version of Socket.io installed in both frontend and backend projects.
+The browser tests start the real server, which must be in a folder next to this one (or set `API_DIR`). They cover two people chatting, pictures, history, unread counts, a dropped connection, expired sign-ins, a phone screen, and automatic accessibility checks in light and dark. GitHub Actions runs everything on each push.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- Inspired by the need for real-time communication in web applications.
-- Built with passion and dedication to learning and improving development skills.
-
----
-
-
+[MIT](LICENSE)

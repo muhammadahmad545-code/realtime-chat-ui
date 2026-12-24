@@ -1,0 +1,62 @@
+export const API_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:3000'
+).replace(/\/$/, '');
+
+export const imageUrl = (id: string) => `${API_URL}/images/${id}`;
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+interface Options {
+  method?: string;
+  body?: object;
+  token?: string;
+  signal?: AbortSignal;
+}
+
+export async function request<T>(path: string, options: Options = {}) {
+  const { method = 'GET', body, token, signal } = options;
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const isForm = body instanceof FormData;
+  if (body && !isForm) headers['Content-Type'] = 'application/json';
+
+  let response: Response;
+  try {
+    response = await fetch(API_URL + path, {
+      method,
+      headers,
+      signal,
+      body: isForm ? body : body && JSON.stringify(body),
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError('Cannot reach the server. Check your connection.', 0);
+  }
+
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new ApiError(problem(response, data), response.status);
+  return data as T;
+}
+
+function problem(response: Response, data: unknown): string {
+  if (response.status === 413) return 'That picture is too big (3 MB at most).';
+  if (response.status >= 500) {
+    return 'Something went wrong on the server. Please try again.';
+  }
+  const message = (data as { message?: string | string[] } | null)?.message;
+  if (response.status === 429 && !String(message).includes('messages')) {
+    return 'Too many tries. Please wait a few minutes.';
+  }
+  return (
+    (Array.isArray(message) ? message[0] : message) ??
+    'Something went wrong. Please try again.'
+  );
+}

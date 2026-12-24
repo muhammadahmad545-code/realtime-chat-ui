@@ -1,39 +1,37 @@
-import './App.css';
-import LoginPage from "./pages/Login";
-import RegisterPage from "./pages/Register";
-import ChatPage from "./pages/Chat";
-import { ToastContainer } from 'react-toastify';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import PrivateRoute from './components/PrivateRoute';
-import 'react-toastify/dist/ReactToastify.css';
-import './index.css';
-import SelectRoomPage from './pages/SelectRoom';
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ChatProvider } from './lib/chat';
+import { useSession } from './lib/session';
+import ChatPage from './pages/ChatPage';
+import SignInPage from './pages/SignInPage';
 
-function App() {
+export default function App() {
+  const chat = (
+    <NeedsSignIn>
+      <ChatPage />
+    </NeedsSignIn>
+  );
   return (
-    <div className="App">
-      <BrowserRouter>
-        <ToastContainer />
-        <Routes>
-          <Route path="/" element={<Navigate to="/login" />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route
-            path="/select-room"
-            element={<PrivateRoute><SelectRoomPage /></PrivateRoute>}
-          />
-          <Route
-            path="/chat/:room"
-            element={<PrivateRoute><ChatPage /></PrivateRoute>}
-          />
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <Routes>
+      <Route path="/login" element={<SignInPage key="login" />} />
+      <Route path="/register" element={<SignInPage key="new" isNew />} />
+      <Route path="/" element={chat} />
+      <Route path="/chat/:room" element={chat} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
-export default App;
-
-
-
-
+function NeedsSignIn({ children }: { children: ReactNode }) {
+  const { session } = useSession();
+  const { pathname } = useLocation();
+  if (!session) {
+    return <Navigate to="/login" replace state={{ from: pathname }} />;
+  }
+  // The key gives a different person a completely fresh start.
+  return (
+    <ChatProvider key={session.token} session={session}>
+      {children}
+    </ChatProvider>
+  );
+}
