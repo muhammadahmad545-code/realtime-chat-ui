@@ -1,6 +1,6 @@
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import CreateRoomDialog from '../components/CreateRoomDialog';
 import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
@@ -16,13 +16,21 @@ export default function DiscoverPage() {
   const { call, socket, connection } = useChat();
   const { attempt } = useUi();
   const navigate = useNavigate();
-  const [text, setText] = useState('');
+  const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const inAddress = params.get('q') ?? '';
+  const [text, setText] = useState(inAddress);
   const [creating, setCreating] = useState(false);
   const query = useDebounced(text.trim());
   const { data, error, current, reload } = useLoad<FoundRoom[]>(
     `/discover?q=${encodeURIComponent(query)}`,
     { events: ['discover'], merge: keepPlaces },
   );
+  // So going back to this page, or loading it again, shows the same rooms.
+  useEffect(() => {
+    if (query === inAddress) return;
+    setParams(query ? { q: query } : {}, { replace: true, state });
+  }, [query, inAddress, setParams, state]);
   // The server tells only the people who are looking at this page.
   useEffect(() => {
     if (!connection) return;
@@ -38,7 +46,7 @@ export default function DiscoverPage() {
       (await attempt(() =>
         call(`/rooms/${room.name}/join`, { method: 'POST' }),
       ));
-    if (joined) navigate(`/chat/${room.name}`);
+    if (joined) navigate(`/chat/${room.name}`, { state: { came: true } });
     else reload();
   };
 
@@ -116,7 +124,7 @@ export default function DiscoverPage() {
 function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
   const full = !room.joined && room.memberCount >= room.capacity;
   return (
-    <li className="flex items-center gap-4 py-4">
+    <li className="relative flex items-center gap-4 py-4">
       <RoomTile room={room} size={52} />
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-lg leading-snug font-bold">
@@ -137,7 +145,10 @@ function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
         </p>
       </div>
       <button
-        className={room.joined ? 'button-quiet' : 'button'}
+        className={
+          // Your own rooms open with a click anywhere on the row.
+          room.joined ? 'button-quiet whole-row' : 'button'
+        }
         onClick={onOpen}
         disabled={full}
         aria-label={`${room.joined ? 'Open' : full ? 'Full:' : 'Join'} #${room.name}`}

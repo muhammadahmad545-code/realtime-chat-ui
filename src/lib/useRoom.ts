@@ -236,6 +236,34 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
     atNewest,
   ]);
 
+  // Nobody tells the page when a mute runs out.
+  useEffect(() => {
+    if (!room) return;
+    const ends = [room, ...room.members].flatMap(({ mutedUntil }) =>
+      mutedUntil ? [Date.parse(mutedUntil)] : [],
+    );
+    if (!ends.length) return;
+    const timer = setTimeout(
+      () => {
+        const left = (until: string | null) =>
+          until && Date.parse(until) > Date.now() ? until : null;
+        setRoom(
+          (old) =>
+            old && {
+              ...old,
+              mutedUntil: left(old.mutedUntil),
+              members: old.members.map((member) => ({
+                ...member,
+                mutedUntil: left(member.mutedUntil),
+              })),
+            },
+        );
+      },
+      Math.max(0, Math.min(...ends) - Date.now()) + 250,
+    );
+    return () => clearTimeout(timer);
+  }, [room]);
+
   const loadPage = useCallback(
     async (
       query: string,

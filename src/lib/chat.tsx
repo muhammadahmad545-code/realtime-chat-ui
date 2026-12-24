@@ -40,6 +40,11 @@ interface ChatContext {
   inbox: { items: Notice[]; unread: number } | null;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
+  /** Changes in forms that are not saved yet, see useDraft. */
+  forms: Map<string, object>;
+  /** The conversation that was open last, to come back to. */
+  lastChat: string;
+  setLastChat: (room: string) => void;
   call: Call;
   loadRooms: () => void;
   loadInbox: () => void;
@@ -102,6 +107,8 @@ export function ChatProvider({
   const [inbox, setInbox] = useState<ChatContext['inbox']>(null);
   const [outbox, setOutbox] = useState<OutgoingMessage[]>([]);
   const [drafts] = useState(() => new Map<string, string>());
+  const [forms] = useState(() => new Map<string, object>());
+  const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
   const roomsNow = useRef(rooms);
   useEffect(() => {
@@ -422,6 +429,9 @@ export function ChatProvider({
       inbox,
       outbox,
       drafts,
+      forms,
+      lastChat,
+      setLastChat,
       call,
       loadRooms,
       loadInbox,
@@ -441,6 +451,9 @@ export function ChatProvider({
       inbox,
       outbox,
       drafts,
+      forms,
+      lastChat,
+      setLastChat,
       call,
       loadRooms,
       loadInbox,

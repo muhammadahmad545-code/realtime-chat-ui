@@ -16,7 +16,7 @@ export function useOpenDirect() {
           method: 'POST',
           body: { username },
         });
-        navigate(`/chat/${name}`);
+        navigate(`/chat/${name}`, { state: { came: true } });
       }),
     [call, attempt, navigate],
   );

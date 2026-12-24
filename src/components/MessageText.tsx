@@ -5,10 +5,12 @@ export default function MessageText({
   text,
   mentions,
   me,
+  onPerson,
 }: {
   text: string;
   mentions: string[];
   me: string;
+  onPerson: (username: string) => void;
 }) {
   return splitText(text, mentions).map((part, i) =>
     part.href ? (
@@ -22,16 +24,17 @@ export default function MessageText({
         {part.text}
       </a>
     ) : part.mention ? (
-      <span
+      <button
         key={i}
-        className={
+        onClick={() => onPerson(part.mention!)}
+        className={`inline select-text hover:underline ${
           part.mention === me
             ? 'bg-accent text-on-accent rounded px-1 font-semibold'
             : 'font-bold'
-        }
+        }`}
       >
         {part.text}
-      </span>
+      </button>
     ) : (
       part.text
     ),

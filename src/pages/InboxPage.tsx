@@ -6,6 +6,7 @@ import { useChat } from '../lib/chat';
 import { timeAgo } from '../lib/dates';
 import type { Notice } from '../lib/types';
 import { useUi } from '../lib/ui';
+import { useMinute } from '../lib/useMinute';
 
 const WHAT = {
   mention: 'mentioned you in',
@@ -16,6 +17,7 @@ const WHAT = {
 
 export default function InboxPage() {
   const { inbox, call, loadInbox } = useChat();
+  useMinute();
   const { attempt } = useUi();
   const navigate = useNavigate();
   /** What was new when you came in keeps its mark until you leave the page. */
@@ -36,7 +38,7 @@ export default function InboxPage() {
 
   const accept = async ({ room }: Notice) => {
     if (await attempt(() => call(`/rooms/${room}/join`, { method: 'POST' }))) {
-      navigate(`/chat/${room}`);
+      navigate(`/chat/${room}`, { state: { came: true } });
     }
   };
   const decline = async ({ room }: Notice) => {
@@ -82,8 +84,8 @@ export default function InboxPage() {
                       to={`/chat/${notice.room}`}
                       state={
                         notice.type === 'report'
-                          ? { panel: 'about' }
-                          : { jump: notice.messageId }
+                          ? { came: true, panel: 'about' }
+                          : { came: true, jump: notice.messageId }
                       }
                     >
                       #{notice.room}

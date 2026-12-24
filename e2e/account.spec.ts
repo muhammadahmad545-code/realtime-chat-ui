@@ -38,7 +38,7 @@ test('from the start page to an account, out and in again', async ({
   await passWelcome(page);
   await expect(page).toHaveURL('/discover');
 
-  await page.getByRole('link', { name: 'You' }).click();
+  await page.getByRole('link', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('/login');
 
@@ -104,7 +104,7 @@ test('the recovery code sets a new password once', async ({ page }) => {
   expect(await passWelcome(page)).not.toBe(ann.code);
   await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'You' }).click();
+  await page.getByRole('link', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await recover(ann.code);
   await expect(page.getByRole('alert')).toBeVisible();
@@ -220,7 +220,7 @@ test('a picture can be added while signing up', async ({ page }) => {
   await page.goto('/register');
   await signUp(page, unique('ann'), await drawPng(page, 900, 500));
   await expect(
-    page.getByRole('link', { name: 'You' }).locator('img'),
+    page.getByRole('link', { name: 'You', exact: true }).locator('img'),
   ).toHaveJSProperty('naturalWidth', 256);
 });
 

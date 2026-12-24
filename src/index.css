@@ -138,6 +138,11 @@
   .button-plain {
     @apply text-ink hover:bg-field inline-flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium transition-colors disabled:opacity-60;
   }
+  /* A button for its whole row. It must not shrink when pressed: a scaled button keeps
+     the ::after to itself, and the click on the row gets lost. */
+  .whole-row {
+    @apply active:scale-none after:absolute after:inset-0;
+  }
   .icon-button {
     @apply text-soft hover:bg-field hover:text-ink grid size-11 shrink-0 place-items-center rounded-xl transition-colors disabled:opacity-40;
     &[aria-pressed='true'] {

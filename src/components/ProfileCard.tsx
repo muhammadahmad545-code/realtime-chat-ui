@@ -1,7 +1,7 @@
 import { Ban, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
-import { clockTime, longDate } from '../lib/dates';
+import { longDate, untilTime } from '../lib/dates';
 import { useBlock, useOpenDirect } from '../lib/direct';
 import { titleOf } from '../lib/messages';
 import type { Profile, RoomDetails } from '../lib/types';
@@ -198,7 +198,7 @@ function Manage({
       <h3 className="mb-1 font-bold">In #{room.name}</h3>
       {mutedUntil ? (
         <div className="flex items-center justify-between gap-2 py-1">
-          <span>Muted until {clockTime(mutedUntil)}</span>
+          <span>Muted until {untilTime(mutedUntil)}</span>
           <button
             className="button-quiet"
             onClick={() =>

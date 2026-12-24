@@ -107,9 +107,13 @@ export default memo(function MessageItem(props: Props) {
         className={`flex max-w-[min(84%,36rem)] min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}
       >
         {first && !mine && (
-          <span className="mb-1 max-w-full truncate text-sm font-semibold">
+          <button
+            className="mb-1 max-w-full truncate text-sm font-semibold enabled:hover:underline"
+            onClick={() => actions.profile(sender)}
+            disabled={sender === '[deleted]'}
+          >
             {message.name}
-          </span>
+          </button>
         )}
         <div
           className={`flex max-w-full items-center gap-0.5 ${mine ? 'flex-row-reverse' : ''}`}
@@ -151,6 +155,7 @@ export default memo(function MessageItem(props: Props) {
                     text={content}
                     mentions={message.mentions}
                     me={me}
+                    onPerson={actions.profile}
                   />
                 </p>
               )}

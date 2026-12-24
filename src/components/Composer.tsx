@@ -105,7 +105,10 @@ export default function Composer({
         event instanceof KeyboardEvent
           ? event.key === 'Escape'
           : !panel.current?.contains(event.target as Node);
-      if (outside) setEmoji(false);
+      if (!outside) return;
+      // Escape closes one thing at a time.
+      if (event instanceof KeyboardEvent) event.preventDefault();
+      setEmoji(false);
     };
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
@@ -214,7 +217,10 @@ export default function Composer({
         return;
       }
     }
-    if (key === 'Escape' && (editing || replyTo)) onCancel();
+    if (key === 'Escape' && (editing || replyTo)) {
+      event.preventDefault();
+      onCancel();
+    }
     if (key === 'ArrowUp' && !text && !editing) {
       event.preventDefault();
       onEditLast();

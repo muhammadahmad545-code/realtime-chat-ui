@@ -22,6 +22,8 @@ export default function Dialog({
   style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  /** Selecting text and letting go outside the dialog is not a click outside. */
+  const pressedOutside = useRef(false);
   // Closed before it leaves the page, or the browser does not give focus back.
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -48,10 +50,15 @@ export default function Dialog({
         event.preventDefault();
         onClose();
       }}
-      // A click on the dialog itself is a click on the dark area around the content.
+      // The dialog itself is the dark area around the content.
+      onPointerDown={(event) => {
+        pressedOutside.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
         event.stopPropagation();
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        if (pressedOutside.current) onClose();
+        pressedOutside.current = false;
       }}
       className={
         look === 'bare'

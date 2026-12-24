@@ -12,6 +12,7 @@ import Dialog from '../components/Dialog';
 import PasswordField from '../components/PasswordField';
 import Problem from '../components/Problem';
 import RecoveryCode from '../components/RecoveryCode';
+import SaveBar from '../components/SaveBar';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
 import { longDate, timeAgo } from '../lib/dates';
@@ -27,29 +28,38 @@ import { useSession } from '../lib/session';
 import { useTheme, type Theme } from '../lib/theme';
 import type { Profile, User } from '../lib/types';
 import { useUi } from '../lib/ui';
+import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
 
 export default function SettingsPage() {
-  const { me } = useChat();
+  const { outbox } = useChat();
   const { signOut } = useSession();
+  const { confirm } = useUi();
+  const leave = async () => {
+    const waiting = outbox.filter((item) => !item.sent).length;
+    const yes =
+      !waiting ||
+      (await confirm({
+        title: 'Sign out now?',
+        text: `${waiting === 1 ? 'One message has' : `${waiting} messages have`} not been sent yet and would be lost.`,
+        action: 'Sign out',
+        danger: true,
+      }));
+    if (yes) signOut({ tellServer: true });
+  };
   return (
     <Shell title="Settings">
       <Page
         title="You"
         action={
-          <button
-            className="button-quiet"
-            onClick={() => signOut({ tellServer: true })}
-          >
+          <button className="button-quiet" onClick={() => void leave()}>
             <LogOut size={18} aria-hidden="true" /> Sign out
           </button>
         }
       >
         <div className="divide-line divide-y">
           <Section title="Profile" text="Everyone who can see you sees this.">
-            {/* Starts again when the profile was changed on another device, so saving
-                never puts old values back. */}
-            <ProfileForm key={JSON.stringify([me.name, me.status, me.bio])} />
+            <ProfileForm />
           </Section>
           <Section title="Look">
             <ThemeChoice />
@@ -120,16 +130,19 @@ function ProfileForm() {
   const { me, call } = useChat();
   const { setUser } = useSession();
   const { attempt } = useUi();
-  // An empty field means "use my username".
-  const [name, setName] = useState(me.name === me.username ? '' : me.name);
-  const [status, setStatus] = useState(me.status);
-  const [bio, setBio] = useState(me.bio);
+  const { values, changed, change, reset } = useDraft('profile', {
+    // An empty field means "use my username".
+    name: me.name === me.username ? '' : me.name,
+    status: me.status,
+    bio: me.bio,
+  });
   const [busy, setBusy] = useState(false);
 
   const run = async (action: () => Promise<Profile>, done: string) => {
     setBusy(true);
-    await attempt(async () => setUser(await action()), done);
+    const worked = await attempt(async () => setUser(await action()), done);
     setBusy(false);
+    return worked;
   };
   const choose = (file: File) =>
     run(async () => {
@@ -139,16 +152,17 @@ function ProfileForm() {
       form.append('image', picture.blob, 'avatar');
       return call<Profile>('/users/me/avatar', { method: 'PUT', body: form });
     }, 'Picture changed');
-  const save = (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    void run(
+    const saved = await run(
       () =>
         call<Profile>('/users/me', {
           method: 'PATCH',
-          body: { name, status, bio },
+          body: values,
         }),
       'Profile saved',
     );
+    if (saved) reset();
   };
 
   return (
@@ -197,8 +211,8 @@ function ProfileForm() {
         <input
           id="name"
           className="field"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
+          value={values.name}
+          onChange={(event) => change({ name: event.target.value })}
           placeholder={me.username}
           maxLength={40}
           autoComplete="nickname"
@@ -211,8 +225,8 @@ function ProfileForm() {
         <input
           id="status"
           className="field"
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
+          value={values.status}
+          onChange={(event) => change({ status: event.target.value })}
           placeholder="What are you up to?"
           maxLength={60}
           autoComplete="off"
@@ -226,14 +240,17 @@ function ProfileForm() {
           id="bio"
           className="field"
           rows={3}
-          value={bio}
-          onChange={(event) => setBio(event.target.value)}
+          value={values.bio}
+          onChange={(event) => change({ bio: event.target.value })}
           maxLength={200}
         />
       </div>
-      <button className="button" disabled={busy}>
-        Save profile
-      </button>
+      <SaveBar
+        text="Save profile"
+        changed={changed}
+        busy={busy}
+        onUndo={reset}
+      />
     </form>
   );
 }
@@ -471,6 +488,16 @@ function NewRecoveryCode() {
   const { me, call } = useChat();
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState('');
+  const { confirm } = useUi();
+  const closeCode = async () => {
+    const yes = await confirm({
+      title: 'Did you save the code?',
+      text: 'The old code no longer works, and this one is not shown again.',
+      action: 'Yes, I saved it',
+      cancel: 'Go back',
+    });
+    if (yes) setCode('');
+  };
   return (
     <>
       <button className="button-quiet" onClick={() => setAsking(true)}>
@@ -493,7 +520,7 @@ function NewRecoveryCode() {
         />
       )}
       {code && (
-        <Dialog title="Your new recovery code" onClose={() => setCode('')}>
+        <Dialog title="Your new recovery code" onClose={() => void closeCode()}>
           <p className="text-soft mb-4">Save it now. It is not shown again.</p>
           <RecoveryCode code={code} username={me.username} />
         </Dialog>

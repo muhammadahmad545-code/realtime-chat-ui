@@ -16,11 +16,10 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
-import { clockTime, dayName } from '../lib/dates';
+import { dayName, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import { GONE, isDirect, listNames, seenBy, toRows } from '../lib/messages';
 import type { Message, User } from '../lib/types';
@@ -35,6 +34,7 @@ import ProfileCard from './ProfileCard';
 import ReportDialog from './ReportDialog';
 import RoomPanel, { type PanelName } from './RoomPanel';
 import RoomTile from './RoomTile';
+import { useMinute } from '../lib/useMinute';
 
 const NEAR_BOTTOM_PX = 80;
 const FOUND_MS = 2000;
@@ -48,14 +48,13 @@ const toQuote = (message: Message) => ({
   deleted: false,
 });
 
+/** The panel is a column next to the messages then, else it covers them. */
 const isWide = () => matchMedia('(min-width: 80rem)').matches;
-const onResize = (change: () => void) => {
-  window.addEventListener('resize', change);
-  return () => window.removeEventListener('resize', change);
-};
 
 /** Kept in the browser's history, so the back button of a phone closes the panel. */
 interface RoomState {
+  /** Opened from another page of the app, so there is something to go back to. */
+  came?: boolean;
   panel?: PanelName | null;
   /** Opening the panel added a step to go back over. */
   pushed?: boolean;
@@ -66,6 +65,7 @@ interface RoomState {
 export default function RoomView({ name }: { name: string }) {
   const chat = useChat();
   const { me, connected, socket, call, outbox, setReading } = chat;
+  useMinute();
   const { confirm, attempt } = useUi();
   const navigate = useNavigate();
   const stick = useRef(true);
@@ -74,18 +74,15 @@ export default function RoomView({ name }: { name: string }) {
 
   const { state } = useLocation() as { state: RoomState | null };
   const direct = isDirect(name);
-  // On a wide screen the panel is a column next to the messages, else it covers them.
-  const wide = useSyncExternalStore(onResize, isWide);
-  const usual = wide ? (direct ? 'about' : 'people') : null;
-  const panel = state?.panel === undefined ? usual : state.panel;
+  const panel = state?.panel ?? null;
   const setPanel = (next: PanelName | null) => {
-    if (!wide && !next && state?.pushed) navigate(-1);
-    else if (wide || !next || panel) {
+    if (!next && state?.pushed) navigate(-1);
+    else {
       navigate('.', {
-        replace: true,
-        state: { panel: next, pushed: !!next && state?.pushed },
+        replace: !!panel || !next,
+        state: { ...state, panel: next, pushed: !panel || state?.pushed },
       });
-    } else navigate('.', { state: { panel: next, pushed: true } });
+    }
   };
   const [atBottom, setAtBottom] = useState(true);
   /** The newest message when you scrolled away from the bottom. */
@@ -96,6 +93,10 @@ export default function RoomView({ name }: { name: string }) {
   const [person, setPerson] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const [found, setFound] = useState('');
+  /** Kept while the panel is closed, to look at the next result. */
+  const [searched, setSearched] = useState('');
+  const header = useRef<HTMLElement>(null);
+  const side = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
@@ -307,9 +308,51 @@ export default function RoomView({ name }: { name: string }) {
     const id = wanted.current;
     wanted.current = undefined;
     // Only this once, not again after reloading the page.
-    navigate('.', { replace: true, state: { panel: state?.panel } });
+    navigate('.', { replace: true, state: { ...state, jump: null } });
     actions.jump(id);
-  }, [r.loaded, state?.panel, navigate, actions]);
+  }, [r.loaded, state, navigate, actions]);
+
+  // A click anywhere else, or Escape, closes the panel.
+  const closePanel = useRef(() => {});
+  useEffect(() => {
+    closePanel.current = () => setPanel(null);
+  });
+  useEffect(() => {
+    if (!panel) return;
+    let outside = false;
+    const press = (event: PointerEvent) => {
+      const path = event.composedPath();
+      // The buttons in the header switch between the parts of the panel.
+      outside = ![side, header].some((part) => path.includes(part.current!));
+    };
+    const click = (event: MouseEvent) => {
+      const selecting = getSelection()?.isCollapsed === false;
+      // A link already leads somewhere else.
+      const link = event
+        .composedPath()
+        .some((part) => part instanceof HTMLAnchorElement);
+      if (outside && !selecting && !link) closePanel.current();
+      outside = false;
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const { target } = event;
+      // The browser empties a search box first.
+      const clears =
+        target instanceof HTMLInputElement &&
+        target.type === 'search' &&
+        target.value;
+      if (!clears) closePanel.current();
+    };
+    window.addEventListener('pointerdown', press);
+    window.addEventListener('click', click);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('pointerdown', press);
+      window.removeEventListener('click', click);
+      window.removeEventListener('keydown', key);
+    };
+  }, [panel]);
 
   const nameOf = (username: string) =>
     room?.members.find((m) => m.user.username === username)?.user.name ??
@@ -364,11 +407,21 @@ export default function RoomView({ name }: { name: string }) {
         aria-label={direct ? `Conversation with ${title}` : `Room ${name}`}
         className="flex min-w-0 flex-1 flex-col"
       >
-        <header className="border-line flex items-center gap-1 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-4">
+        <header
+          ref={header}
+          className="border-line flex items-center gap-1 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-4"
+        >
           <Link
             to="/"
+            replace
             className="icon-button md:hidden"
-            aria-label="Your chats"
+            aria-label={state?.came ? 'Back' : 'Your chats'}
+            // Really back, so the phone's own back button does not lead in here again.
+            onClick={(event) => {
+              if (!state?.came) return;
+              event.preventDefault();
+              navigate(state.pushed ? -2 : -1);
+            }}
           >
             <ArrowLeft size={22} />
           </Link>
@@ -559,7 +612,7 @@ export default function RoomView({ name }: { name: string }) {
           <CannotWrite person={other} />
         ) : muted ? (
           <p className="bg-field text-soft m-3 rounded-2xl px-4 py-3 text-center sm:mx-5">
-            An admin has muted you until {clockTime(room!.mutedUntil!)}. You can
+            An admin has muted you until {untilTime(room!.mutedUntil!)}. You can
             still read.
           </p>
         ) : (
@@ -594,17 +647,19 @@ export default function RoomView({ name }: { name: string }) {
 
       {panel && room && (
         <RoomPanel
-          key={panel}
+          ref={side}
           panel={panel}
           room={room}
           me={me.username}
           onPanel={setPanel}
           onClose={() => setPanel(null)}
           onJump={(id) => {
-            if (!wide) setPanel(null);
+            if (!isWide()) setPanel(null);
             void jump(id);
           }}
           onPerson={setPerson}
+          searched={searched}
+          onSearch={setSearched}
         />
       )}
       {person && (
@@ -715,6 +770,9 @@ function NoRoom({
         )}
         <Link to="/discover" className="button-quiet">
           Find other rooms
+        </Link>
+        <Link to="/" replace className="button-quiet md:hidden">
+          Your chats
         </Link>
       </div>
       {creating && (

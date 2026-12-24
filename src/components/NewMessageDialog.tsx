@@ -17,7 +17,7 @@ export default function NewMessageDialog({ onClose }: { onClose: () => void }) {
             ) : (
               <button
                 // The whole row can be pressed.
-                className="button-quiet px-3 text-sm after:absolute after:inset-0"
+                className="button-quiet px-3 text-sm whole-row"
                 aria-label={`Message ${user.name}`}
                 onClick={async () => {
                   if (await openDirect(user.username)) onClose();

@@ -6,9 +6,21 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
+import { titleOf } from '../lib/messages';
+import { useSideBySide } from '../lib/useMedia';
 import Avatar from './Avatar';
+
+const YOUR_CHATS = 'your chats';
+
+/** Where "Chats" leads: next to the list, the conversation you had open is still there. */
+function useChatsPath() {
+  const { rooms, lastChat } = useChat();
+  const sideBySide = useSideBySide();
+  const known = rooms?.some((room) => room.name === lastChat);
+  return sideBySide && known ? `/chat/${lastChat}` : '/';
+}
 
 /** The four parts of the app: on the left, or on a phone along the bottom. */
 export default function Shell({
@@ -22,7 +34,11 @@ export default function Shell({
   hideNavOnPhone?: boolean;
 }) {
   const { me, rooms, inbox } = useChat();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation() as {
+    pathname: string;
+    state: CameFrom | null;
+  };
+  const chats = useChatsPath();
   const unread =
     rooms?.reduce(
       (sum, room) =>
@@ -40,20 +56,30 @@ export default function Shell({
   }, [title, unread]);
 
   const inChats = pathname === '/' || pathname.startsWith('/chat');
+  const open = rooms?.find((room) => pathname === `/chat/${room.name}`);
+  const here =
+    { '/discover': 'Discover', '/inbox': 'Inbox', '/settings': 'your profile' }[
+      pathname
+    ] ?? (open ? titleOf(open) : YOUR_CHATS);
+  /** Tells the next page what to go back to. Pressing the page you are on changes nothing. */
+  const link = (to: string) =>
+    pathname === to
+      ? { to, replace: true, state }
+      : { to, state: { back: here } };
   const item = (
     to: string,
     Icon: LucideIcon,
     text: string,
     count = 0,
-    active?: boolean,
+    inside?: boolean,
   ) => (
     <NavLink
-      to={to}
+      {...(inside ? { to } : link(to))}
       end
-      aria-current={active ? 'page' : undefined}
+      aria-current={inside ? 'page' : undefined}
       className={({ isActive }) =>
         `relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors md:w-full md:flex-none md:py-2 ${
-          (active ?? isActive)
+          (inside ?? isActive)
             ? 'bg-white/14 text-white'
             : 'text-on-deep/75 hover:bg-white/8 hover:text-white'
         }`
@@ -76,16 +102,18 @@ export default function Shell({
         aria-label="Main"
         className={`bg-deep flex shrink-0 gap-1 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-22 md:flex-col md:px-2 md:py-4 ${hideNavOnPhone ? 'max-md:hidden' : ''}`}
       >
-        <img
-          src="/icon.svg"
-          alt=""
-          className="mx-auto mb-4 size-10 max-md:hidden"
-        />
-        {item('/', MessagesSquare, 'Chats', unread, inChats)}
+        <Link
+          to={chats}
+          aria-label="Realtime Chat"
+          className="mx-auto mb-4 rounded-xl max-md:hidden"
+        >
+          <img src="/icon.svg" alt="" className="size-10" />
+        </Link>
+        {item(chats, MessagesSquare, 'Chats', unread, inChats)}
         {item('/discover', Compass, 'Discover')}
         {item('/inbox', Bell, 'Inbox', notices)}
         <NavLink
-          to="/settings"
+          {...link('/settings')}
           className={({ isActive }) =>
             `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors md:mt-auto md:w-full md:flex-none md:py-2 ${
               isActive
@@ -103,7 +131,7 @@ export default function Shell({
   );
 }
 
-/** Given to a page that was opened from inside another one: what to go back to. */
+/** What the page before this one was called. */
 export interface CameFrom {
   back?: string;
 }
@@ -120,17 +148,25 @@ export function Page({
 }) {
   const { state } = useLocation() as { state: CameFrom | null };
   const navigate = useNavigate();
+  const chats = useChatsPath();
+  const back = (
+    <>
+      <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />
+      <span className="truncate">Back to {state?.back ?? YOUR_CHATS}</span>
+    </>
+  );
+  const look = 'button-plain -ml-3 mb-3 max-w-full';
   return (
     <main className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12 sm:px-8 sm:pt-10">
-        {state?.back && (
-          <button
-            className="button-plain -ml-3 mb-3 max-w-full"
-            onClick={() => navigate(-1)}
-          >
-            <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />
-            <span className="truncate">Back to {state.back}</span>
+        {state?.back ? (
+          <button className={look} onClick={() => navigate(-1)}>
+            {back}
           </button>
+        ) : (
+          <Link to={chats} className={look}>
+            {back}
+          </Link>
         )}
         <div className="mb-5 flex items-center justify-between gap-3">
           <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>

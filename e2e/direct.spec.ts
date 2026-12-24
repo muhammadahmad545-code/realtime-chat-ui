@@ -206,10 +206,6 @@ test('from the people of a room to your profile and back', async ({ page }) => {
   await openAs(page, ann, `/chat/${room}`);
   await live(page);
   const panel = page.getByRole('complementary', { name: 'Room details' });
-  // A column on a wide window; on a smaller one it would cover the messages.
-  await expect(panel).toBeVisible();
-  await page.setViewportSize({ width: 1000, height: 800 });
-  await expect(panel).toHaveCount(0);
   await openPanel(page, /^People, /);
   await panel.getByRole('button', { name: /\(you\)/ }).click();
   await page.getByRole('link', { name: 'Edit your profile' }).click();
@@ -219,14 +215,15 @@ test('from the people of a room to your profile and back', async ({ page }) => {
   await page.getByRole('button', { name: `Back to #${room}` }).click();
   await expect(page).toHaveURL(`/chat/${room}`);
   await expect(panel).toContainText('Ann of Cleves');
-  // From the menu there is nothing to go back to.
+  // The same from the menu.
   await page.getByRole('button', { name: 'Close details' }).click();
   await expect(panel).toHaveCount(0);
   await page.getByRole('link', { name: 'You', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'You', exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Back/ })).toHaveCount(0);
+  await page.getByRole('button', { name: `Back to #${room}` }).click();
+  await expect(page).toHaveURL(`/chat/${room}`);
 });
 
 test('a report about the only owner is in the inbox, and leads to it', async ({

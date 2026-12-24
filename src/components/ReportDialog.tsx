@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useChat } from '../lib/chat';
 import { listNames } from '../lib/messages';
 import type { Message, RoomDetails } from '../lib/types';
-import { useUi } from '../lib/ui';
+import { useSafeClose, useUi } from '../lib/ui';
 import Dialog from './Dialog';
 
 export default function ReportDialog({
@@ -18,6 +18,7 @@ export default function ReportDialog({
   const { attempt } = useUi();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const close = useSafeClose(!!reason.trim(), onClose);
 
   const others = room.members.filter(
     ({ user, role }) =>
@@ -42,7 +43,7 @@ export default function ReportDialog({
   };
 
   return (
-    <Dialog title="Report this message" onClose={onClose}>
+    <Dialog title="Report this message" onClose={() => void close()}>
       <form onSubmit={submit}>
         <p className="text-soft mb-4">
           {others.length > 0

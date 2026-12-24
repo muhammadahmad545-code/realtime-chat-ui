@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useChat } from '../lib/chat';
-import { clockTime, dayName, timeAgo } from '../lib/dates';
+import { clockTime, dayName, timeAgo, untilTime } from '../lib/dates';
 import { isDirect, titleOf } from '../lib/messages';
 import type { Member, Message, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
@@ -36,6 +36,9 @@ export default function RoomPanel({
   onClose,
   onJump,
   onPerson,
+  searched,
+  onSearch,
+  ref,
 }: {
   panel: PanelName;
   room: RoomDetails;
@@ -44,24 +47,28 @@ export default function RoomPanel({
   onClose: () => void;
   onJump: (id: string) => void;
   onPerson: (username: string) => void;
+  /** The text in the search box. */
+  searched: string;
+  onSearch: (text: string) => void;
+  ref: RefObject<HTMLElement | null>;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  // On a small screen the panel covers the room, so focus moves with it.
+  const [opener] = useState(() => document.activeElement);
+  // Keyboard users go on in the panel, and afterwards where they were.
   useEffect(() => {
-    if (matchMedia('(min-width: 80rem)').matches) return;
-    const opener = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    return () => opener?.focus();
-  }, []);
+    const panel = ref.current!;
+    if (!panel.contains(document.activeElement)) panel.focus();
+    return () => {
+      // Unless they already chose something else.
+      if (document.activeElement !== document.body) return;
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [ref, opener]);
 
   return (
     <aside
       ref={ref}
       tabIndex={-1}
       aria-label={room.person ? 'Conversation details' : 'Room details'}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) onClose();
-      }}
       className="bg-ground border-line fixed inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-88 sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
       <div className="border-line flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 xl:min-h-[4.05rem]">
@@ -83,7 +90,11 @@ export default function RoomPanel({
           <X size={20} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        // Each part starts at its top.
+        key={panel}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
         {panel === 'people' && (
           <People room={room} me={me} onPerson={onPerson} />
         )}
@@ -92,6 +103,8 @@ export default function RoomPanel({
           <SearchMessages
             room={room.name}
             title={titleOf(room)}
+            text={searched}
+            onText={onSearch}
             onJump={onJump}
           />
         )}
@@ -149,7 +162,7 @@ function People({
                   {(mutedUntil || user.status) && (
                     <span className="text-soft block truncate text-sm">
                       {mutedUntil
-                        ? `Muted until ${clockTime(mutedUntil)}`
+                        ? `Muted until ${untilTime(mutedUntil)}`
                         : user.status}
                     </span>
                   )}
@@ -249,13 +262,16 @@ function Pins({
 function SearchMessages({
   room,
   title,
+  text,
+  onText,
   onJump,
 }: {
   room: string;
   title: string;
+  text: string;
+  onText: (text: string) => void;
   onJump: (id: string) => void;
 }) {
-  const [text, setText] = useState('');
   const query = useDebounced(text.trim());
   const { data, error, reload } = useLoad<Message[]>(
     query.length > 1
@@ -275,7 +291,7 @@ function SearchMessages({
           className="field pl-10"
           type="search"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => onText(event.target.value)}
           placeholder={`Search in ${title}`}
           aria-label={`Search in ${title}`}
           maxLength={60}

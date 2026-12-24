@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { toRoomName } from '../lib/messages';
 import type { RoomInfo } from '../lib/types';
+import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 import IconPicker from './IconPicker';
 import VisibilityPicker from './VisibilityPicker';
@@ -30,6 +31,10 @@ export default function CreateRoomDialog({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const name = toRoomName(text);
+  const close = useSafeClose(
+    text !== startName || !!description || !!icon,
+    onClose,
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -53,7 +58,7 @@ export default function CreateRoomDialog({
         },
       });
       onClose();
-      navigate(`/chat/${name}`);
+      navigate(`/chat/${name}`, { state: { came: !onCreated } });
       onCreated?.();
     } catch (problem) {
       setError((problem as Error).message);
@@ -62,7 +67,7 @@ export default function CreateRoomDialog({
   };
 
   return (
-    <Dialog title="Create a room" onClose={onClose}>
+    <Dialog title="Create a room" onClose={() => void close()}>
       <form onSubmit={submit} noValidate className="space-y-5">
         <div>
           <label className="label" htmlFor={`${id}-name`}>

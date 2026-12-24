@@ -57,7 +57,7 @@ test('rooms and chat take turns on a phone', async ({ page }) => {
   await noSidewaysScroll(page);
   await page.getByRole('button', { name: 'Close details' }).tap();
   await expect(panel).toHaveCount(0);
-  await page.getByRole('link', { name: 'Your chats' }).tap();
+  await page.getByRole('link', { name: 'Back', exact: true }).tap();
   await expect(roomLink(page, room)).toBeVisible();
 });
 
@@ -91,6 +91,25 @@ test('direct messages on a phone', async ({ page }) => {
     messagesIn(page).getByText('Hello from my phone'),
   ).toBeInViewport();
   await noSidewaysScroll(page);
-  await page.getByRole('link', { name: 'Your chats' }).tap();
+  await page.getByRole('link', { name: 'Back', exact: true }).tap();
   await expect(roomLink(page, bob.username)).toContainText('Hello from my');
+});
+
+test('the arrow goes back, so the phone does not lead into the room again', async ({
+  page,
+}) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  await openAs(page, ann, '/discover');
+  await page.getByRole('link', { name: 'Chats', exact: true }).tap();
+  await roomLink(page, room).tap();
+  await page.getByRole('link', { name: 'Back', exact: true }).tap();
+  await expect(roomLink(page, room)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/discover');
+
+  // A room that is not there has a way out too.
+  await page.goto('/chat/not-a-room-at-all');
+  await page.getByRole('link', { name: 'Your chats' }).tap();
+  await expect(roomLink(page, room)).toBeVisible();
 });

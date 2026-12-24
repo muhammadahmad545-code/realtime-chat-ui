@@ -13,6 +13,8 @@ interface Question {
   title: string;
   text: string;
   action: string;
+  /** The button that changes nothing. */
+  cancel?: string;
   danger?: boolean;
 }
 interface UiContext {
@@ -85,7 +87,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
               className="button-plain"
               onClick={() => question.answer(false)}
             >
-              Cancel
+              {question.cancel ?? 'Cancel'}
             </button>
             <button
               className={question.danger ? 'button button-danger' : 'button'}
@@ -96,13 +98,24 @@ export function UiProvider({ children }: { children: ReactNode }) {
           </div>
         </Dialog>
       )}
-      <Toast {...message} />
+      <Toast
+        {...message}
+        onClose={() => setMessage({ text: '', isError: false })}
+      />
     </Context.Provider>
   );
 }
 
 /** A popover, because an open dialog covers everything else on the page. */
-function Toast({ text, isError }: { text: string; isError: boolean }) {
+function Toast({
+  text,
+  isError,
+  onClose,
+}: {
+  text: string;
+  isError: boolean;
+  onClose: () => void;
+}) {
   const show = useCallback(
     (element: HTMLDivElement | null) => {
       if (element && text) {
@@ -118,6 +131,11 @@ function Toast({ text, isError }: { text: string; isError: boolean }) {
         <div
           ref={show}
           popover="manual"
+          // It can be in the way, so a click takes it away early.
+          onClick={(event) => {
+            event.stopPropagation();
+            onClose();
+          }}
           className={`toast ${isError ? 'bg-danger text-on-danger' : 'bg-ink text-ground'}`}
         >
           {text}
@@ -147,4 +165,21 @@ export function useCopy() {
     },
     [toast],
   );
+}
+
+/** Closes a dialog, but asks first if something was typed in it. */
+export function useSafeClose(typed: boolean, onClose: () => void) {
+  const { confirm } = useUi();
+  return async () => {
+    const yes =
+      !typed ||
+      (await confirm({
+        title: 'Close without finishing?',
+        text: 'What you typed here is not kept.',
+        action: 'Close anyway',
+        cancel: 'Keep writing',
+        danger: true,
+      }));
+    if (yes) onClose();
+  };
 }

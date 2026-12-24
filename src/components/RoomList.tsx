@@ -10,9 +10,11 @@ import CreateRoomDialog from './CreateRoomDialog';
 import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
 import RoomTile from './RoomTile';
+import { useMinute } from '../lib/useMinute';
 
 export default function RoomList({ current }: { current?: string }) {
   const { me, rooms, roomsError, loadRooms } = useChat();
+  useMinute();
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -122,6 +124,7 @@ export default function RoomList({ current }: { current?: string }) {
                 room={room}
                 me={me.username}
                 open={room.name === current}
+                onOpen={() => setText('')}
               />
             </li>
           ))}
@@ -146,10 +149,12 @@ function RoomLink({
   room,
   me,
   open,
+  onOpen,
 }: {
   room: RoomSummary;
   me: string;
   open: boolean;
+  onOpen: () => void;
 }) {
   const { name, person, lastMessage, unread, mentions, online } = room;
   // A quiet room still counts, but does not shout.
@@ -157,6 +162,8 @@ function RoomLink({
   return (
     <NavLink
       to={`/chat/${name}`}
+      state={{ came: true }}
+      onClick={onOpen}
       className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${
         open ? 'bg-tint' : 'hover:bg-field'
       }`}

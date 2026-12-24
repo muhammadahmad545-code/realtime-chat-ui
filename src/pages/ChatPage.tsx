@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import RoomList from '../components/RoomList';
 import RoomView from '../components/RoomView';
@@ -8,12 +9,16 @@ import { isDirect, titleOf, toRoomName } from '../lib/messages';
 /** Your rooms, and the open one next to them. A phone shows one at a time. */
 export default function ChatPage() {
   const { room } = useParams();
-  const { rooms } = useChat();
+  const { rooms, setLastChat } = useChat();
   const name = room && (isDirect(room) ? room : toRoomName(room));
   const known = rooms?.find((r) => r.name === name);
   const title = known
     ? titleOf(known)
     : name && (isDirect(name) ? 'New message' : `#${name}`);
+
+  useEffect(() => {
+    if (name) setLastChat(name);
+  }, [name, setLastChat]);
 
   if (room && name !== room) {
     return <Navigate to={name ? `/chat/${name}` : '/'} replace />;

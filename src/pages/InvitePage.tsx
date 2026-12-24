@@ -75,6 +75,13 @@ export default function InvitePage() {
             >
               {room.joined ? 'Open the room' : 'Join the room'}
             </button>
+            <Link
+              to="/"
+              replace
+              className="button-plain mt-2 w-full justify-center"
+            >
+              Not now
+            </Link>
           </>
         )}
       </main>

@@ -27,7 +27,9 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Your account**: picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Anything you missed is loaded.
 - **Always current**: rooms, people, reports and lists change on screen as they happen, without reloading.
-- **Comfort**: light and dark colours, half-written messages are kept while you look at another room, and everything works with a keyboard.
+- **Easy to move around**: every page has a way back to where you were. Panels and dialogs close with a click outside or Escape, one at a time.
+- **Nothing typed is lost**: half-written messages, profile changes and room settings are kept while you look at something else, and a dialog asks before it throws text away.
+- **Comfort**: light and dark colours, and everything works with a keyboard.
 
 ### What it does not do
 
@@ -64,6 +66,7 @@ If the server runs somewhere else, copy `.env.example` to `.env` and set `VITE_A
 
 - `src/lib/chat.tsx` holds the one live connection, your rooms, the inbox and the messages waiting to be sent.
 - A conversation between two people is a room for two without an owner, so it works with the same code. `src/lib/useLoad.ts` loads everything else and keeps it current: on live events, after a lost connection, and when you come back to the tab.
+- `src/lib/useDraft.ts` keeps the unsaved changes of a form. The open side panel is part of the browser's history, so the back button of a phone closes it first.
 - `src/lib/useRoom.ts` opens a room. It starts listening before it loads the history, so nothing sent in between is missed.
 - Each message gets an id in the browser before it is sent. If the answer gets lost, sending it again with the same id gives back the saved message instead of a second one.
 - Pictures are made smaller in the browser before upload. This also removes hidden details such as where a photo was taken (animated GIFs are sent unchanged).

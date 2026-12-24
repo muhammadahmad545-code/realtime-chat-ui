@@ -3,11 +3,13 @@ import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
 import type { Notify, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
+import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
 import { CapacityField } from './CreateRoomDialog';
 import IconPicker from './IconPicker';
 import { Reports } from './RoomPanel';
 import RoomTile from './RoomTile';
+import SaveBar from './SaveBar';
 import VisibilityPicker from './VisibilityPicker';
 
 const NOTIFY: [Notify, string][] = [
@@ -141,16 +143,19 @@ export default function RoomSettings({
 function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
   const { call } = useChat();
   const { attempt } = useUi();
-  const [description, setDescription] = useState(room.description);
-  const [icon, setIcon] = useState(room.icon);
-  const [visibility, setVisibility] = useState(room.visibility);
-  const [capacity, setCapacity] = useState(String(room.capacity));
+  const { values, changed, change, reset } = useDraft(`room ${room.name}`, {
+    description: room.description,
+    icon: room.icon,
+    visibility: room.visibility,
+    capacity: String(room.capacity),
+  });
+  const { description, icon, visibility, capacity } = values;
   const [busy, setBusy] = useState(false);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    await attempt(
+    const saved = await attempt(
       () =>
         call(`/rooms/${room.name}`, {
           method: 'PATCH',
@@ -164,6 +169,7 @@ function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
       'Room saved',
     );
     setBusy(false);
+    if (saved) reset();
   };
 
   return (
@@ -179,19 +185,27 @@ function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
           rows={2}
           maxLength={200}
           value={description}
-          onChange={(event) => setDescription(event.target.value)}
+          onChange={(event) => change({ description: event.target.value })}
         />
       </div>
-      <IconPicker name={room.name} value={icon} onChange={setIcon} />
+      <IconPicker
+        name={room.name}
+        value={icon}
+        onChange={(next) => change({ icon: next })}
+      />
       {owner && (
         <>
-          <VisibilityPicker value={visibility} onChange={setVisibility} />
-          <CapacityField value={capacity} onChange={setCapacity} />
+          <VisibilityPicker
+            value={visibility}
+            onChange={(next) => change({ visibility: next })}
+          />
+          <CapacityField
+            value={capacity}
+            onChange={(next) => change({ capacity: next })}
+          />
         </>
       )}
-      <button className="button w-full" disabled={busy}>
-        Save
-      </button>
+      <SaveBar text="Save" changed={changed} busy={busy} onUndo={reset} />
     </form>
   );
 }

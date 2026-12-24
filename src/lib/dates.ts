@@ -29,6 +29,18 @@ export function shortTime(iso: string): string {
   return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
+/** When something ends: the hour is enough today, later the day matters too. */
+export function untilTime(iso: string): string {
+  const date = new Date(iso);
+  if (date.toDateString() === new Date().toDateString()) return clockTime(iso);
+  const day = date.toLocaleDateString([], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return `${day}, ${clockTime(iso)}`;
+}
+
 /** "5 min ago", for lists where the age matters more than the hour. */
 export function timeAgo(iso: string): string {
   const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
