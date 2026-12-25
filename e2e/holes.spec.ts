@@ -174,6 +174,37 @@ test('many messages written without a connection all arrive, in order', async ({
   await expect(page.getByText('Not sent')).toHaveCount(0);
 });
 
+test('a later message never overtakes one that has to be sent again', async ({
+  page,
+}) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  await openAs(page, ann, `/chat/${room}`);
+  await expect(box(page)).toBeVisible();
+  // Only the first one is lost on the way, after the others are written.
+  await page.route(
+    '**/chat/send',
+    async (route) => {
+      await new Promise((done) => setTimeout(done, 1000));
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  for (const text of ['First', 'Second', 'Third']) await say(page, text);
+  await expect(messagesIn(page).getByText('Sent', { exact: true })).toBeVisible(
+    { timeout: 15_000 },
+  );
+  const { messages } = await ann.api<{ messages: { content: string }[] }>(
+    'GET',
+    `/chat/${room}`,
+  );
+  expect(messages.map(({ content }) => content)).toEqual([
+    'First',
+    'Second',
+    'Third',
+  ]);
+});
+
 test('two quick votes both count, and an unfinished change is kept', async ({
   page,
 }) => {

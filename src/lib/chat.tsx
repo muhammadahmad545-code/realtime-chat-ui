@@ -93,10 +93,12 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 /** The server allows ten messages in ten seconds. */
 const TOO_FAST_WAIT_MS = 2500;
 const TOO_FAST_TRIES = 8;
-const TRY_AGAIN_MS = 10_000;
+const TRY_AGAIN_MS = 5000;
 const RECONNECT_MS = 5000;
 /** Time for another tab, where the message is on screen, to say that it was read. */
 const NOTIFY_AFTER_MS = 700;
+const TOO_SLOW =
+  'Your connection is too slow for this file. Try again on a better one.';
 const WAITING = 'It goes out by itself when you are back online.';
 const REMOVED: Record<RemovedReason, string> = {
   left: '',
@@ -143,6 +145,8 @@ export function ChatProvider({
       .filter((item) => !item.sent)
       .map((item) => ({ ...item, error: WAITING, offline: true })),
   );
+  /** Copies of what still has to go out, first written first. */
+  const toSend = useRef(outbox);
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [later, setLater] = useState<LaterMessage[]>([]);
   const [lastChat, setLastChat] = useState('');
@@ -377,6 +381,7 @@ export function ChatProvider({
         setRooms((list) => list?.filter((r) => r.name !== room) ?? null);
         loadInbox();
         // They can never be sent, and nobody would find them again.
+        toSend.current = toSend.current.filter((item) => item.room !== room);
         setOutbox((list) => list.filter((item) => item.room !== room));
         // A conversation only goes away when it is empty.
         if (REMOVED[reason] && !isDirect(room)) {
@@ -457,103 +462,123 @@ export function ChatProvider({
     };
   }, []);
 
-  /** One after the other, so they arrive in the order they were written. */
-  const queue = useRef(Promise.resolve());
-  const deliver = useCallback(
-    (item: OutgoingMessage) => {
-      const change = (values: Partial<OutgoingMessage>) =>
-        setOutbox((list) =>
-          list.map((o) =>
-            o.clientId === item.clientId ? { ...o, ...values } : o,
-          ),
-        );
-      let { uploadId } = item;
-      const post = async () => {
-        const { picture, voice, poll } = item;
-        const file = picture ?? voice;
-        if (file && !uploadId) {
-          const form = new FormData();
-          form.append(picture ? 'image' : 'voice', file.blob, 'file');
-          const upload = await call<{ id: string }>(
-            picture ? '/chat/images' : '/chat/voice',
-            {
-              method: 'POST',
-              body: form,
-              signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-            },
-          );
-          uploadId = upload.id;
-          change({ uploadId });
-        }
-        const message = await call<Message>('/chat/send', {
-          method: 'POST',
-          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-          body: {
-            room: item.room,
-            content: item.content,
-            clientId: item.clientId,
-            replyTo: item.replyTo?._id,
-            ...(picture && {
-              imageId: uploadId,
-              imageWidth: picture.width,
-              imageHeight: picture.height,
-            }),
-            ...(voice && { voiceId: uploadId, voiceSeconds: voice.seconds }),
-            ...(poll && {
-              pollOptions: poll.options,
-              pollMultiple: poll.multiple,
-            }),
-          },
-        });
-        listeners.current.forEach((listener) => listener(message));
-      };
-      /** After writing a lot without a connection, the server asks for some patience. */
-      const postSlowly = async () => {
-        for (let tries = 1; ; tries++) {
-          try {
-            return await post();
-          } catch (error) {
-            const tooFast = error instanceof ApiError && error.status === 429;
-            if (!tooFast || tries >= TOO_FAST_TRIES || !open.current) {
-              throw error;
-            }
-            await new Promise((done) => setTimeout(done, TOO_FAST_WAIT_MS));
-          }
-        }
-      };
+  const change = useCallback(
+    (which: (item: OutgoingMessage) => boolean, to: Partial<OutgoingMessage>) =>
+      setOutbox((list) => list.map((o) => (which(o) ? { ...o, ...to } : o))),
+    [],
+  );
 
-      change({ error: undefined, offline: false });
-      queue.current = queue.current.then(async () => {
-        // It stays with the things that are kept for the next sign-in.
-        if (!open.current) return;
+  /** Sends one message, with its picture or recording. */
+  const post = useCallback(
+    async (item: OutgoingMessage) => {
+      const { clientId, room, content, replyTo, picture, voice, poll } = item;
+      const file = picture ?? voice;
+      if (file && !item.uploadId) {
+        const form = new FormData();
+        form.append(picture ? 'image' : 'voice', file.blob, 'file');
+        const signal = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
+        const upload = await call<{ id: string }>(
+          picture ? '/chat/images' : '/chat/voice',
+          { method: 'POST', body: form, signal },
+        ).catch((error: Error) => {
+          // Trying for ever would hold up everything written after it.
+          throw signal.aborted ? new ApiError(TOO_SLOW, 408) : error;
+        });
+        item.uploadId = upload.id;
+      }
+      const message = await call<Message>('/chat/send', {
+        method: 'POST',
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        body: {
+          room,
+          content,
+          clientId,
+          replyTo: replyTo?._id,
+          ...(picture && {
+            imageId: item.uploadId,
+            imageWidth: picture.width,
+            imageHeight: picture.height,
+          }),
+          ...(voice && { voiceId: item.uploadId, voiceSeconds: voice.seconds }),
+          ...(poll && {
+            pollOptions: poll.options,
+            pollMultiple: poll.multiple,
+          }),
+        },
+      });
+      listeners.current.forEach((listener) => listener(message));
+    },
+    [call],
+  );
+  /** After writing a lot without a connection, the server asks for some patience. */
+  const postSlowly = useCallback(
+    async (item: OutgoingMessage) => {
+      for (let tries = 1; ; tries++) {
         try {
-          await postSlowly();
-          change({ sent: true });
+          return await post(item);
+        } catch (error) {
+          const tooFast = error instanceof ApiError && error.status === 429;
+          if (!tooFast || tries >= TOO_FAST_TRIES || !open.current) throw error;
+          await new Promise((done) => setTimeout(done, TOO_FAST_WAIT_MS));
+        }
+      }
+    },
+    [post],
+  );
+
+  const sending = useRef(false);
+  const askedAgain = useRef(false);
+  /**
+   * Sends what is in the queue, strictly one after the other: without a connection
+   * everything waits, so that a later message never overtakes an earlier one.
+   */
+  const deliver = useCallback(async () => {
+    askedAgain.current = true;
+    if (sending.current) return;
+    sending.current = true;
+    const changeAll = (to: Partial<OutgoingMessage>) => {
+      const waiting = new Set(toSend.current.map((o) => o.clientId));
+      change((o) => waiting.has(o.clientId), to);
+    };
+    while (askedAgain.current) {
+      askedAgain.current = false;
+      changeAll({ error: undefined, offline: false });
+      // After signing out it stays with the things kept for the next sign-in.
+      while (toSend.current[0] && open.current) {
+        const item = toSend.current[0];
+        const only = (o: OutgoingMessage) => o.clientId === item.clientId;
+        const done = () => {
+          toSend.current = toSend.current.filter((o) => !only(o));
+        };
+        try {
+          await postSlowly(item);
+          done();
+          change(only, { sent: true });
           // The room shows the saved copy, which arrives live or with the history.
           setTimeout(() => {
-            setOutbox((list) =>
-              list.filter((o) => o.clientId !== item.clientId),
-            );
+            setOutbox((list) => list.filter((o) => !only(o)));
             const file = item.picture ?? item.voice;
             if (file) URL.revokeObjectURL(file.preview);
           }, 3000);
         } catch (error) {
           // 401: the sign-in has ended, and it goes out after the next one.
-          const answered =
+          if (
             error instanceof ApiError &&
-            error.status > 0 &&
-            error.status !== 401;
-          change({
-            error: answered ? error.message : WAITING,
-            offline: !answered,
-            // An upload is only kept for an hour; after a refusal, upload again.
-            ...(answered && { uploadId: undefined }),
-          });
+            error.status &&
+            error.status !== 401
+          ) {
+            done();
+            // An upload is only kept for an hour; next time, upload it again.
+            change(only, { error: error.message });
+          } else {
+            changeAll({ error: WAITING, offline: true });
+            break;
+          }
         }
-      });
-    },
-    [call],
-  );
+      }
+    }
+    sending.current = false;
+  }, [change, postSlowly]);
 
   // Closing the page would lose what has not been sent, so the browser asks first.
   const unsent = outbox.some((item) => !item.sent);
@@ -565,31 +590,26 @@ export function ChatProvider({
   }, [unsent]);
 
   // Send what could not leave while there was no connection.
-  const outboxNow = useRef(outbox);
   useEffect(() => {
-    outboxNow.current = outbox;
     keepOutbox(me.username, outbox);
   }, [outbox, me.username]);
-  const deliverWaiting = useCallback(
-    () => outboxNow.current.filter((item) => item.offline).forEach(deliver),
-    [deliver],
-  );
   useEffect(() => {
-    if (connection) deliverWaiting();
-  }, [connection, deliverWaiting]);
+    if (connection) void deliver();
+  }, [connection, deliver]);
   // The live connection may not have noticed that the network was away.
   const waiting = outbox.some((item) => item.offline);
   useEffect(() => {
     if (!waiting) return;
+    const again = () => void deliver();
     const timer = setInterval(() => {
-      if (navigator.onLine) deliverWaiting();
+      if (navigator.onLine) again();
     }, TRY_AGAIN_MS);
-    window.addEventListener('online', deliverWaiting);
+    window.addEventListener('online', again);
     return () => {
       clearInterval(timer);
-      window.removeEventListener('online', deliverWaiting);
+      window.removeEventListener('online', again);
     };
-  }, [waiting, deliverWaiting]);
+  }, [waiting, deliver]);
 
   const send = useCallback(
     (message: NewMessage) => {
@@ -599,7 +619,8 @@ export function ChatProvider({
         createdAt: new Date().toISOString(),
       };
       setOutbox((list) => [...list, item]);
-      deliver(item);
+      toSend.current = [...toSend.current, { ...item }];
+      void deliver();
     },
     [deliver],
   );
@@ -607,12 +628,19 @@ export function ChatProvider({
   const retry = useCallback(
     (clientId: string) => {
       const item = outbox.find((o) => o.clientId === clientId);
-      if (item) deliver(item);
+      if (!item) return;
+      if (!toSend.current.some((o) => o.clientId === clientId)) {
+        toSend.current = [...toSend.current, { ...item }];
+      }
+      const only = (o: OutgoingMessage) => o.clientId === clientId;
+      change(only, { error: undefined, offline: false });
+      void deliver();
     },
-    [outbox, deliver],
+    [outbox, change, deliver],
   );
 
   const discard = useCallback((clientId: string) => {
+    toSend.current = toSend.current.filter((o) => o.clientId !== clientId);
     setOutbox((list) => list.filter((o) => o.clientId !== clientId));
   }, []);
 
