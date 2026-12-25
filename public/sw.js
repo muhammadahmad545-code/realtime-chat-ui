@@ -2,13 +2,14 @@
 // Shows notifications while the website is closed, and a friendly page without a
 // connection. Nothing else is kept, so nobody ever sees an old version of the site.
 const OFFLINE = '/offline.html';
-const KEPT = 'offline-1';
+const PARTS = ['/icon.svg', '/offline.js'];
+const KEPT = 'offline-3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(KEPT)
-      .then((cache) => cache.addAll([OFFLINE, '/icon.svg']))
+      .then((cache) => cache.addAll([OFFLINE, ...PARTS]))
       .then(() => self.skipWaiting()),
   );
 });
@@ -31,6 +32,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
+  } else if (PARTS.includes(new URL(event.request.url).pathname)) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request)),
+    );
   }
 });
 

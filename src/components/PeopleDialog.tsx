@@ -25,7 +25,7 @@ export default function PeopleDialog({
   onClose: () => void;
 }) {
   const people = new Map(members.map(({ user }) => [user.username, user]));
-  // Someone who has left the room since.
+  // Someone who has left the group since.
   const personOf = (username: string): User =>
     people.get(username) ?? {
       username,

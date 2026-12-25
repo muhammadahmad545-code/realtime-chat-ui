@@ -1,7 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ChatProvider } from './lib/chat';
+import { invitedBy } from './lib/invited';
+import { loadAllParts, PARTS } from './lib/lazy';
 import { useSession } from './lib/session';
 import LandingPage from './pages/LandingPage';
 import RecoverPage from './pages/RecoverPage';
@@ -9,12 +11,14 @@ import SignInPage from './pages/SignInPage';
 import WelcomePage from './pages/WelcomePage';
 
 // Everything behind the sign-in loads when it is needed.
-const ChatPage = lazy(() => import('./pages/ChatPage'));
-const DiscoverPage = lazy(() => import('./pages/DiscoverPage'));
-const InboxPage = lazy(() => import('./pages/InboxPage'));
-const InvitePage = lazy(() => import('./pages/InvitePage'));
-const SavedPage = lazy(() => import('./pages/SavedPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const ChatPage = lazy(PARTS.chat);
+const DiscoverPage = lazy(PARTS.discover);
+const EventsPage = lazy(PARTS.events);
+const InboxPage = lazy(PARTS.inbox);
+const InvitePage = lazy(PARTS.invite);
+const PersonPage = lazy(PARTS.person);
+const SettingsPage = lazy(PARTS.settings);
+const StarredPage = lazy(PARTS.starred);
 
 export default function App() {
   const { pathname } = useLocation();
@@ -38,8 +42,11 @@ function Pages() {
           <Route path="/chat/:room" element={<ChatPage />} />
           <Route path="/discover" element={<DiscoverPage />} />
           <Route path="/inbox" element={<InboxPage />} />
-          <Route path="/saved" element={<SavedPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/starred" element={<StarredPage />} />
+          <Route path="/saved" element={<Navigate to="/starred" replace />} />
+          <Route path="/events" element={<EventsPage />} />
+          <Route path="/settings/:part?" element={<SettingsPage />} />
+          <Route path="/u/:username" element={<PersonPage />} />
           <Route path="/invite/:code" element={<InvitePage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -52,12 +59,24 @@ function Pages() {
 function SignedIn() {
   const { session, lastUser, notice, recoveryCode } = useSession();
   const { pathname, search } = useLocation();
+  const signedIn = !!session;
+  useEffect(() => {
+    if (!signedIn) return;
+    const timer = setTimeout(loadAllParts, 4000);
+    return () => clearTimeout(timer);
+  }, [signedIn]);
   if (!session) {
     if (pathname === '/' && !notice) return <LandingPage />;
     // After signing out, the next person should not land in the settings.
-    const from = pathname === '/settings' ? undefined : pathname + search;
+    const from = pathname.startsWith('/settings')
+      ? undefined
+      : pathname + search;
     const state = { from, of: lastUser || undefined };
-    return <Navigate to="/login" replace state={state} />;
+    // Whoever opens a friend's link for the first time has no account yet.
+    const isNew = !lastUser && !notice && !!invitedBy(from);
+    return (
+      <Navigate to={isNew ? '/register' : '/login'} replace state={state} />
+    );
   }
   if (recoveryCode) {
     return (

@@ -1,38 +1,47 @@
+import { X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
-import { toRoomName } from '../lib/messages';
-import type { RoomInfo } from '../lib/types';
-import { useSafeClose } from '../lib/ui';
+import { isBlank } from '../lib/messages';
+import type { Picture, RoomInfo, User } from '../lib/types';
+import { useSafeClose, useUi } from '../lib/ui';
+import Avatar from './Avatar';
 import Dialog from './Dialog';
-import IconPicker from './IconPicker';
+import GroupPicture from './GroupPicture';
+import PeopleSearch from './PeopleSearch';
 import VisibilityPicker from './VisibilityPicker';
 
 export const MAX_MEMBERS = 500;
+export const MAX_TITLE = 50;
 
+/** Makes a group: private for people you choose, or public for everyone. */
 export default function CreateRoomDialog({
-  name: startName = '',
+  title: startTitle = '',
+  visibility: startVisibility = 'private',
   onClose,
-  onCreated,
 }: {
-  name?: string;
+  title?: string;
+  visibility?: RoomInfo['visibility'];
   onClose: () => void;
-  onCreated?: () => void;
 }) {
-  const { call } = useChat();
+  const { me, call } = useChat();
+  const { toast } = useUi();
   const navigate = useNavigate();
   const id = useId();
-  const [text, setText] = useState(startName);
+  const [title, setTitle] = useState(startTitle);
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('');
-  const [visibility, setVisibility] =
-    useState<RoomInfo['visibility']>('public');
-  const [capacity, setCapacity] = useState('100');
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const [visibility, setVisibility] = useState(startVisibility);
+  const [people, setPeople] = useState<User[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const name = toRoomName(text);
   const close = useSafeClose(
-    text !== startName || !!description || !!icon,
+    title !== startTitle ||
+      !!description ||
+      !!icon ||
+      !!picture ||
+      !!people.length,
     onClose,
   );
 
@@ -40,60 +49,82 @@ export default function CreateRoomDialog({
     event.preventDefault();
     // The dialog can be opened from inside another form.
     event.stopPropagation();
-    if (!name) {
-      setError('Give the room a name with letters from a to z or numbers.');
-      return;
-    }
+    if (isBlank(title)) return setError('Give the group a name.');
     setBusy(true);
     setError('');
+    let group: RoomInfo;
     try {
-      await call('/rooms', {
+      group = await call<RoomInfo>('/rooms', {
         method: 'POST',
         body: {
-          name,
+          title: title.trim(),
           description: description.trim(),
           icon,
           visibility,
-          capacity: Number(capacity),
         },
       });
-      onClose();
-      navigate(`/chat/${name}`, { state: { came: !onCreated } });
-      onCreated?.();
     } catch (problem) {
       setError((problem as Error).message);
       setBusy(false);
+      return;
+    }
+    // The group is there now. What does not work can be done again in its info.
+    const failed: string[] = [];
+    if (picture) {
+      const form = new FormData();
+      form.append('image', picture.blob, 'picture');
+      await call(`/rooms/${group.name}/picture`, {
+        method: 'PUT',
+        body: form,
+      }).catch(() => failed.push('its picture'));
+      URL.revokeObjectURL(picture.preview);
+    }
+    for (const { username, name } of people) {
+      await call(`/rooms/${group.name}/invitations`, {
+        method: 'POST',
+        body: { username },
+      }).catch(() => failed.push(name));
+    }
+    onClose();
+    navigate(`/chat/${group.name}`, { state: { came: true } });
+    if (failed.length) {
+      toast(
+        `The group is ready, but this did not work: ${failed.join(', ')}. Try it again in the group info.`,
+        true,
+      );
+    } else if (people.length) {
+      toast('The group is ready and the invitations are sent');
     }
   };
 
   return (
-    <Dialog title="Create a room" onClose={() => void close()}>
-      <form onSubmit={submit} noValidate className="space-y-5">
+    <Dialog title="New group" onClose={() => void close()}>
+      <form id={id} onSubmit={submit} noValidate className="space-y-5">
         <div>
-          <label className="label" htmlFor={`${id}-name`}>
+          <label className="label" htmlFor={`${id}-title`}>
             Name
           </label>
           <input
-            id={`${id}-name`}
+            id={`${id}-title`}
             className="field"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            dir="auto"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
             placeholder="Weekend cricket"
-            maxLength={40}
+            maxLength={MAX_TITLE}
             autoComplete="off"
-            aria-describedby={`${id}-help`}
+            autoFocus
           />
-          <p id={`${id}-help`} className="text-soft mt-1.5 text-sm">
-            {name ? (
-              <>
-                It will be called <strong className="text-ink">#{name}</strong>.
-                This cannot be changed later.
-              </>
-            ) : (
-              'Small letters, numbers and dashes.'
-            )}
-          </p>
         </div>
+        <GroupPicture
+          name={title || 'group'}
+          icon={icon}
+          picture={picture?.preview ?? null}
+          onIcon={setIcon}
+          onPicture={setPicture}
+          onProblem={setError}
+        />
+        <VisibilityPicker value={visibility} onChange={setVisibility} />
         <div>
           <label className="label" htmlFor={`${id}-about`}>
             What is it about?{' '}
@@ -102,24 +133,61 @@ export default function CreateRoomDialog({
           <input
             id={`${id}-about`}
             className="field"
+            dir="auto"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             maxLength={200}
             autoComplete="off"
           />
         </div>
-        <IconPicker name={name} value={icon} onChange={setIcon} />
-        <VisibilityPicker value={visibility} onChange={setVisibility} />
-        <CapacityField value={capacity} onChange={setCapacity} />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
-        <button className="button w-full" disabled={busy}>
-          {busy ? 'One moment…' : 'Create room'}
-        </button>
       </form>
+      {/* Not inside the form: Enter in the search must not make the group. */}
+      <div className="mt-5">
+        {people.length > 0 && (
+          <ul aria-label="To be invited" className="mb-3 flex flex-wrap gap-2">
+            {people.map((user) => (
+              <li key={user.username}>
+                <button
+                  className="bg-tint flex min-h-9 items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-semibold"
+                  aria-label={`Do not invite ${user.name}`}
+                  onClick={() =>
+                    setPeople((old) => old.filter((one) => one !== user))
+                  }
+                >
+                  <Avatar user={user} size={28} />
+                  {user.name}
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <PeopleSearch label="Invite people">
+          {(user) =>
+            user.username === me.username ? (
+              <span className="text-soft text-sm">You</span>
+            ) : people.some(({ username }) => username === user.username) ? (
+              <span className="text-soft text-sm">Added</span>
+            ) : (
+              <button
+                className="button-quiet whole-row px-3 text-sm"
+                aria-label={`Add ${user.name}`}
+                onClick={() => setPeople((old) => [...old, user])}
+              >
+                Add
+              </button>
+            )
+          }
+        </PeopleSearch>
+      </div>
+      {error && (
+        <p role="alert" className="text-danger mt-4">
+          {error}
+        </p>
+      )}
+      <button form={id} className="button mt-5 w-full" disabled={busy}>
+        {busy ? 'One moment…' : 'Create group'}
+      </button>
     </Dialog>
   );
 }

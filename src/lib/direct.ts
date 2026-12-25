@@ -40,7 +40,7 @@ export function useBlock() {
       }
       const yes = await confirm({
         title: `Block ${name}?`,
-        text: 'You cannot send each other direct messages, and they cannot invite you to rooms. In rooms you are both in, you still see each other’s messages. They are not told.',
+        text: 'You cannot send each other direct messages, and they cannot invite you to groups. In groups you are both in, you still see each other’s messages. They are not told.',
         action: 'Block',
         danger: true,
       });

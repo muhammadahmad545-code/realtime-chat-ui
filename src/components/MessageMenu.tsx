@@ -1,7 +1,5 @@
 import {
   Bell,
-  Bookmark,
-  BookmarkX,
   CalendarX,
   ChartBarBig,
   Copy,
@@ -13,10 +11,14 @@ import {
   PinOff,
   Plus,
   Reply,
+  Star,
+  StarOff,
+  Sticker,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
+import { PARTS } from '../lib/lazy';
 import { canEdit, isDirect, isOver, plainText } from '../lib/messages';
 import { placeNextTo } from '../lib/placeNextTo';
 import type { Answer, Message, Role } from '../lib/types';
@@ -24,12 +26,12 @@ import { useCopy } from '../lib/ui';
 import Dialog from './Dialog';
 import ErrorBoundary from './ErrorBoundary';
 
-const EmojiPanel = lazy(() => import('./EmojiPanel'));
+const EmojiPanel = lazy(PARTS.emoji);
 export const NO_EMOJI =
   'The emoji could not be loaded. Load the page again to try once more.';
 const QUICK = ['👍', '❤️', '😂', '😮', '🎉', '🙏'];
 
-/** What can be done with a message. The same functions for every message in the room. */
+/** What can be done with a message. The same functions for every message in the chat. */
 export interface MessageActions {
   reply: (message: Message) => void;
   edit: (message: Message) => void;
@@ -54,6 +56,8 @@ export interface MessageActions {
   remind: (message: Message) => void;
   /** Opens it as big as the screen. */
   picture: (message: Message) => void;
+  /** To look at it, keep it or send it too. */
+  sticker: (message: Message) => void;
   jump: (id: string) => void;
   profile: (username: string) => void;
 }
@@ -159,10 +163,10 @@ export default function MessageMenu({
         !message.event &&
         item(Forward, 'Forward', () => actions.forward(message))}
       {saved
-        ? item(BookmarkX, 'Remove from saved', () =>
-            actions.save(message, false),
-          )
-        : item(Bookmark, 'Save for later', () => actions.save(message, true))}
+        ? item(StarOff, 'Remove star', () => actions.save(message, false))
+        : item(Star, 'Star', () => actions.save(message, true))}
+      {message.sticker &&
+        item(Sticker, 'Open sticker', () => actions.sticker(message))}
       {item(Bell, 'Remind me', () => actions.remind(message))}
       {item(Eye, 'Seen and reactions', () => actions.info(message))}
       {mine &&

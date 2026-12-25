@@ -1,12 +1,14 @@
-import { Camera } from 'lucide-react';
+import { Camera, CircleCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
 import { request } from '../lib/api';
+import { invitedBy } from '../lib/invited';
 import { preparePicture } from '../lib/picture';
 import { pageAfter, useSession, type SignInReply } from '../lib/session';
 import type { Picture } from '../lib/types';
+import { useDebounced } from '../lib/useDebounced';
 
 export const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
 
@@ -19,6 +21,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   const [picture, setPicture] = useState<Picture | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const invited = invitedBy((location.state as { from?: unknown })?.from);
 
   useEffect(() => {
     document.title = `${isNew ? 'Create an account' : 'Sign in'} · Realtime Chat`;
@@ -83,6 +86,14 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
 
   return (
     <AuthLayout title={isNew ? 'Create an account' : 'Sign in'}>
+      {invited && !notice && (
+        <p className="bg-tint mb-6 rounded-xl px-4 py-3">
+          <strong className="block">{invited}</strong>
+          {isNew
+            ? 'Make a free account first. You need no email address.'
+            : 'Sign in first, and you get there right after.'}
+        </p>
+      )}
       <form onSubmit={submit} noValidate className="space-y-5">
         {notice && !error && (
           <p
@@ -134,7 +145,17 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
+            aria-describedby={isNew ? 'username-help' : undefined}
           />
+          {isNew && (
+            <FreeName
+              username={username.trim()}
+              onChoose={(idea) => {
+                setUsername(idea);
+                setError('');
+              }}
+            />
+          )}
         </div>
         <PasswordField value={password} onChange={setPassword} isNew={isNew} />
         {error && (
@@ -164,5 +185,72 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
         </p>
       )}
     </AuthLayout>
+  );
+}
+
+/** Says while you type whether a username is still free, with others to choose if not. */
+function FreeName({
+  username,
+  onChoose,
+}: {
+  username: string;
+  onChoose: (idea: string) => void;
+}) {
+  const settled = useDebounced(username, 350);
+  const [answer, setAnswer] = useState<{
+    of: string;
+    free: boolean;
+    ideas: string[];
+  } | null>(null);
+  useEffect(() => {
+    if (!USERNAME.test(settled)) return;
+    const abort = new AbortController();
+    request<{ free: boolean; ideas: string[] }>(
+      `/auth/free/${encodeURIComponent(settled)}`,
+      { signal: abort.signal },
+    )
+      .then((reply) => setAnswer({ of: settled, ...reply }))
+      // Not known now. It is checked again when the account is made.
+      .catch(() => {});
+    return () => abort.abort();
+  }, [settled]);
+  const known = answer?.of === username ? answer : null;
+  return (
+    <div id="username-help" role="status" className="mt-1.5 text-sm">
+      {!USERNAME.test(username) ? (
+        <p className="text-soft">
+          This is how people find you. 3 to 20 letters, numbers, dots, dashes or
+          underscores. You cannot change it later.
+        </p>
+      ) : !known ? (
+        <p className="text-soft">Looking if @{username} is free…</p>
+      ) : known.free ? (
+        <p className="flex items-center gap-1.5 font-semibold">
+          <CircleCheck size={16} aria-hidden="true" className="text-online" />@
+          {username} is free
+        </p>
+      ) : (
+        <>
+          <p className="text-danger font-semibold">
+            @{username} is already taken.
+          </p>
+          {known.ideas.length > 0 && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              Still free:
+              {known.ideas.map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  className="bg-field hover:bg-tint min-h-9 rounded-full px-3 font-semibold"
+                  onClick={() => onChoose(idea)}
+                >
+                  {idea}
+                </button>
+              ))}
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }

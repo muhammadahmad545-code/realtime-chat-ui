@@ -35,7 +35,7 @@ export default function PeopleSearch({
           type="search"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Name or username"
+          placeholder="Name or @username"
           autoComplete="off"
           autoCapitalize="none"
           autoFocus={autoFocus}
@@ -63,6 +63,11 @@ export default function PeopleSearch({
           </li>
         ))}
       </ul>
+      {typed.length < 2 && (
+        <p className="text-soft py-1 text-sm">
+          Type at least two letters of a name or username.
+        </p>
+      )}
       {people?.length === 0 && (
         <p role="status" className="text-soft py-1 text-sm">
           Nobody found with that name. They need an account first.

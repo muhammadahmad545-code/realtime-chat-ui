@@ -52,7 +52,7 @@ test('a notification shows, replaces the one before, and leads to its message', 
   const { page } = bob;
   await worker(page);
   const note = {
-    title: `ann in #${room}`,
+    title: `ann in ${room}`,
     body: 'Look here',
     tag: `chat:${room}`,
     url: `/chat/${room}?message=${_id}`,
@@ -151,7 +151,7 @@ test('a hidden page leaves notifications to the browser, and takes them back', a
         })
       : route.fallback(),
   );
-  await openAs(page, bob, '/saved');
+  await openAs(page, bob, '/starred');
   await told;
   await page.waitForTimeout(500);
   type Fakes = { shown: string[]; hide: (now: boolean) => void };
@@ -180,7 +180,7 @@ test('a hidden page leaves notifications to the browser, and takes them back', a
 test('without a connection there is a page that says so', async ({
   browser,
 }) => {
-  const { page, context } = await person(browser, 'ann', '/saved');
+  const { page, context } = await person(browser, 'ann', '/starred');
   await worker(page);
   await context.setOffline(true);
   await page.reload();
@@ -188,9 +188,9 @@ test('without a connection there is a page that says so', async ({
     page.getByRole('heading', { name: 'You are not connected' }),
   ).toBeVisible();
   await context.setOffline(false);
-  await page.getByRole('link', { name: 'Try again' }).click();
+  // It comes back by itself.
   await expect(
-    page.getByRole('heading', { name: 'Saved messages' }),
+    page.getByRole('heading', { name: 'Starred messages' }),
   ).toBeVisible();
 });
 
@@ -217,9 +217,13 @@ test('it can be installed', async ({ page, request }) => {
 test('notifications can be paused, on all pages at once', async ({
   browser,
 }) => {
-  const { page, context } = await person(browser, 'ann', '/settings');
+  const { page, context } = await person(
+    browser,
+    'ann',
+    '/settings/notifications',
+  );
   const second = await context.newPage();
-  await second.goto('/settings');
+  await second.goto('/settings/notifications');
   await page.getByRole('button', { name: 'For one hour' }).click();
   await expect(second.getByText(/^Quiet until/)).toBeVisible();
   await second.reload();

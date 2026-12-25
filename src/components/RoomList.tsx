@@ -1,18 +1,25 @@
 import {
+  Bell,
   BellOff,
+  CalendarDays,
   EllipsisVertical,
+  Heart,
+  HeartOff,
   Lock,
+  LogOut,
   Mail,
   MailOpen,
   Pin,
   PinOff,
-  Plus,
   Search,
+  Settings,
   SquarePen,
+  Star,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { shortTime } from '../lib/dates';
 import { preview, snippet, titleOf } from '../lib/messages';
@@ -22,9 +29,12 @@ import { useDebounced } from '../lib/useDebounced';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import { useMinute } from '../lib/useMinute';
+import { useNotify } from '../lib/useNotify';
+import { useSignOut } from '../lib/useSignOut';
 import Avatar from './Avatar';
 import CreateRoomDialog from './CreateRoomDialog';
 import Dialog from './Dialog';
+import MuteDialog from './MuteDialog';
 import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
 import RoomTile from './RoomTile';
@@ -32,31 +42,67 @@ import RoomTile from './RoomTile';
 export const SEARCH_ID = 'search-chats';
 const KEPT = 'search chats';
 
+type Filter = 'all' | 'unread' | 'favourites' | 'groups';
+const isNew = (room: RoomSummary) => room.unread > 0 || room.marked;
+const FILTERS: [Filter, string, (room: RoomSummary) => boolean, string][] = [
+  ['all', 'All', () => true, ''],
+  ['unread', 'Unread', isNew, 'You have read everything.'],
+  [
+    'favourites',
+    'Favourites',
+    (room) => room.favourite,
+    'No favourites yet. Open the menu of a chat, or its info, and choose “Add to favourites”.',
+  ],
+  ['groups', 'Groups', (room) => !room.person, 'You are in no group yet.'],
+];
+interface Kept {
+  text: string;
+  filter: Filter;
+  /** Opened from the unread ones: it stays there while you read it. */
+  reading: string;
+}
+
 export default function RoomList({ current }: { current?: string }) {
   const { me, rooms, roomsError, loadRooms, forms, outbox } = useChat();
   const notSent = new Set(outbox.filter((m) => m.error).map((m) => m.room));
   const { state } = useLocation() as { state: { search?: boolean } | null };
   useMinute();
   // Kept while you look at a message that was found, to go on with the next one.
-  const [text, setTextNow] = useState(
-    () => (forms.get(KEPT) as { text: string } | undefined)?.text ?? '',
-  );
-  const setText = (next: string) => {
-    forms.set(KEPT, { text: next });
-    setTextNow(next);
+  const [kept, setKeptNow] = useState<Kept>(() => ({
+    text: '',
+    filter: 'all',
+    reading: '',
+    ...(forms.get(KEPT) as Kept | undefined),
+  }));
+  const keep = (next: Partial<Kept>) => {
+    forms.set(KEPT, { ...kept, ...next });
+    setKeptNow({ ...kept, ...next });
   };
+  const { text, filter } = kept;
   const [menu, setMenu] = useState<{
     room: RoomSummary;
     at: DOMRect;
   } | null>(null);
+  const [muting, setMuting] = useState<RoomSummary | null>(null);
+  const [more, setMore] = useState<DOMRect | null>(null);
   const [creating, setCreating] = useState(false);
   const [writing, setWriting] = useState(false);
-  const wanted = text.trim().toLowerCase().replace(/^[#@]/, '');
-  const found = (rooms ?? []).filter(({ name, description, person }) =>
-    (person ? [person.name, person.username] : [name, description]).some(
-      (words) => (words ?? '').toLowerCase().includes(wanted),
-    ),
-  );
+  const wanted = text.trim().toLowerCase().replace(/^@/, '');
+  const [, , belongs, nothing] = FILTERS.find(([name]) => name === filter)!;
+  const found = (rooms ?? []).filter((room) => {
+    // A search looks through all of them.
+    if (!wanted) {
+      const reading =
+        filter === 'unread' &&
+        room.name === kept.reading &&
+        room.name === current;
+      return belongs(room) || reading;
+    }
+    const { title, description, person } = room;
+    return (
+      person ? [person.name, person.username] : [title, description]
+    ).some((words) => (words ?? '').toLowerCase().includes(wanted));
+  });
 
   return (
     <section
@@ -70,18 +116,21 @@ export default function RoomList({ current }: { current?: string }) {
             <button
               className="icon-button"
               onClick={() => setWriting(true)}
-              aria-label="New message"
-              title="New message"
+              aria-label="New chat"
+              title="New chat"
             >
               <SquarePen size={20} />
             </button>
             <button
               className="icon-button"
-              onClick={() => setCreating(true)}
-              aria-label="Create a room"
-              title="Create a room"
+              onClick={(event) =>
+                setMore(event.currentTarget.getBoundingClientRect())
+              }
+              aria-label="Menu"
+              title="Menu"
+              aria-haspopup="dialog"
             >
-              <Plus size={22} />
+              <EllipsisVertical size={21} />
             </button>
           </div>
         </div>
@@ -100,12 +149,35 @@ export default function RoomList({ current }: { current?: string }) {
               aria-keyshortcuts="Control+K Meta+K"
               title="Ctrl+K"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => keep({ text: event.target.value })}
               placeholder="Search chats and messages"
               aria-label="Search chats and messages"
               maxLength={60}
               autoComplete="off"
             />
+          </div>
+        )}
+        {!!rooms?.length && !wanted && (
+          <div
+            role="group"
+            aria-label="Show"
+            className="mt-3 flex flex-wrap gap-1"
+          >
+            {FILTERS.map(([name, words, belongs]) => {
+              const count =
+                name === 'unread' ? rooms.filter(belongs).length : 0;
+              return (
+                <button
+                  key={name}
+                  aria-pressed={filter === name}
+                  className={`min-h-9 rounded-full px-2.5 text-[0.82rem] font-semibold transition-colors ${filter === name ? 'bg-brand text-on-brand' : 'bg-field hover:bg-tint'}`}
+                  onClick={() => keep({ filter: name, reading: '' })}
+                >
+                  {words}
+                  {count > 0 && <span className="tabular-nums"> {count}</span>}
+                </button>
+              );
+            })}
           </div>
         )}
       </header>
@@ -118,7 +190,7 @@ export default function RoomList({ current }: { current?: string }) {
         )}
         {!rooms && !roomsError && (
           <div role="status" className="space-y-2 px-2">
-            <span className="sr-only">Loading rooms…</span>
+            <span className="sr-only">Loading chats…</span>
             {[0, 1, 2, 3].map((n) => (
               <div key={n} className="bg-field h-14 animate-pulse rounded-xl" />
             ))}
@@ -127,31 +199,36 @@ export default function RoomList({ current }: { current?: string }) {
         {rooms?.length === 0 && (
           <div className="px-2">
             <p className="text-soft">
-              Nothing here yet. Join a room that is open to everyone, start your
-              own, or write to someone you know.
+              Nothing here yet. Write to someone you know, make a group, or join
+              one that is open to everyone.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Link to="/discover" className="button">
-                Find a room
-              </Link>
+              <button className="button" onClick={() => setWriting(true)}>
+                New chat
+              </button>
               <button
                 className="button-quiet"
                 onClick={() => setCreating(true)}
               >
-                Create one
+                New group
               </button>
-              <button className="button-quiet" onClick={() => setWriting(true)}>
-                Message someone
-              </button>
+              <Link to="/discover" className="button-quiet">
+                Public groups
+              </Link>
+              <Link to="/settings/invite" className="button-quiet">
+                Invite a friend
+              </Link>
             </div>
           </div>
         )}
         {rooms && rooms.length > 0 && found.length === 0 && (
           <p className="text-soft px-2">
-            None of your chats match.{' '}
-            <Link to="/discover" className="link">
-              Look in all public rooms
-            </Link>
+            {wanted ? 'None of your chats match.' : nothing}{' '}
+            {(wanted || filter === 'groups') && (
+              <Link to="/discover" className="link">
+                Look in all public groups
+              </Link>
+            )}
           </p>
         )}
         <ul className="space-y-0.5">
@@ -162,7 +239,12 @@ export default function RoomList({ current }: { current?: string }) {
                 me={me.username}
                 open={room.name === current}
                 notSent={notSent.has(room.name)}
-                onOpen={() => setText('')}
+                onOpen={() =>
+                  keep({
+                    text: '',
+                    reading: filter === 'unread' && !wanted ? room.name : '',
+                  })
+                }
               />
               {/* On a phone this is in the details of the chat. */}
               <button
@@ -184,10 +266,32 @@ export default function RoomList({ current }: { current?: string }) {
         {text.trim().length > 1 && <FoundMessages text={text.trim()} />}
       </div>
       {menu && (
-        <ChatMenu room={menu.room} at={menu.at} onClose={() => setMenu(null)} />
+        <ChatMenu
+          room={menu.room}
+          at={menu.at}
+          onClose={() => setMenu(null)}
+          onMute={() => setMuting(menu.room)}
+        />
+      )}
+      {muting && <MuteDialog room={muting} onClose={() => setMuting(null)} />}
+      {more && (
+        <MainMenu
+          at={more}
+          onClose={() => setMore(null)}
+          onNewChat={() => setWriting(true)}
+          onNewGroup={() => setCreating(true)}
+        />
       )}
       {creating && <CreateRoomDialog onClose={() => setCreating(false)} />}
-      {writing && <NewMessageDialog onClose={() => setWriting(false)} />}
+      {writing && (
+        <NewMessageDialog
+          onClose={() => setWriting(false)}
+          onNewGroup={() => {
+            setWriting(false);
+            setCreating(true);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -228,7 +332,7 @@ function FoundMessages({ text }: { text: string }) {
                 className="hover:bg-field block rounded-xl px-2 py-2"
               >
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate font-semibold">
+                  <span dir="auto" className="truncate font-semibold">
                     {titleOf(room)}
                   </span>
                   <time
@@ -260,23 +364,70 @@ function FoundMessages({ text }: { text: string }) {
   );
 }
 
+/** The three dots above your chats. */
+function MainMenu({
+  at,
+  onClose,
+  onNewChat,
+  onNewGroup,
+}: {
+  at: DOMRect;
+  onClose: () => void;
+  onNewChat: () => void;
+  onNewGroup: () => void;
+}) {
+  const { rooms } = useChat();
+  const navigate = useNavigate();
+  const { markRead } = useListActions();
+  const signOut = useSignOut();
+  const unread = (rooms ?? []).filter(isNew);
+  const go = (to: string) => () =>
+    navigate(to, { state: { back: 'your chats' } });
+  const item = (Icon: LucideIcon, words: string, act: () => unknown) => (
+    <button
+      className="button-plain w-full"
+      onClick={() => {
+        onClose();
+        act();
+      }}
+    >
+      <Icon size={19} aria-hidden="true" /> {words}
+    </button>
+  );
+  return (
+    <Dialog look="menu" title="Menu" style={placeNextTo(at)} onClose={onClose}>
+      {item(UsersRound, 'New group', onNewGroup)}
+      {item(SquarePen, 'New chat', onNewChat)}
+      {item(Star, 'Starred messages', go('/starred'))}
+      {item(CalendarDays, 'Events', go('/events'))}
+      {unread.length > 0 &&
+        item(MailOpen, 'Mark all as read', () => markRead(...unread))}
+      {item(Settings, 'Settings', go('/settings'))}
+      <hr className="border-line my-1" />
+      {item(LogOut, 'Sign out', () => void signOut())}
+    </Dialog>
+  );
+}
+
 function ChatMenu({
   room,
   at,
   onClose,
+  onMute,
 }: {
   room: RoomSummary;
   at: DOMRect;
   onClose: () => void;
+  onMute: () => void;
 }) {
-  const { keepOnTop, markRead, markUnread } = useListActions();
-  const isNew = room.unread > 0 || room.marked;
-  const item = (Icon: LucideIcon, words: string, act: () => Promise<void>) => (
+  const { favourite, keepOnTop, markRead, markUnread } = useListActions();
+  const { unmute } = useNotify(room);
+  const item = (Icon: LucideIcon, words: string, act: () => unknown) => (
     <button
       className="button-plain w-full md:min-h-9"
       onClick={() => {
         onClose();
-        void act();
+        act();
       }}
     >
       <Icon size={18} aria-hidden="true" /> {words}
@@ -294,7 +445,13 @@ function ChatMenu({
             keepOnTop(room, false),
           )
         : item(Pin, 'Keep at the top', () => keepOnTop(room, true))}
-      {isNew
+      {room.favourite
+        ? item(HeartOff, 'Remove from favourites', () => favourite(room, false))
+        : item(Heart, 'Add to favourites', () => favourite(room, true))}
+      {room.notify === 'off'
+        ? item(Bell, 'Unmute', unmute)
+        : item(BellOff, 'Mute', onMute)}
+      {isNew(room)
         ? item(MailOpen, 'Mark as read', () => markRead(room))
         : item(Mail, 'Mark as unread', () => markUnread(room))}
     </Dialog>
@@ -325,7 +482,7 @@ function RoomLink({
   onOpen: () => void;
 }) {
   const { name, person, lastMessage, unread, marked, mentions, online } = room;
-  // A quiet room still counts, but does not shout.
+  // A quiet chat still counts, but does not shout.
   const loud = room.notify === 'all' || mentions > 0;
   return (
     <NavLink
@@ -352,6 +509,7 @@ function RoomLink({
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
           <span
+            dir="auto"
             className={`truncate ${unread || marked ? 'font-extrabold' : 'font-semibold'}`}
           >
             {titleOf(room)}
@@ -361,6 +519,13 @@ function RoomLink({
               size={13}
               className="text-soft shrink-0"
               aria-label="Private"
+            />
+          )}
+          {room.favourite && (
+            <Heart
+              size={13}
+              className="text-soft shrink-0"
+              aria-label="Favourite"
             />
           )}
           {room.top && (
@@ -374,7 +539,7 @@ function RoomLink({
             <BellOff
               size={13}
               className="text-soft shrink-0"
-              aria-label="Notifications off"
+              aria-label="Muted"
             />
           )}
           {lastMessage && (

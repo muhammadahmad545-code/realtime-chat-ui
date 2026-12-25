@@ -7,18 +7,18 @@ import type {
   RoomSummary,
 } from './types';
 
-/** A conversation between two people is a room whose name starts like this. */
+/** The address of a conversation between two people starts like this. */
 export const isDirect = (room: string) => room.startsWith('dm.');
 
-/** What to call a room or a conversation. */
+/** What to call a group or a conversation. */
 export const titleOf = (room: ChatName) =>
-  room.person ? room.person.name : `#${room.name}`;
+  room.person?.name ?? (room.title || room.name);
 
 /** The sender of messages whose account is gone. */
 export const GONE = '[deleted]';
 
 /**
- * A newer list of public rooms, without moving the rooms someone may be about to click:
+ * A newer list of public groups, without moving the ones someone may be about to click:
  * they keep their places, and new ones come first.
  */
 export function keepPlaces(old: FoundRoom[], next: FoundRoom[]): FoundRoom[] {
@@ -65,6 +65,8 @@ export function applyUpdate(list: Message[], changed: Message): Message[] {
         hasVoice: !!changed.voice,
         hasPoll: !!changed.poll,
         hasEvent: !!changed.event,
+        hasSticker: !!changed.sticker,
+        file: changed.file?.name ?? null,
         deleted: changed.deleted,
       },
     };
@@ -90,7 +92,7 @@ export const KEEP_TIMES: Record<number, string> = {
   720: '30 days',
 };
 
-/** Stands for all people of a room after an @. */
+/** Stands for all people of a group after an @. */
 export const EVERYONE = 'everyone';
 
 const LEAD = 30;
@@ -160,8 +162,8 @@ export function listNames(names: string[]): string {
   return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
 }
 
-/** Turns what someone typed into a valid room name: "Book Club!" becomes "book-club". */
-export function toRoomName(text: string): string {
+/** Tidies the address of a group that someone typed: "Book Club!" becomes "book-club". */
+export function toAddress(text: string): string {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -260,11 +262,16 @@ export const plainText = (text: string) =>
 
 /** A message in one line, for lists and notifications. */
 export function preview(
-  message: Pick<Message, 'content' | 'voice' | 'poll' | 'event'>,
+  message: Pick<Message, 'content' | 'voice' | 'poll' | 'event'> &
+    Partial<Pick<Message, 'file' | 'sticker'>>,
 ) {
   const text = plainText(message.content);
   if (message.voice) {
     return `Voice message (${duration(message.voice.seconds)})`;
+  }
+  if (message.sticker) return 'Sticker';
+  if (message.file) {
+    return text ? `${message.file.name}: ${text}` : message.file.name;
   }
   if (message.event) return `Event: ${text}`;
   return message.poll ? `Poll: ${text}` : text || 'Picture';
@@ -274,6 +281,7 @@ export function preview(
 export const canEdit = (message: Message) =>
   !message.deleted &&
   !message.voice &&
+  !message.sticker &&
   !message.poll &&
   !message.event &&
   !message.forwarded;

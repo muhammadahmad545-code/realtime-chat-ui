@@ -5,11 +5,12 @@ import { useChat } from '../lib/chat';
 import { longDate, untilTime } from '../lib/dates';
 import { useBlock, useOpenDirect } from '../lib/direct';
 import { titleOf } from '../lib/messages';
-import type { Profile, RoomDetails } from '../lib/types';
+import type { Contact, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import GroupsInCommon from './GroupsInCommon';
 import Problem from './Problem';
 
 const RANK = { member: 0, admin: 1, owner: 2 };
@@ -20,7 +21,7 @@ const MUTES = [
   [7 * 24 * 60, '1 week'],
 ] as const;
 
-/** Who someone is, and in a room you help run, what you can do about them. */
+/** Who someone is, and in a group you help run, what you can do about them. */
 export default function ProfileCard({
   username,
   room,
@@ -35,10 +36,9 @@ export default function ProfileCard({
     data: person,
     error,
     reload,
-  } = useLoad<Profile & { blocked: boolean }>(
-    `/users/${encodeURIComponent(username)}`,
-    { events: ['profile', 'blocked'] },
-  );
+  } = useLoad<Contact>(`/users/${encodeURIComponent(username)}`, {
+    events: ['profile', 'blocked'],
+  });
   const openDirect = useOpenDirect();
   const block = useBlock();
   // In the conversation with them, these are already there.
@@ -67,7 +67,7 @@ export default function ProfileCard({
               {member && (
                 <p className="text-soft text-sm">
                   {member.online ? 'Online' : 'Not online'}
-                  {member.role !== 'member' && `, ${member.role} of this room`}
+                  {member.role !== 'member' && `, ${member.role} of this group`}
                 </p>
               )}
             </div>
@@ -82,8 +82,8 @@ export default function ProfileCard({
           </p>
           {username === me.username && (
             <Link
-              to="/settings"
-              state={{ back: room ? titleOf(room) : 'the room' }}
+              to="/settings/profile"
+              state={{ back: room ? titleOf(room) : 'your chats' }}
               className="button-quiet mt-4"
             >
               Edit your profile
@@ -109,6 +109,11 @@ export default function ProfileCard({
                 <Ban size={18} aria-hidden="true" />
                 {person.blocked ? 'Unblock' : 'Block'}
               </button>
+            </div>
+          )}
+          {username !== me.username && person.groups.length > 0 && (
+            <div className="mt-6">
+              <GroupsInCommon groups={person.groups} onOpen={onClose} />
             </div>
           )}
         </>
@@ -153,10 +158,10 @@ function Manage({
     const yes = await confirm({
       title: ban ? `Ban ${name}?` : `Remove ${name}?`,
       text: ban
-        ? `They are removed from #${room.name} and cannot come back until you allow it again in the room settings.`
+        ? `They are removed from ${titleOf(room)} and cannot come back until you allow it again in the group settings.`
         : room.visibility === 'public'
-          ? `They are removed from #${room.name}, but can join again because the room is public.`
-          : `They are removed from #${room.name} and need a new invitation to come back.`,
+          ? `They are removed from ${titleOf(room)}, but can join again because the group is public.`
+          : `They are removed from ${titleOf(room)} and need a new invitation to come back.`,
       action: ban ? 'Ban' : 'Remove',
       danger: true,
     });
@@ -173,7 +178,7 @@ function Manage({
   const handOver = async () => {
     const yes = await confirm({
       title: `Make ${name} the owner?`,
-      text: `They get full control of #${room.name}. You become an admin and cannot undo this yourself.`,
+      text: `They get full control of ${titleOf(room)}. You become an admin and cannot undo this yourself.`,
       action: 'Make owner',
       danger: true,
     });
@@ -197,7 +202,7 @@ function Manage({
       aria-label={`Manage ${name}`}
       className="border-line mt-5 border-t pt-4"
     >
-      <h3 className="mb-1 font-bold">In #{room.name}</h3>
+      <h3 className="mb-1 font-bold">In {titleOf(room)}</h3>
       {mutedUntil ? (
         <div className="flex items-center justify-between gap-2 py-1">
           <span>Muted until {untilTime(mutedUntil)}</span>

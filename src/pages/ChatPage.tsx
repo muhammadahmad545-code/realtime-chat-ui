@@ -4,17 +4,17 @@ import RoomList from '../components/RoomList';
 import RoomView from '../components/RoomView';
 import Shell from '../components/Shell';
 import { useChat } from '../lib/chat';
-import { isDirect, titleOf, toRoomName } from '../lib/messages';
+import { isDirect, titleOf, toAddress } from '../lib/messages';
 
-/** Your rooms, and the open one next to them. A phone shows one at a time. */
+/** Your chats, and the open one next to them. A phone shows one at a time. */
 export default function ChatPage() {
   const { room } = useParams();
   const { rooms, setLastChat } = useChat();
-  const name = room && (isDirect(room) ? room : toRoomName(room));
+  const name = room && (isDirect(room) ? room : toAddress(room));
   const known = rooms?.find((r) => r.name === name);
   const title = known
     ? titleOf(known)
-    : name && (isDirect(name) ? 'New message' : `#${name}`);
+    : name && (isDirect(name) ? 'New message' : 'Group');
 
   useEffect(() => {
     if (name) setLastChat(name);
@@ -36,11 +36,11 @@ export default function ChatPage() {
             <RoomView key={name} name={name} />
           ) : (
             <div className="flex h-full max-w-lg flex-col justify-center p-10 lg:p-16">
-              <h2 className="text-4xl font-bold">Open a room and talk.</h2>
+              <h2 className="text-4xl font-bold">Talk with your people.</h2>
               <p className="text-soft mt-3 text-lg">
                 {rooms?.length
                   ? 'Choose one of your chats on the left.'
-                  : 'Everyone in it hears you right away.'}
+                  : 'Write to someone by their username, or start a group.'}
               </p>
             </div>
           )}

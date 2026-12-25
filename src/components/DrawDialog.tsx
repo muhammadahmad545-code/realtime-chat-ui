@@ -14,6 +14,7 @@ const COLOURS = {
 };
 const PENS = { Thin: 0.005, Medium: 0.012, Thick: 0.035 };
 const PAPER = { width: 1000, height: 750 };
+const STICKER = { width: 800, height: 800 };
 
 interface Line {
   colour: string;
@@ -38,10 +39,13 @@ function drawLine(context: CanvasRenderingContext2D, line: Line) {
 /** Draws with a finger, pen or mouse: on empty paper, or on a picture. */
 export default function DrawDialog({
   on,
+  sticker = false,
   onClose,
   onDone,
 }: {
   on?: Picture;
+  /** Square paper, to make a sticker. */
+  sticker?: boolean;
   onClose: () => void;
   onDone: (drawing: File) => void;
 }) {
@@ -58,7 +62,7 @@ export default function DrawDialog({
   /** Not before the picture is there, or it would be left out. */
   const canDraw = !on || !!ground;
   const close = useSafeClose(lines.length > 0, onClose);
-  const { width, height } = on ?? PAPER;
+  const { width, height } = on ?? (sticker ? STICKER : PAPER);
 
   useEffect(() => {
     if (!on) return;
@@ -105,7 +109,9 @@ export default function DrawDialog({
 
   return (
     <Dialog
-      title={on ? 'Draw on the picture' : 'New drawing'}
+      title={
+        on ? 'Draw on the picture' : sticker ? 'New sticker' : 'New drawing'
+      }
       style={{ width: 'min(42rem, calc(100vw - 2rem))' }}
       onClose={() => void close()}
     >
@@ -220,7 +226,7 @@ export default function DrawDialog({
           disabled={!lines.length || busy}
           onClick={done}
         >
-          Add to message
+          {sticker ? 'Make a sticker' : 'Add to message'}
         </button>
       </div>
     </Dialog>

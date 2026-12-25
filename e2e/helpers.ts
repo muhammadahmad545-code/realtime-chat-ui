@@ -1,6 +1,8 @@
 import {
   expect,
+  test,
   type Browser,
+  type BrowserContext,
   type BrowserContextOptions,
   type Page,
 } from '@playwright/test';
@@ -31,7 +33,6 @@ export async function signUp(page: Page, username: string, picture?: Buffer) {
 
 /** From the sign-in page, where a link leads someone without an account. */
 export async function signUpInstead(page: Page) {
-  await page.getByRole('link', { name: 'Create an account' }).click();
   await expect(
     page.getByRole('heading', { name: 'Create an account' }),
   ).toBeVisible();
@@ -106,6 +107,17 @@ export async function openAs(page: Page, who: Account, path = '/') {
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeAttached();
 }
 
+const opened: BrowserContext[] = [];
+let openedBy = '';
+/** Windows of the tests before would only take up room, and show up in error reports. */
+async function closeOldWindows() {
+  const { testId, repeatEachIndex, retry } = test.info();
+  const now = [testId, repeatEachIndex, retry].join();
+  if (now === openedBy) return;
+  openedBy = now;
+  await Promise.all(opened.splice(0).map((context) => context.close()));
+}
+
 /** Another person in their own browser window. */
 export async function person(
   browser: Browser,
@@ -113,8 +125,10 @@ export async function person(
   path = '/',
   options: BrowserContextOptions = {},
 ) {
+  await closeOldWindows();
   const who = await account(name);
   const context = await browser.newContext(options);
+  opened.push(context);
   const page = await context.newPage();
   await openAs(page, who, path);
   return { ...who, page, context };
@@ -126,8 +140,15 @@ export async function makeRoom(
   others: Account[] = [],
   extra: Json = {},
 ) {
+  // A public group gets its name as its address; a private one something nobody can guess.
   const name = unique('room');
-  await owner.api('POST', '/rooms', { name, ...extra });
+  const { visibility, ...rest } = extra;
+  await owner.api('POST', '/rooms', {
+    title: name,
+    visibility: 'public',
+    ...rest,
+  });
+  if (visibility) await owner.api('PATCH', `/rooms/${name}`, { visibility });
   for (const other of others) {
     await other.api('POST', `/rooms/${name}/join`);
   }
@@ -151,7 +172,7 @@ export const roomLink = (page: Page, room: string) =>
     .getByRole('link', { name: new RegExp(room) });
 
 export const joinButton = (page: Page) =>
-  page.getByRole('button', { name: 'Join the room' });
+  page.getByRole('button', { name: 'Join the group' });
 
 /** Opens a room, joins it if that is needed, and waits until it is live. */
 export async function enter(page: Page, room: string) {
@@ -161,7 +182,7 @@ export async function enter(page: Page, room: string) {
   await live(page);
 }
 const whoIsHere = (page: Page) =>
-  page.getByRole('button', { name: /^People, [1-9]\d* online/ });
+  page.getByRole('button', { name: /^Members, [1-9]\d* online/ });
 export const live = (page: Page) => expect(whoIsHere(page)).toBeVisible();
 
 export async function say(page: Page, text: string) {
@@ -169,7 +190,7 @@ export async function say(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send' }).click();
 }
 
-/** Shows a part of the room details; on a wide screen "People" is already open. */
+/** Shows a part of the info next to a chat. */
 export async function openPanel(page: Page, button: string | RegExp) {
   const opener = page.getByRole('button', { name: button });
   if ((await opener.getAttribute('aria-pressed')) !== 'true') {

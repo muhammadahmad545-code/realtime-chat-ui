@@ -31,9 +31,9 @@ test('write to someone from a room, without a room', async ({ browser }) => {
   const room = await makeRoom(ann, [bob]);
   await enter(ann.page, room);
   await bob.page.getByRole('link', { name: 'Discover' }).click();
-  await openPanel(ann.page, /^People, /);
+  await openPanel(ann.page, /^Members, /);
   await ann.page
-    .getByRole('complementary', { name: 'Room details' })
+    .getByRole('complementary', { name: 'Group info' })
     .getByRole('button', { name: new RegExp(bob.username) })
     .click();
   await ann.page.getByRole('button', { name: 'Message', exact: true }).click();
@@ -62,7 +62,7 @@ test('write to someone from a room, without a room', async ({ browser }) => {
   await expect(messagesIn(bob.page).getByText('Hi Bob')).toBeVisible();
   await expect(messagesIn(ann.page).getByText('Seen')).toBeVisible();
   // The green dot belongs on the picture.
-  await openPanel(ann.page, 'About this person');
+  await openPanel(ann.page, /^Contact info: /);
   const details = ann.page.getByRole('region', { name: 'About' });
   const [picture, dot] = await Promise.all([
     details.getByText('B', { exact: true }).boundingBox(),
@@ -95,7 +95,7 @@ test('find someone by name, hide the conversation, get it back', async ({
     person(browser, 'ann'),
     account('bob'),
   ]);
-  await ann.page.getByRole('button', { name: 'New message' }).click();
+  await ann.page.getByRole('button', { name: 'New chat' }).click();
   await ann.page.getByRole('searchbox').last().fill(bob.username);
   await ann.page
     .getByRole('button', { name: `Message ${bob.username}` })
@@ -104,7 +104,7 @@ test('find someone by name, hide the conversation, get it back', async ({
   await say(ann.page, 'Are you there?');
   await expect(roomLink(ann.page, bob.username)).toBeVisible();
 
-  await openPanel(ann.page, 'About this person');
+  await openPanel(ann.page, /^Contact info: /);
   await ann.page.getByRole('button', { name: 'Hide this' }).click();
   await expect(ann.page).toHaveURL('/');
   await expect(roomLink(ann.page, bob.username)).toHaveCount(0);
@@ -130,7 +130,7 @@ test('block someone, and allow them again', async ({ browser }) => {
       await expect(messagesIn(page).getByText('Buy my coins')).toBeVisible();
     }),
   );
-  await openPanel(bob.page, 'About this person');
+  await openPanel(bob.page, /^Contact info: /);
   await bob.page.getByRole('button', { name: `Block ${ann.username}` }).click();
   await confirm(bob.page, 'Block');
   await expect(bob.page.getByText(`You blocked ${ann.username}`)).toBeVisible();
@@ -140,7 +140,8 @@ test('block someone, and allow them again', async ({ browser }) => {
     'does not accept messages from you',
   );
 
-  await bob.page.getByRole('link', { name: 'You', exact: true }).click();
+  await bob.page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await bob.page.getByRole('link', { name: /^Blocked people/ }).click();
   await bob.page
     .getByRole('button', { name: `Unblock ${ann.username}` })
     .click();
@@ -178,7 +179,7 @@ test('a new public room shows for someone already looking at Discover', async ({
     person(browser, 'ann', '/discover'),
     person(browser, 'bob', '/discover'),
   ]);
-  const list = bob.page.getByRole('list', { name: 'Public rooms' });
+  const list = bob.page.getByRole('list', { name: 'Public groups' });
   await expect(list).toHaveAttribute('aria-busy', 'false');
   const room = await makeRoom(ann);
   const row = list.getByRole('listitem').filter({ hasText: room });
@@ -205,24 +206,24 @@ test('from the people of a room to your profile and back', async ({ page }) => {
   const room = await makeRoom(ann);
   await openAs(page, ann, `/chat/${room}`);
   await live(page);
-  const panel = page.getByRole('complementary', { name: 'Room details' });
-  await openPanel(page, /^People, /);
+  const panel = page.getByRole('complementary', { name: 'Group info' });
+  await openPanel(page, /^Members, /);
   await panel.getByRole('button', { name: /\(you\)/ }).click();
   await page.getByRole('link', { name: 'Edit your profile' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Ann of Cleves');
   await page.getByRole('button', { name: 'Save profile' }).click();
   await expect(status(page)).toContainText('Profile saved');
-  await page.getByRole('button', { name: `Back to #${room}` }).click();
+  await page.getByRole('button', { name: `Back to ${room}` }).click();
   await expect(page).toHaveURL(`/chat/${room}`);
   await expect(panel).toContainText('Ann of Cleves');
   // The same from the menu.
-  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.getByRole('button', { name: 'Close info' }).click();
   await expect(panel).toHaveCount(0);
-  await page.getByRole('link', { name: 'You', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'You', exact: true }),
+    page.getByRole('heading', { name: 'Settings', exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: `Back to #${room}` }).click();
+  await page.getByRole('button', { name: `Back to ${room}` }).click();
   await expect(page).toHaveURL(`/chat/${room}`);
 });
 
@@ -240,7 +241,7 @@ test('a report about the only owner is in the inbox, and leads to it', async ({
   await menu.getByRole('button', { name: 'Report' }).click();
   // Said before it is sent.
   await expect(bob.page.getByRole('dialog')).toContainText(
-    `Only ${ann.username} runs #${room}`,
+    `Only ${ann.username} runs ${room}`,
   );
   await bob.page.getByRole('button', { name: 'Send report' }).click();
 
@@ -275,7 +276,7 @@ test('a poll between two people', async ({ browser }) => {
     }),
   );
   await ann.page
-    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
     .click();
   await ann.page.getByRole('button', { name: 'Poll', exact: true }).click();
   const dialog = ann.page.getByRole('dialog', { name: 'New poll' });

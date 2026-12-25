@@ -5,7 +5,7 @@ import type { OutgoingMessage } from './types';
 export interface Kept {
   username: string;
   drafts: Map<string, string>;
-  /** Pictures or a recording that are not sent yet, by room. */
+  /** Files that are not sent yet, by chat. */
   attached: Map<string, Attachment>;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;

@@ -34,9 +34,7 @@ test('whoever left a room is not put back into it by opening its address', async
   await enter(bob.page, room);
   await bob.api('POST', `/rooms/${room}/leave`);
   await bob.page.goto(`/chat/${room}`);
-  await expect(bob.page.getByRole('alert')).toContainText(
-    'You are not in this room',
-  );
+  await expect(bob.page.getByRole('alert')).toContainText('Join the group');
   await expect(roomLink(bob.page, room)).toHaveCount(0);
   await joinButton(bob.page).click();
   await say(bob.page, 'Back again');
@@ -44,17 +42,19 @@ test('whoever left a room is not put back into it by opening its address', async
   await expect(roomLink(bob.page, room)).toBeVisible();
 });
 
-test('a room made from the "not found" page works like any other', async ({
+test('an address without a group says so, and a new group follows its messages', async ({
   page,
 }) => {
   const ann = await account('ann');
   const room = unique('room');
   await openAs(page, ann, `/chat/${room}`);
-  await page.getByRole('button', { name: `Create #${room}` }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Create room' })
-    .click();
+  await expect(
+    page.getByRole('heading', { name: /^There is no such group/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'New group' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name', { exact: true }).fill(room);
+  await dialog.getByRole('button', { name: 'Create group' }).click();
   await expect(box(page)).toBeVisible();
   // It follows the newest message, also when there are more than fit.
   for (let i = 1; i <= 9; i++) await say(page, `Line ${i}\nwith\nmore\nlines`);
@@ -79,7 +79,7 @@ test('a broken address or a lost file does not leave an empty page', async ({
   await page.route(/EmojiPanel.*\.js/, (route) => route.abort());
   await enter(page, room);
   await box(page).fill('Not lost');
-  await page.getByRole('button', { name: 'Add an emoji' }).click();
+  await page.getByRole('button', { name: 'Emoji and stickers' }).click();
   await expect(page.getByText('The emoji could not be loaded')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(box(page)).toHaveValue('Not lost');
@@ -134,11 +134,11 @@ test('works with blocked storage and in an older browser', async ({ page }) => {
   const name = unique('old');
   await signUp(page, name);
   await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible();
-  await page.getByRole('button', { name: 'Create a room' }).click();
+  await page.getByRole('button', { name: 'New group' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill(unique('room'));
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: 'Create room' })
+    .getByRole('button', { name: 'Create group' })
     .click();
   await say(page, 'See https://example.com');
   await expect(
@@ -147,9 +147,9 @@ test('works with blocked storage and in an older browser', async ({ page }) => {
   await (
     await actionsFor(page, 'See https')
   )
-    .getByRole('button', { name: 'Save for later' })
+    .getByRole('button', { name: 'Star', exact: true })
     .click();
-  await expect(messagesIn(page).getByText('Saved')).toBeVisible();
+  await expect(messagesIn(page).getByText('Starred')).toBeVisible();
   expect(problems.filter((text) => !/Blocked/.test(text))).toEqual([]);
 });
 
@@ -293,7 +293,7 @@ test('every page says so when the server cannot be reached', async ({
   const ann = await account('ann');
   await page.route(/:3210\//, (route) => route.abort());
   await page.routeWebSocket(/:3210\//, (ws) => ws.close());
-  for (const path of ['/', '/discover', '/inbox', '/saved']) {
+  for (const path of ['/', '/discover', '/inbox', '/starred']) {
     await openAs(page, ann, path);
     await expect(
       page.getByText('Cannot reach the server').first(),
@@ -304,4 +304,18 @@ test('every page says so when the server cannot be reached', async ({
   await page.unrouteAll();
   await openAs(page, ann, '/inbox');
   await expect(page.getByText('Cannot reach the server')).toHaveCount(0);
+});
+
+test('a part of the site that fails to load for a moment is tried again', async ({
+  page,
+}) => {
+  let tries = 0;
+  // The first two times it does not get through.
+  await page.route(/DiscoverPage.*\.js/, (route) =>
+    ++tries < 3 ? route.abort() : route.continue(),
+  );
+  await openAs(page, await account('ann'));
+  await page.getByRole('link', { name: 'Discover', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible();
+  expect(tries).toBe(3);
 });

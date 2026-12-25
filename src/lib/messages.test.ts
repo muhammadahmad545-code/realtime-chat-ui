@@ -17,7 +17,7 @@ import {
   seenBy,
   splitLinks,
   splitText,
-  toRoomName,
+  toAddress,
   toRows,
   keepPlaces,
   titleOf,
@@ -33,6 +33,8 @@ const message = (id: number, values: Partial<Message> = {}): Message => ({
   content: `${id}`,
   image: null,
   voice: null,
+  file: null,
+  sticker: null,
   poll: null,
   event: null,
   forwarded: false,
@@ -127,7 +129,7 @@ describe('room names', () => {
     [`${'a'.repeat(29)} b`, 'a'.repeat(29)],
     ['!!!', ''],
   ])('%s becomes "%s"', (typed, name) => {
-    expect(toRoomName(typed)).toBe(name);
+    expect(toAddress(typed)).toBe(name);
   });
 });
 
@@ -169,6 +171,8 @@ describe('changed messages', () => {
       hasVoice: false,
       hasPoll: false,
       hasEvent: false,
+      hasSticker: false,
+      file: null,
       deleted: false,
     };
     const list = [message(1), message(2, { replyTo: quote }), message(3)];
@@ -209,7 +213,7 @@ describe('mentions', () => {
   });
 });
 
-it('a newer list of rooms keeps the places of the ones on screen', () => {
+it('a newer list of groups keeps the places of the ones on screen', () => {
   const rooms = (...names: string[]) =>
     names.map((name) => ({ name }) as FoundRoom);
   const names = (list: FoundRoom[]) => list.map((room) => room.name);
@@ -219,10 +223,13 @@ it('a newer list of rooms keeps the places of the ones on screen', () => {
   expect(names(keepPlaces([], rooms('b', 'a')))).toEqual(['b', 'a']);
 });
 
-it('a conversation is called after the other person', () => {
+it('a conversation is called after the other person, a group by its name', () => {
   const ann = { username: 'ann', name: 'Ann Lee', avatar: null, status: '' };
-  expect(titleOf({ name: 'dm.1', person: ann })).toBe('Ann Lee');
-  expect(titleOf({ name: 'general', person: null })).toBe('#general');
+  expect(titleOf({ name: 'dm.1', title: '', person: ann })).toBe('Ann Lee');
+  const group = { name: 'family-x1', title: 'Our family', person: null };
+  expect(titleOf(group)).toBe('Our family');
+  // Made before groups had names of their own.
+  expect(titleOf({ ...group, title: '' })).toBe('family-x1');
 });
 
 describe('text styles', () => {

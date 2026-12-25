@@ -1,43 +1,159 @@
+import { LogOut, Pencil, Trash2, UserPlus, UsersRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
-import type { Notify, RoomDetails, User } from '../lib/types';
+import { isBlank, titleOf } from '../lib/messages';
+import type { Picture, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
-import { useNotify } from '../lib/useNotify';
-import { CapacityField } from './CreateRoomDialog';
-import IconPicker from './IconPicker';
-import ListChoices from './ListChoices';
-import { Reports } from './RoomPanel';
+import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
+import { CapacityField, MAX_TITLE } from './CreateRoomDialog';
+import GroupPicture from './GroupPicture';
+import { MemberList, mayInvite, type PanelName } from './RoomPanel';
+import Reports from './Reports';
 import RoomTile from './RoomTile';
 import SaveBar from './SaveBar';
 import TimerChoice from './TimerChoice';
 import VisibilityPicker from './VisibilityPicker';
 
-const NOTIFY: [Notify, string][] = [
-  ['all', 'Every message'],
-  ['mentions', 'Only mentions and answers'],
-  ['off', 'Nothing'],
-];
+const SHOWN = 6;
 
-/** The facts about a room, your own choices for it, and for its staff the controls. */
+/** Group info: what it is, what was shared, your own choices, and who is in it. */
 export default function RoomSettings({
   room,
+  me,
+  onPanel,
+  onPerson,
   onJump,
 }: {
   room: RoomDetails;
+  me: string;
+  onPanel: (panel: PanelName) => void;
+  onPerson: (username: string) => void;
   onJump: (id: string) => void;
 }) {
-  const { call } = useChat();
-  const { attempt, confirm } = useUi();
-  const [notify, changeNotify] = useNotify(room);
+  const leave = useLeaveGroup();
   const staff = room.role !== 'member';
   const owner = room.role === 'owner';
+  const title = titleOf(room);
+  const kind = room.visibility === 'private' ? 'Private' : 'Public';
 
-  const leave = async () => {
+  return (
+    <div className="space-y-5">
+      <section
+        aria-label="About"
+        className="flex flex-col items-center text-center"
+      >
+        <RoomTile room={room} size={104} />
+        <h3 dir="auto" className="mt-3 text-2xl font-bold wrap-anywhere">
+          {title}
+        </h3>
+        <p className="text-soft">
+          {kind} group, {room.memberCount}{' '}
+          {room.memberCount === 1 ? 'member' : 'members'}
+        </p>
+        {room.description && (
+          <p dir="auto" className="mt-2 wrap-anywhere">
+            {room.description}
+          </p>
+        )}
+      </section>
+
+      {staff && <Reports room={room.name} onJump={onJump} />}
+
+      <ContentRows room={room} onPanel={onPanel} />
+      <ChoiceRows room={room} />
+      {staff && <TimerChoice room={room} />}
+      <Rows>
+        {mayInvite(room) && (
+          <Row
+            Icon={UserPlus}
+            text="Invite people"
+            onClick={() => onPanel('people')}
+          />
+        )}
+        {staff && (
+          <Row
+            Icon={Pencil}
+            text="Group settings"
+            note="Name, picture, description and who can join"
+            onClick={() => onPanel('edit')}
+          />
+        )}
+      </Rows>
+
+      <section aria-label="Members">
+        <h3 className="mb-1.5 font-bold">
+          {room.members.length}{' '}
+          {room.members.length === 1 ? 'member' : 'members'}
+        </h3>
+        <MemberList
+          people={room.members}
+          me={me}
+          most={SHOWN}
+          onPerson={onPerson}
+        />
+        {room.members.length > SHOWN && (
+          <button
+            className="button-plain -mx-1 w-full"
+            onClick={() => onPanel('people')}
+          >
+            <UsersRound size={19} aria-hidden="true" /> See all{' '}
+            {room.members.length}
+          </button>
+        )}
+      </section>
+
+      <Rows>
+        {owner ? (
+          <Row
+            Icon={Trash2}
+            text="Delete this group"
+            danger
+            leads={false}
+            onClick={() => void leave(room)}
+          />
+        ) : (
+          <Row
+            Icon={LogOut}
+            text="Leave this group"
+            danger
+            leads={false}
+            onClick={() => void leave(room)}
+          />
+        )}
+      </Rows>
+      <p className="text-soft text-sm">
+        {owner &&
+          'To leave instead, make someone else the owner first: choose them in the list of members. '}
+        Made on {longDate(room.createdAt)}, for up to {room.capacity} people.
+      </p>
+    </div>
+  );
+}
+
+/** Asks first, then leaves a group, or deletes it when it is yours. */
+export function useLeaveGroup() {
+  const { call } = useChat();
+  const { attempt, confirm } = useUi();
+  return async (room: RoomDetails) => {
+    const title = titleOf(room);
+    if (room.role === 'owner') {
+      const yes = await confirm({
+        title: `Delete ${title}?`,
+        text: 'All its messages, pictures and documents are deleted for everyone. This cannot be undone.',
+        action: 'Delete group',
+        danger: true,
+      });
+      if (yes) {
+        await attempt(() => call(`/rooms/${room.name}`, { method: 'DELETE' }));
+      }
+      return;
+    }
     const yes = await confirm({
-      title: `Leave #${room.name}?`,
+      title: `Leave ${title}?`,
       text:
         room.visibility === 'private'
           ? 'You need a new invitation to come back.'
@@ -51,159 +167,127 @@ export default function RoomSettings({
       );
     }
   };
-  const remove = async () => {
-    const yes = await confirm({
-      title: `Delete #${room.name}?`,
-      text: 'All its messages and pictures are deleted for everyone. This cannot be undone.',
-      action: 'Delete room',
-      danger: true,
-    });
-    if (yes) {
-      await attempt(() => call(`/rooms/${room.name}`, { method: 'DELETE' }));
-    }
-  };
-
-  return (
-    <div className="space-y-7">
-      <section aria-label="About">
-        <RoomTile room={room} size={56} />
-        <h3 className="mt-3 text-xl font-bold wrap-anywhere">#{room.name}</h3>
-        {room.description && (
-          <p dir="auto" className="mt-1 wrap-anywhere">
-            {room.description}
-          </p>
-        )}
-        <p className="text-soft mt-2 text-sm">
-          {room.visibility === 'private' ? 'Private' : 'Public'} room with{' '}
-          {room.memberCount} of up to {room.capacity} people, made on{' '}
-          {longDate(room.createdAt)}
-        </p>
-      </section>
-
-      {staff && <Reports room={room.name} onJump={onJump} />}
-
-      <section>
-        <label className="label" htmlFor="notify">
-          Tell me about
-        </label>
-        <select
-          id="notify"
-          className="field"
-          value={notify}
-          onChange={(event) => void changeNotify(event.target.value as Notify)}
-        >
-          {NOTIFY.map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
-        <div className="mt-3">
-          <ListChoices room={room} />
-        </div>
-      </section>
-
-      {staff && <TimerChoice room={room} />}
-      {staff && <EditRoom room={room} owner={owner} />}
-      {staff && <Bans room={room.name} />}
-
-      <section className="border-line border-t pt-4">
-        {owner ? (
-          <>
-            <button
-              className="button button-danger w-full"
-              onClick={() => void remove()}
-            >
-              Delete this room
-            </button>
-            <p className="text-soft mt-2 text-sm">
-              To leave instead, make someone else the owner first: choose them
-              under People.
-            </p>
-          </>
-        ) : (
-          <button
-            className="button-quiet text-danger w-full"
-            onClick={() => void leave()}
-          >
-            Leave this room
-          </button>
-        )}
-      </section>
-    </div>
-  );
 }
 
-function EditRoom({ room, owner }: { room: RoomDetails; owner: boolean }) {
+/** For the owner and admins. */
+export function EditGroup({ room }: { room: RoomDetails }) {
   const { call } = useChat();
   const { attempt } = useUi();
+  const owner = room.role === 'owner';
   const { values, changed, change, done, reset } = useDraft(
     `room ${room.name}`,
     {
+      title: titleOf(room),
       description: room.description,
       icon: room.icon,
       visibility: room.visibility,
       capacity: String(room.capacity),
     },
   );
-  const { description, icon, visibility, capacity } = values;
+  const { title, description, icon, visibility, capacity } = values;
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (isBlank(title)) return setError('Give the group a name.');
+    setError('');
     setBusy(true);
     const saved = await attempt(
       () =>
         call(`/rooms/${room.name}`, {
           method: 'PATCH',
           body: {
+            title: title.trim(),
             description,
             icon,
             // Only the owner may send these.
             ...(owner && { visibility, capacity: Number(capacity) }),
           },
         }),
-      'Room saved',
+      'Group saved',
     );
     setBusy(false);
     if (saved) done(values);
   };
+  /** At once, without the button. */
+  const setPicture = async (picture: Picture | null) => {
+    setBusy(true);
+    const path = `/rooms/${room.name}/picture`;
+    await attempt(
+      async () => {
+        if (!picture) return call(path, { method: 'DELETE' });
+        const form = new FormData();
+        form.append('image', picture.blob, 'picture');
+        URL.revokeObjectURL(picture.preview);
+        await call(path, { method: 'PUT', body: form });
+      },
+      picture ? 'Picture changed' : 'Picture removed',
+    );
+    setBusy(false);
+  };
 
   return (
-    <form onSubmit={save} noValidate className="space-y-5">
-      <h3 className="text-lg font-bold">Room settings</h3>
-      <div>
-        <label className="label" htmlFor="room-about">
-          What is it about?
-        </label>
-        <textarea
-          id="room-about"
-          className="field"
-          rows={2}
-          maxLength={200}
-          value={description}
-          onChange={(event) => change({ description: event.target.value })}
+    <div className="space-y-7">
+      <form onSubmit={save} noValidate className="space-y-5">
+        <div>
+          <label className="label" htmlFor="group-title">
+            Name
+          </label>
+          <input
+            id="group-title"
+            className="field"
+            dir="auto"
+            maxLength={MAX_TITLE}
+            value={title}
+            onChange={(event) => change({ title: event.target.value })}
+            autoComplete="off"
+          />
+        </div>
+        <GroupPicture
+          name={room.name}
+          icon={icon}
+          picture={room.picture && imageUrl(room.picture)}
+          busy={busy}
+          onIcon={(next) => change({ icon: next })}
+          onPicture={(picture) => void setPicture(picture)}
+          onProblem={setError}
         />
-      </div>
-      <IconPicker
-        name={room.name}
-        value={icon}
-        onChange={(next) => change({ icon: next })}
-      />
-      {owner && (
-        <>
-          <VisibilityPicker
-            value={visibility}
-            onChange={(next) => change({ visibility: next })}
+        <div>
+          <label className="label" htmlFor="group-about">
+            What is it about?
+          </label>
+          <textarea
+            id="group-about"
+            className="field"
+            dir="auto"
+            rows={2}
+            maxLength={200}
+            value={description}
+            onChange={(event) => change({ description: event.target.value })}
           />
-          <CapacityField
-            value={capacity}
-            onChange={(next) => change({ capacity: next })}
-          />
-        </>
-      )}
-      <SaveBar text="Save" changed={changed} busy={busy} onUndo={reset} />
-    </form>
+        </div>
+        {owner && (
+          <>
+            <VisibilityPicker
+              value={visibility}
+              onChange={(next) => change({ visibility: next })}
+            />
+            <CapacityField
+              value={capacity}
+              onChange={(next) => change({ capacity: next })}
+            />
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-danger">
+            {error}
+          </p>
+        )}
+        <SaveBar text="Save" changed={changed} busy={busy} onUndo={reset} />
+      </form>
+      <Bans room={room.name} />
+    </div>
   );
 }
 

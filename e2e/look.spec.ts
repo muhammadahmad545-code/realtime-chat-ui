@@ -116,13 +116,15 @@ async function pages(page: Page, check: Check) {
   await page.goto('/register');
   await page.getByLabel('Username').fill(unique('new'));
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await expect(page.getByText(/is free$/)).toBeVisible();
+  await check('a free username');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('recovery-code')).toBeVisible();
   await check('recovery code');
 
   await openAs(page, ann, `/invite/${code}`);
   await expect(
-    page.getByRole('button', { name: 'Open the room' }),
+    page.getByRole('button', { name: 'Open the group' }),
   ).toBeVisible();
   await check('invitation');
   await page.goto('/chat/not-there');
@@ -139,7 +141,7 @@ async function pages(page: Page, check: Check) {
   await expect(
     page.getByRole('link', { name: new RegExp(room) }),
   ).not.toContainText('unread');
-  await page.getByRole('button', { name: `Actions for #${room}` }).focus();
+  await page.getByRole('button', { name: `Actions for ${room}` }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Mark as unread' }).click();
   await expect(
@@ -152,27 +154,43 @@ async function pages(page: Page, check: Check) {
   await expect(page.getByText(/^\d+ found/)).toBeVisible();
   await check('search everywhere');
   await page.goto('/discover');
-  await expect(page.getByRole('list', { name: 'Public rooms' })).toContainText(
+  await expect(page.getByRole('list', { name: 'Public groups' })).toContainText(
     'member',
   );
   await check('discover');
-  await page.getByRole('button', { name: 'Create a room' }).click();
+  await page.getByRole('button', { name: 'New group' }).click();
   await check('create a room');
   await page.goto('/inbox');
   await expect(page.getByRole('button', { name: 'No thanks' })).toBeVisible();
   await check('inbox');
-  await page.goto('/saved');
+  await page.goto('/starred');
   await expect(
     page.getByRole('list', { name: 'Messages for later' }),
   ).toContainText('Do not forget');
   await expect(
-    page.getByRole('list', { name: 'Saved messages' }),
+    page.getByRole('list', { name: 'Starred messages' }),
   ).toContainText('Hello');
   await check('saved messages');
   await page.goto('/settings');
-  await expect(page.getByText('This device,')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Unblock/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Settings' })).toBeVisible();
   await check('settings');
+  for (const [part, shows] of [
+    ['profile', page.getByLabel('Status')],
+    ['invite', page.getByRole('img', { name: /^QR code/ })],
+    ['blocked', page.getByRole('button', { name: /^Unblock/ })],
+    ['account', page.getByText('This device,')],
+  ] as const) {
+    await page.goto(`/settings/${part}`);
+    await expect(shows).toBeVisible();
+    await check(part);
+  }
+  await page.goto(`/u/${ann.username}`);
+  await expect(page.getByText('This is what your friends see')).toBeVisible();
+  await check('your link');
+  await page.goto('/events');
+  await expect(page.getByText('Nothing is planned')).toBeVisible();
+  await page.getByRole('button', { name: 'New event' }).click();
+  await check('where to make an event');
 }
 
 /** Everything in an open room and a conversation. */
@@ -196,14 +214,14 @@ async function chats(page: Page, check: Check) {
   await check('seen and reactions');
   await page.keyboard.press('Escape');
   await page
-    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
     .click();
   await check('add');
   await page.getByRole('button', { name: 'Poll', exact: true }).click();
   await check('new poll');
   await page.keyboard.press('Escape');
   await page
-    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
     .click();
   await page.getByRole('button', { name: 'Send later' }).click();
   await check('send later');
@@ -218,16 +236,51 @@ async function chats(page: Page, check: Check) {
   await expect(page.getByRole('toolbar')).toBeVisible();
   await check('text style');
   await box(page).fill('');
-  await page.getByRole('button', { name: `About #${room}` }).click();
+  await page.getByRole('button', { name: 'Emoji and stickers' }).click();
+  await page.getByRole('button', { name: 'stickers', exact: true }).click();
+  await expect(
+    page.getByRole('list', { name: 'Stickers', exact: true }),
+  ).toBeVisible();
+  await check('stickers');
+  await page.getByRole('button', { name: 'Send sticker: Hello' }).click();
+  await page.getByLabel('Document', { exact: true }).setInputFiles({
+    name: 'A plan.txt',
+    mimeType: '',
+    buffer: Buffer.from('x'),
+  });
+  await check('document to send');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(
+    messagesIn(page).getByRole('button', { name: /^Save A plan/ }),
+  ).toBeVisible();
+  await check('sticker and document');
+  await page.getByRole('button', { name: 'Chat menu' }).click();
+  await check('chat menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: `Group info: ${room}` }).click();
   await expect(page.getByText('Reason:')).toBeVisible();
   await check('room settings');
-  const panel = page.getByRole('complementary', { name: 'Room details' });
-  for (const tab of ['People', 'Pinned', 'Search']) {
-    await panel.getByRole('button', { name: tab, exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Group info' });
+  const back = panel.getByRole('button', { name: 'Back to group info' });
+  for (const part of [
+    'See all',
+    'Pinned messages',
+    'Starred messages',
+    'Search in this chat',
+    'Group settings',
+  ]) {
+    const opener = panel.getByRole('button', { name: part });
+    if (part === 'See all' && !(await opener.count())) continue;
+    await opener.click();
+    await expect(back).toBeVisible();
     await page.waitForTimeout(150);
-    await check(tab);
+    await check(part);
+    await back.click();
   }
-  await panel.getByRole('button', { name: 'Shared', exact: true }).click();
+  await panel.getByRole('button', { name: /^Mute notifications/ }).click();
+  await check('mute');
+  await page.keyboard.press('Escape');
+  await panel.getByRole('button', { name: /^Media, links/ }).click();
   await expect(panel.getByText(/No pictures/)).toBeVisible();
   await check('no pictures');
   for (const kind of ['Links', 'Voice']) {
@@ -235,14 +288,17 @@ async function chats(page: Page, check: Check) {
     await expect(panel.getByRole('list', { name: kind })).toBeVisible();
     await check(kind);
   }
-  await panel.getByRole('button', { name: 'People', exact: true }).click();
+  await back.click();
   await expect(panel).toContainText('(you)');
   await panel.getByRole('button', { name: /bob-/ }).click();
   await expect(page.getByText('Here since')).toBeVisible();
   await check('profile card');
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'New message' }).first().click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await check('main menu');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'New chat' }).first().click();
   await page.getByRole('searchbox').last().fill(bob.username);
   await expect(
     page.getByRole('button', { name: `Message ${bob.username}` }),
@@ -252,7 +308,7 @@ async function chats(page: Page, check: Check) {
   await expect(messagesIn(page).getByText('Only for you')).toBeVisible();
   await check('direct message');
   await page
-    .getByRole('button', { name: `About ${bob.username}` })
+    .getByRole('button', { name: `Contact info: ${bob.username}` })
     .first()
     .click();
   await check('about a person');
@@ -300,7 +356,9 @@ async function extras(page: Page, check: Check) {
   await page.keyboard.press('Escape');
   const add = async (what: string) => {
     await page
-      .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+      .getByRole('button', {
+        name: 'Add a document, pictures, a poll and more',
+      })
       .click();
     await page.getByRole('button', { name: what, exact: true }).click();
   };
@@ -333,12 +391,13 @@ async function extras(page: Page, check: Check) {
   await check('picture viewer');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: /^People/ }).click();
+  await page.getByRole('button', { name: /^Members/ }).click();
   await page.getByRole('button', { name: 'Show as a QR code' }).click();
   await check('QR code');
   await page.keyboard.press('Escape');
-  const panel = page.getByRole('complementary', { name: 'Room details' });
-  await panel.getByRole('button', { name: 'Shared', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Group info' });
+  await panel.getByRole('button', { name: 'Back to group info' }).click();
+  await panel.getByRole('button', { name: /^Media, links/ }).click();
   await panel.getByRole('button', { name: 'Events', exact: true }).click();
   await expect(panel.getByRole('list', { name: 'Events' })).toBeVisible();
   await check('shared events');
@@ -346,16 +405,20 @@ async function extras(page: Page, check: Check) {
   await page.goto('/inbox');
   await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
   await check('coming up');
-  await page.goto('/saved');
+  await page.goto('/starred');
   await expect(page.getByRole('list', { name: 'Reminders' })).toBeVisible();
   await check('reminders');
-  await page.goto('/settings');
+  await page.goto('/events');
+  await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
+  await check('all events');
+  await page.goto('/settings/notifications');
   await page.getByRole('button', { name: 'For one hour' }).click();
   await expect(page.getByText(/^Quiet until/)).toBeVisible();
   await check('pause');
-  await page.getByRole('button', { name: 'Show all keys' }).click();
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /^Keyboard/ }).click();
   await check('keyboard');
-  await page.keyboard.press('Escape');
+  await page.goto('/settings/appearance');
   for (const colour of ['Blue', 'Violet', 'Rose', 'Green', 'Clay']) {
     await page.getByRole('radio', { name: colour }).check({ force: true });
     await check(colour);
@@ -373,6 +436,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test(`no accessibility problems, ${part}, ${colorScheme}`, async ({
       page,
     }) => {
+      test.setTimeout(120_000);
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await walk(page, async (name) => {
         const { violations } = await new AxeBuilder({ page }).analyze();
@@ -396,7 +460,7 @@ for (const [width, height] of [
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => {
-        // The browser itself logs the answer for the room that is not there.
+        // The browser itself logs the answer for the group that is not there.
         if (message.type() === 'error' && !/404/.test(message.text())) {
           errors.push(message.text());
         }
@@ -408,7 +472,7 @@ for (const [width, height] of [
 }
 
 test('the chosen colours are remembered', async ({ page }) => {
-  await openAs(page, await account('ann'), '/settings');
+  await openAs(page, await account('ann'), '/settings/appearance');
   await page.getByText('Dark', { exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
@@ -426,7 +490,7 @@ test('a dialog keeps the keyboard inside and gives focus back', async ({
   page,
 }) => {
   await openAs(page, await account('ann'), '/discover');
-  const button = page.getByRole('button', { name: 'Create a room' });
+  const button = page.getByRole('button', { name: 'New group' });
   await button.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');

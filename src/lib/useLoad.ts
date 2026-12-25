@@ -33,8 +33,6 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
     when.current = options.when;
   });
 
-  // The first connection is made while the first answer loads, so it is not a change.
-  const reconnects = Math.max(connection, 1);
   useEffect(() => {
     if (path === null) return;
     const abort = new AbortController();
@@ -62,7 +60,7 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
         );
       });
     return () => abort.abort();
-  }, [path, round, reconnects, call]);
+  }, [path, round, connection, call]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => {

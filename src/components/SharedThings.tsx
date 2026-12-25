@@ -7,17 +7,19 @@ import type { Message } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 import { EventList } from './ComingUp';
+import FileCard from './FileCard';
 import PictureViewer from './PictureViewer';
 import Problem from './Problem';
 import VoicePlayer from './VoicePlayer';
 
-type Kind = 'pictures' | 'links' | 'recordings' | 'events';
+type Kind = 'pictures' | 'files' | 'links' | 'recordings' | 'events';
 interface SharedPage {
   messages: Message[];
   hasMore: boolean;
 }
 const KINDS: [Kind, string, string][] = [
-  ['pictures', 'Pictures', 'No pictures have been sent here yet.'],
+  ['pictures', 'Media', 'No pictures have been sent here yet.'],
+  ['files', 'Docs', 'No documents have been sent here yet.'],
   ['links', 'Links', 'No links have been sent here yet.'],
   ['recordings', 'Voice', 'No voice messages have been sent here yet.'],
   // It has its own list, see below.
@@ -159,12 +161,14 @@ function Things({
         </ul>
       ) : (
         <ul
-          aria-label={kind === 'links' ? 'Links' : 'Voice'}
+          aria-label={KINDS.find(([name]) => name === kind)![1]}
           className="divide-line divide-y"
         >
           {messages.map((message) => (
             <li key={message._id} className="py-2.5 first:pt-0">
-              {message.voice ? (
+              {message.file ? (
+                <FileCard file={message.file} />
+              ) : message.voice ? (
                 <VoicePlayer
                   src={imageUrl(message.voice.id)}
                   seconds={message.voice.seconds}

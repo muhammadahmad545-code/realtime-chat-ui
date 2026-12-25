@@ -18,7 +18,7 @@ export default function AuthLayout({
         className="bg-deep text-on-deep hidden w-[46%] shrink-0 flex-col justify-center overflow-hidden px-12 py-10 lg:flex xl:px-20"
       >
         <p className="font-display mb-10 max-w-md text-5xl leading-[1.05] font-bold tracking-tight">
-          Open a room and talk.
+          Talk with your people.
         </p>
         <Conversation />
       </aside>

@@ -35,8 +35,8 @@ test('two people talk live, with typing, seen and who is online', async ({
   await roomLink(bob.page, room).click();
   await expect(messagesIn(bob.page)).toContainText('Hello <b>there</b>');
   await expect(messages.getByText(`Seen by ${bob.username}`)).toBeVisible();
-  const people = ann.page.getByRole('button', { name: /^People, / });
-  await expect(people).toHaveAccessibleName('People, 2 online');
+  const people = ann.page.getByRole('button', { name: /^Members, / });
+  await expect(people).toHaveAccessibleName('Members, 2 online');
 
   await box(bob.page).pressSequentially('Hi');
   await expect(ann.page.getByText(`${bob.username} is typing`)).toBeVisible();
@@ -52,7 +52,7 @@ test('two people talk live, with typing, seen and who is online', async ({
   await expect(messages.getByText(`Seen by ${bob.username}`)).toBeVisible();
 
   await bob.context.close();
-  await expect(people).toHaveAccessibleName('People, 1 online');
+  await expect(people).toHaveAccessibleName('Members, 1 online');
 });
 
 test('answer, react, edit and delete, seen by both', async ({ browser }) => {
@@ -154,7 +154,7 @@ test('mentions are suggested, marked and land in the inbox', async ({
   await expect(inbox).not.toContainText('new');
 });
 
-test('notifications follow the choice made for the room', async ({
+test('notifications follow the choice made for the group', async ({
   browser,
 }) => {
   const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
@@ -181,17 +181,18 @@ test('notifications follow the choice made for the room', async ({
   const send = (content: string) =>
     ann.api('POST', '/chat/send', { room, content });
 
-  await openAs(page, bob, '/settings');
+  await openAs(page, bob, '/settings/notifications');
   await page.getByText('Show notifications on this device').click();
   await expect(page.getByRole('switch')).toBeChecked();
   await expect(page.getByRole('link', { name: /Chats/ })).toBeVisible();
   await send('One');
-  await expect.poll(shown).toEqual([`${ann.username} in #${room}: One`]);
+  await expect.poll(shown).toEqual([`${ann.username} in ${room}: One`]);
 
   await page.getByRole('link', { name: /Chats/ }).click();
   await roomLink(page, room).click();
-  await page.getByRole('button', { name: `About #${room}` }).click();
-  await page.getByLabel('Tell me about').selectOption('mentions');
+  await page.getByRole('button', { name: `Group info: ${room}` }).click();
+  await page.getByRole('button', { name: /^Mute notifications/ }).click();
+  await page.getByRole('button', { name: /^Only mentions/ }).click();
   await expect
     .poll(() => bob.api<{ notify: string }>('GET', `/rooms/${room}`))
     .toMatchObject({ notify: 'mentions' });
@@ -229,7 +230,7 @@ test('pictures can be sent and opened, and emoji added', async ({
     buffer: await drawPng(ann.page, 3200, 1600),
   });
   await expect(ann.page.getByAltText('Picture to send')).toBeVisible();
-  await ann.page.getByRole('button', { name: 'Add an emoji' }).click();
+  await ann.page.getByRole('button', { name: 'Emoji and stickers' }).click();
   await ann.page
     .getByRole('button', { name: 'grinning face', exact: true })
     .click();
@@ -307,7 +308,7 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   expect(history).toEqual(['']);
 
   await page.getByRole('button', { name: 'Search messages' }).click();
-  const search = page.getByRole('searchbox', { name: `Search in #${room}` });
+  const search = page.getByRole('searchbox', { name: `Search in ${room}` });
   await search.fill('nothing like this');
   await expect(page.getByText('No messages with that text')).toBeVisible();
   // Characters that mean something in a search pattern are plain text here.
@@ -330,6 +331,7 @@ test('search and pins lead to an old message and back', async ({ page }) => {
   await expect(messages.getByText('Newest of all')).toBeInViewport();
   await expect(messages.getByText('Hay 111.')).toBeAttached();
 
+  await page.getByRole('button', { name: 'Chat menu' }).click();
   await page.getByRole('button', { name: 'Pinned messages' }).click();
   await page
     .getByRole('list', { name: 'Pinned messages' })
@@ -352,7 +354,7 @@ test('unread messages are counted in the list and the tab title', async ({
   await one.send('a');
   await one.send('b');
   await expect(link).toContainText('2 unread');
-  await expect(page).toHaveTitle(`(2) #${two.room} · Realtime Chat`);
+  await expect(page).toHaveTitle(`(2) ${two.room} · Realtime Chat`);
   await page.reload();
   await expect(link).toContainText('2 unread');
   await link.click();
@@ -481,7 +483,7 @@ test('moving between pages keeps the one live connection', async ({ page }) => {
   await roomLink(page, two).click();
   await live(page);
   await page.getByRole('link', { name: 'Discover' }).click();
-  await expect(page.getByRole('list', { name: 'Public rooms' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Public groups' })).toBeVisible();
   await page.getByRole('link', { name: 'Chats' }).click();
   await roomLink(page, one).click();
   await live(page);

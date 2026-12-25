@@ -12,7 +12,18 @@ const toBlob = (canvas: HTMLCanvasElement, type: string) =>
  */
 export async function preparePicture(
   file: File,
-  { square }: { square?: number } = {},
+  {
+    square,
+    whole = false,
+    most = MAX_BYTES,
+  }: {
+    /** The longest side of a square picture. */
+    square?: number;
+    /** Keeps all of it, with see-through edges, instead of cutting out the middle. */
+    whole?: boolean;
+    /** In bytes. */
+    most?: number;
+  } = {},
 ): Promise<Picture> {
   let source: ImageBitmap;
   try {
@@ -23,7 +34,9 @@ export async function preparePicture(
 
   // Drawing a GIF would stop it moving, so it is sent as it is.
   const keep = file.type === 'image/gif' && !square;
-  const crop = Math.min(source.width, source.height);
+  const crop = whole
+    ? Math.max(source.width, source.height)
+    : Math.min(source.width, source.height);
   const sw = square ? crop : source.width;
   const sh = square ? crop : source.height;
   const scale = keep ? 1 : Math.min(1, (square ?? MAX_SIDE) / Math.max(sw, sh));
@@ -55,6 +68,9 @@ export async function preparePicture(
   }
   source.close();
 
+  if (blob && square && square > 160 && blob.size > most) {
+    return preparePicture(file, { square: square * 0.75, whole, most });
+  }
   if (!blob) throw new Error('Could not read that picture.');
   if (blob.size > MAX_BYTES) {
     throw new Error('That picture is too big (3 MB at most).');

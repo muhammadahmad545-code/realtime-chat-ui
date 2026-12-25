@@ -23,7 +23,7 @@ test('from the start page to an account, out and in again', async ({
   const name = unique('ann');
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Open a room and talk.' }),
+    page.getByRole('heading', { name: 'Talk with your people.' }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Create an account' }).first().click();
   await page.getByLabel('Username').fill(name);
@@ -38,8 +38,8 @@ test('from the start page to an account, out and in again', async ({
   await passWelcome(page);
   await expect(page).toHaveURL('/discover');
 
-  await page.getByRole('link', { name: 'You', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign out/ }).click();
   await expect(page).toHaveURL('/login');
 
   await page.getByLabel('Username').fill(name);
@@ -83,6 +83,7 @@ test('a link to a room opens it after signing up', async ({ page }) => {
   const room = await makeRoom(await account('bob'));
   await page.goto(`/chat/${room}`);
   await expect(page).toHaveURL('/login');
+  await page.getByRole('link', { name: 'Create an account' }).click();
   await signUpInstead(page);
   await expect(page).toHaveURL(`/chat/${room}`);
 });
@@ -104,8 +105,8 @@ test('the recovery code sets a new password once', async ({ page }) => {
   expect(await passWelcome(page)).not.toBe(ann.code);
   await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'You', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign out/ }).click();
   await recover(ann.code);
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL('/recover');
@@ -134,7 +135,7 @@ test('signing out in one tab signs out the other', async ({
   const second = await context.newPage();
   await second.goto('/');
   await expect(second.getByRole('heading', { name: 'Chats' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign out/ }).click();
   await expect(second.getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 
@@ -143,7 +144,7 @@ test('other devices can be signed out, also by a new password', async ({
   browser,
 }) => {
   const ann = await account('ann');
-  await openAs(page, ann, '/settings');
+  await openAs(page, ann, '/settings/account');
   const signInElsewhere = async () => {
     const other = await (await browser.newContext()).newPage();
     await other.goto('/login');
@@ -178,7 +179,7 @@ test('a changed profile is seen by the others straight away', async ({
   browser,
 }) => {
   const [ann, bob] = await Promise.all([
-    person(browser, 'ann', '/settings'),
+    person(browser, 'ann', '/settings/profile'),
     person(browser, 'bob'),
   ]);
   const room = await makeRoom(bob, [ann]);
@@ -220,7 +221,7 @@ test('a picture can be added while signing up', async ({ page }) => {
   await page.goto('/register');
   await signUp(page, unique('ann'), await drawPng(page, 900, 500));
   await expect(
-    page.getByRole('link', { name: 'You', exact: true }).locator('img'),
+    page.getByRole('link', { name: 'Settings', exact: true }).locator('img'),
   ).toHaveJSProperty('naturalWidth', 256);
 });
 
@@ -236,7 +237,7 @@ test('deleting an account takes the name off its messages', async ({
   await say(ann.page, 'I was here');
   await expect(messagesIn(ann.page).getByText('Sent')).toBeVisible();
 
-  await ann.page.goto('/settings');
+  await ann.page.goto('/settings/account');
   await ann.page.getByRole('button', { name: 'Delete my account' }).click();
   const dialog = ann.page.getByRole('dialog');
   await dialog.getByLabel('Your password').fill('wrong one here');
@@ -258,7 +259,7 @@ test('saving a profile does not undo changes from another device', async ({
   const ann = await account('ann');
   await ann.api('PATCH', '/users/me', { name: 'Ann Lee', status: 'Away' });
   // This browser still has the old profile.
-  await openAs(page, ann, '/settings');
+  await openAs(page, ann, '/settings/profile');
   await expect(page.getByLabel('Status')).toHaveValue('Away');
   await page.getByLabel('About you').fill('Likes maps.');
   await page.getByRole('button', { name: 'Save profile' }).click();
@@ -272,7 +273,7 @@ test('saving a profile does not undo changes from another device', async ({
 
 test('a new recovery code replaces the old one', async ({ page }) => {
   const ann = await account('ann');
-  await openAs(page, ann, '/settings');
+  await openAs(page, ann, '/settings/account');
   await page.getByRole('button', { name: 'Make a new code' }).click();
   await page.getByLabel('Your password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Make new code' }).click();

@@ -1,7 +1,7 @@
 {
   "name": "Realtime Chat",
   "short_name": "Chat",
-  "description": "Rooms and private conversations with live messages.",
+  "description": "Groups and private conversations with live messages.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -21,6 +21,6 @@
   ],
   "shortcuts": [
     { "name": "Inbox", "url": "/inbox" },
-    { "name": "Discover rooms", "url": "/discover" }
+    { "name": "Discover groups", "url": "/discover" }
   ]
 }

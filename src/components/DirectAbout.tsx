@@ -1,34 +1,37 @@
+import { Ban, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import { GONE } from '../lib/messages';
-import type { Profile, RoomDetails, User } from '../lib/types';
+import type { Contact, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
-import { useNotify } from '../lib/useNotify';
 import Avatar from './Avatar';
-import ListChoices from './ListChoices';
+import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
+import GroupsInCommon from './GroupsInCommon';
+import type { PanelName } from './RoomPanel';
 import TimerChoice from './TimerChoice';
 
-/** Who you are writing with, and your choices for this conversation. */
+/** Contact info: who you are writing with, and everything about this conversation. */
 export default function DirectAbout({
   room,
   person,
+  onPanel,
 }: {
   room: RoomDetails;
   person: User;
+  onPanel: (panel: PanelName) => void;
 }) {
   const { call } = useChat();
   const { attempt } = useUi();
   const navigate = useNavigate();
   const block = useBlock();
   const gone = person.username === GONE;
-  const { data: profile } = useLoad<Profile>(
+  const { data: profile } = useLoad<Contact>(
     gone ? null : `/users/${encodeURIComponent(person.username)}`,
     { events: ['profile'] },
   );
-  const [notify, changeNotify] = useNotify(room);
   const online = room.members.some(
     (m) => m.user.username === person.username && m.online,
   );
@@ -42,10 +45,13 @@ export default function DirectAbout({
   };
 
   return (
-    <div className="space-y-6">
-      <section aria-label="About">
-        <Avatar user={person} size={80} online={online} />
-        <h3 className="mt-3 text-xl font-bold wrap-anywhere">{person.name}</h3>
+    <div className="space-y-5">
+      <section
+        aria-label="About"
+        className="flex flex-col items-center text-center"
+      >
+        <Avatar user={person} size={104} online={online} />
+        <h3 className="mt-3 text-2xl font-bold wrap-anywhere">{person.name}</h3>
         {!gone && <p className="text-soft wrap-anywhere">@{person.username}</p>}
         {person.status && (
           <p dir="auto" className="mt-2 font-medium wrap-anywhere">
@@ -63,39 +69,27 @@ export default function DirectAbout({
           </p>
         )}
       </section>
-      <ListChoices room={room} />
-      {!gone && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-3">
-          <input
-            type="checkbox"
-            className="accent-brand size-5 shrink-0"
-            checked={notify === 'off'}
-            onChange={(event) =>
-              void changeNotify(event.target.checked ? 'off' : 'all')
-            }
-          />
-          <span>
-            <span className="block font-semibold">Mute notifications</span>
-            <span className="text-soft block text-sm">
-              New messages still show in your list.
-            </span>
-          </span>
-        </label>
-      )}
+      <ContentRows room={room} onPanel={onPanel} />
+      <ChoiceRows room={room} />
       {!gone && !room.blocked && <TimerChoice room={room} />}
-      <section className="border-line space-y-2 border-t pt-4">
-        <button className="button-quiet w-full" onClick={() => void hide()}>
-          Hide this conversation
-        </button>
+      {!!profile?.groups.length && <GroupsInCommon groups={profile.groups} />}
+      <Rows>
+        <Row
+          Icon={EyeOff}
+          text="Hide this conversation"
+          leads={false}
+          onClick={() => void hide()}
+        />
         {!gone && (
-          <button
-            className={`button-quiet w-full ${room.blocked ? '' : 'text-danger'}`}
+          <Row
+            Icon={Ban}
+            text={`${room.blocked ? 'Unblock' : 'Block'} ${person.name}`}
+            danger={!room.blocked}
+            leads={false}
             onClick={() => void block(person, !room.blocked)}
-          >
-            {room.blocked ? 'Unblock' : 'Block'} {person.name}
-          </button>
+          />
         )}
-      </section>
+      </Rows>
     </div>
   );
 }

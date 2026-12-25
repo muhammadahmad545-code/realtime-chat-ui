@@ -13,7 +13,7 @@ import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
 import { showNotification } from './desktop-notifications';
 import { keepOutbox, keptFor } from './kept';
-import { isDirect, keptFirst, plainText, preview } from './messages';
+import { isDirect, keptFirst, plainText, preview, titleOf } from './messages';
 import {
   clearNotifications,
   pushWorks,
@@ -24,6 +24,7 @@ import {
 import { useSession, type Session } from './session';
 import type {
   LaterMessage,
+  Membership,
   Message,
   NewEvent,
   NewPoll,
@@ -39,6 +40,7 @@ import type {
   Voice,
 } from './types';
 import { useUi } from './ui';
+import { TOO_SLOW, upload } from './upload';
 
 export type RemovedReason = 'left' | 'removed' | 'banned' | 'deleted';
 
@@ -55,9 +57,9 @@ interface ChatContext {
   inboxError: string;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
-  /** Pictures or a recording that are not sent yet, by room. */
+  /** Files that are not sent yet, by chat. */
   attached: Map<string, Attachment>;
-  /** Ids of the messages you saved. */
+  /** Ids of the messages you starred. */
   saved: Set<string>;
   /** Your messages that are sent later, soonest first. */
   later: LaterMessage[];
@@ -75,7 +77,10 @@ interface ChatContext {
   loadInbox: () => void;
   markRead: (room: string) => void;
   /** Shows a change in your list at once, before the server has it. */
-  patchRoom: (room: string, change: Partial<RoomSummary>) => void;
+  /** Shows your own choice for a chat at once. */
+  choose: (room: string, change: Partial<Membership>) => void;
+  /** Those choices, for chats that are not on your list because nobody wrote yet. */
+  chosen: Record<string, Partial<Membership>>;
   /** Hears about each message of yours that the server has saved. */
   onSaved: (listener: (message: Message) => void) => () => void;
   /** The room whose newest messages are on screen right now, so they do not count as unread. */
@@ -91,12 +96,15 @@ export type Call = <T = void>(
 export interface Attachment {
   pictures?: Picture[];
   voice?: Voice;
+  documents?: File[];
 }
 export interface NewMessage {
   room: string;
   content: string;
   picture?: Picture;
   voice?: Voice;
+  document?: File;
+  sticker?: string;
   poll?: NewPoll;
   event?: NewEvent;
   replyTo?: Quote;
@@ -104,17 +112,15 @@ export interface NewMessage {
 
 const Context = createContext<ChatContext | null>(null);
 const SEND_TIMEOUT_MS = 30_000;
-/** A big file on a slow connection. The server gives up after two minutes. */
-const UPLOAD_TIMEOUT_MS = 120_000;
+/** A connection that breaks this often in the middle of a file will not get it there. */
+const UPLOAD_TRIES = 3;
 /** The server allows ten messages in ten seconds. */
 const TOO_FAST_WAIT_MS = 2500;
-const TOO_FAST_TRIES = 8;
+const TOO_FAST_TRIES = 24;
 const TRY_AGAIN_MS = 5000;
 const RECONNECT_MS = 5000;
 /** Time for another tab, where the message is on screen, to say that it was read. */
 const NOTIFY_AFTER_MS = 700;
-const TOO_SLOW =
-  'Your connection is too slow for this file. Try again on a better one.';
 const WAITING = 'It goes out by itself when you are back online.';
 const REMOVED: Record<RemovedReason, string> = {
   left: '',
@@ -163,6 +169,10 @@ export function ChatProvider({
   );
   /** Copies of what still has to go out, first written first. */
   const toSend = useRef(outbox);
+  /** Files on their way, so that they can be stopped. */
+  const uploads = useRef(new Map<string, AbortController>());
+  /** How often each of them broke off. */
+  const cuts = useRef(new Map<string, number>());
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [later, setLater] = useState<LaterMessage[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -264,6 +274,14 @@ export function ChatProvider({
     },
     [],
   );
+  const [chosen, setChosen] = useState<ChatContext['chosen']>({});
+  const choose = useCallback(
+    (name: string, change: Partial<Membership>) => {
+      setChosen((all) => ({ ...all, [name]: { ...all[name], ...change } }));
+      patchRoom(name, change);
+    },
+    [patchRoom],
+  );
 
   useEffect(() => {
     const me = session.user.username;
@@ -299,8 +317,9 @@ export function ChatProvider({
       soon.set(timer, room);
     };
 
-    socket.on('connect', () => {
-      setConnected(true);
+    socket.on('connect', () => setConnected(true));
+    // Loading before this could miss what happens in between.
+    socket.on('ready', () => {
       setConnection((n) => n + 1);
       loadRooms();
       loadInbox();
@@ -388,7 +407,7 @@ export function ChatProvider({
             showNotification(
               isDirect(name)
                 ? lastMessage.name
-                : `${lastMessage.name} in #${name}`,
+                : `${lastMessage.name} in ${room ? titleOf(room) : name}`,
               preview(lastMessage),
               tagOf(name),
               `/chat/${name}?message=${lastMessage._id}`,
@@ -440,6 +459,7 @@ export function ChatProvider({
     socket.on(
       'removed',
       ({ room, reason }: { room: string; reason: RemovedReason }) => {
+        const group = roomsNow.current?.find((r) => r.name === room);
         setRooms((list) => list?.filter((r) => r.name !== room) ?? null);
         loadInbox();
         loadReminders();
@@ -448,7 +468,7 @@ export function ChatProvider({
         setOutbox((list) => list.filter((item) => item.room !== room));
         // A conversation only goes away when it is empty.
         if (REMOVED[reason] && !isDirect(room)) {
-          toast(`${REMOVED[reason]} #${room}`);
+          toast(`${REMOVED[reason]} ${group ? titleOf(group) : room}`);
         }
       },
     );
@@ -459,6 +479,7 @@ export function ChatProvider({
         unread: (old?.unread ?? 0) + 1,
       }));
       const { type, room, from, messageId } = notice;
+      const title = notice.title || room;
       const url =
         type === 'invite' || !messageId
           ? '/inbox'
@@ -468,8 +489,8 @@ export function ChatProvider({
         const text = plainText(notice.text);
         toast(type === 'reminder' ? `Your reminder: ${text}` : text);
         if (!away && (type === 'reminder' || !isPaused())) {
-          const title = type === 'reminder' ? 'Your reminder' : 'Event';
-          showNotification(title, text, `notice-${notice._id}`, url, go);
+          const what = type === 'reminder' ? 'Your reminder' : 'Event';
+          showNotification(what, text, `notice-${notice._id}`, url, go);
         }
         return;
       }
@@ -480,10 +501,12 @@ export function ChatProvider({
       notifySoon(room, () =>
         showNotification(
           type === 'invite'
-            ? `${from.name} invites you to #${room}`
+            ? `${from.name} invites you to ${title}`
             : type === 'report'
-              ? `${from.name} reported a message in #${room}`
-              : `${from.name} in #${room}`,
+              ? `${from.name} reported a message in ${title}`
+              : isDirect(room)
+                ? from.name
+                : `${from.name} in ${title}`,
           notice.text,
           `notice-${notice._id}`,
           url,
@@ -555,24 +578,54 @@ export function ChatProvider({
     [],
   );
 
-  /** Sends one message, with its picture or recording. */
+  /** Sends one message, with its file. */
   const post = useCallback(
     async (item: OutgoingMessage) => {
       const { clientId, room, content, replyTo } = item;
       const { picture, voice, poll, event } = item;
-      const file = picture ?? voice;
+      const { document, sticker } = item;
+      const file = picture?.blob ?? voice?.blob ?? document;
       if (file && !item.uploadId) {
+        const [path, field] = picture
+          ? ['/chat/images', 'image']
+          : voice
+            ? ['/chat/voice', 'voice']
+            : ['/chat/files', 'file'];
         const form = new FormData();
-        form.append(picture ? 'image' : 'voice', file.blob, 'file');
-        const signal = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
-        const upload = await call<{ id: string }>(
-          picture ? '/chat/images' : '/chat/voice',
-          { method: 'POST', body: form, signal },
-        ).catch((error: Error) => {
-          // Trying for ever would hold up everything written after it.
-          throw signal.aborted ? new ApiError(TOO_SLOW, 408) : error;
-        });
-        item.uploadId = upload.id;
+        form.append(field!, file, document?.name ?? 'file');
+        const stop = new AbortController();
+        uploads.current.set(clientId, stop);
+        let progress = 0;
+        const tell = (percent: number | undefined) =>
+          change((o) => o.clientId === clientId, { progress: percent });
+        try {
+          const { id } = await upload<{ id: string }>(path!, token, form, {
+            signal: stop.signal,
+            onProgress: (share) => {
+              const percent = Math.floor(share * 100);
+              if (percent !== progress) tell((progress = percent));
+            },
+          });
+          item.uploadId = id;
+        } catch (error) {
+          const broke = error instanceof ApiError && !error.status && progress;
+          if (broke && navigator.onLine) {
+            const tries = (cuts.current.get(clientId) ?? 0) + 1;
+            cuts.current.set(clientId, tries);
+            // Trying for ever would hold up everything written after it.
+            if (tries >= UPLOAD_TRIES) {
+              cuts.current.delete(clientId);
+              throw new ApiError(TOO_SLOW, 408);
+            }
+          }
+          if (error instanceof ApiError && error.status === 401) {
+            sessionEnded(token);
+          }
+          throw error;
+        } finally {
+          uploads.current.delete(clientId);
+          tell(undefined);
+        }
       }
       const message = await call<Message>('/chat/send', {
         method: 'POST',
@@ -588,6 +641,8 @@ export function ChatProvider({
             imageHeight: picture.height,
           }),
           ...(voice && { voiceId: item.uploadId, voiceSeconds: voice.seconds }),
+          ...(document && { fileId: item.uploadId }),
+          sticker,
           ...(poll && {
             pollOptions: poll.options,
             pollMultiple: poll.multiple,
@@ -600,7 +655,7 @@ export function ChatProvider({
       });
       listeners.current.forEach((listener) => listener(message));
     },
-    [call],
+    [call, change, token, sessionEnded],
   );
   /** After writing a lot without a connection, the server asks for some patience. */
   const postSlowly = useCallback(
@@ -618,59 +673,72 @@ export function ChatProvider({
     [post],
   );
 
-  const sending = useRef(false);
-  const askedAgain = useRef(false);
+  const sending = useRef(new Set<string>());
+  const askedAgain = useRef(new Set<string>());
   /**
-   * Sends what is in the queue, strictly one after the other: without a connection
+   * Sends what is waiting in one chat, strictly one after the other: without a connection
    * everything waits, so that a later message never overtakes an earlier one.
    */
-  const deliver = useCallback(async () => {
-    askedAgain.current = true;
-    if (sending.current) return;
-    sending.current = true;
-    const changeAll = (to: Partial<OutgoingMessage>) => {
-      const waiting = new Set(toSend.current.map((o) => o.clientId));
-      change((o) => waiting.has(o.clientId), to);
-    };
-    while (askedAgain.current) {
-      askedAgain.current = false;
-      changeAll({ error: undefined, offline: false });
-      // After signing out it stays with the things kept for the next sign-in.
-      while (toSend.current[0] && open.current) {
-        const item = toSend.current[0];
-        const only = (o: OutgoingMessage) => o.clientId === item.clientId;
-        const done = () => {
-          toSend.current = toSend.current.filter((o) => !only(o));
-        };
-        try {
-          await postSlowly(item);
-          done();
-          change(only, { sent: true });
-          // The room shows the saved copy, which arrives live or with the history.
-          setTimeout(() => {
-            setOutbox((list) => list.filter((o) => !only(o)));
-            const file = item.picture ?? item.voice;
-            if (file) URL.revokeObjectURL(file.preview);
-          }, 3000);
-        } catch (error) {
-          // 401: the sign-in has ended, and it goes out after the next one.
-          if (
-            error instanceof ApiError &&
-            error.status &&
-            error.status !== 401
-          ) {
+  const deliverIn = useCallback(
+    async (room: string) => {
+      askedAgain.current.add(room);
+      if (sending.current.has(room)) return;
+      sending.current.add(room);
+      const queue = () => toSend.current.filter((o) => o.room === room);
+      const changeAll = (to: Partial<OutgoingMessage>) => {
+        const waiting = new Set(queue().map((o) => o.clientId));
+        change((o) => waiting.has(o.clientId), to);
+      };
+      while (askedAgain.current.delete(room)) {
+        changeAll({ error: undefined, offline: false });
+        // After signing out it stays with the things kept for the next sign-in.
+        for (let item = queue()[0]; item && open.current; item = queue()[0]) {
+          const { clientId, picture, voice } = item;
+          const only = (o: OutgoingMessage) => o.clientId === clientId;
+          const done = () => {
+            toSend.current = toSend.current.filter((o) => !only(o));
+          };
+          try {
+            await postSlowly(item);
             done();
-            // An upload is only kept for an hour; next time, upload it again.
-            change(only, { error: error.message });
-          } else {
-            changeAll({ error: WAITING, offline: true });
-            break;
+            change(only, { sent: true });
+            // The room shows the saved copy, which arrives live or with the history.
+            setTimeout(() => {
+              setOutbox((list) => list.filter((o) => !only(o)));
+              const file = picture ?? voice;
+              if (file) URL.revokeObjectURL(file.preview);
+            }, 3000);
+          } catch (error) {
+            // Cancelled while its file was on the way.
+            if (!toSend.current.some(only)) continue;
+            // 401: the sign-in has ended, and it goes out after the next one.
+            if (
+              error instanceof ApiError &&
+              error.status &&
+              error.status !== 401
+            ) {
+              done();
+              // An upload is only kept for an hour; next time, upload it again.
+              change(only, { error: error.message });
+            } else {
+              changeAll({ error: WAITING, offline: true });
+              break;
+            }
           }
         }
       }
-    }
-    sending.current = false;
-  }, [change, postSlowly]);
+      sending.current.delete(room);
+    },
+    [change, postSlowly],
+  );
+  /** Every chat has its own queue: a big file in one does not hold up the others. */
+  const deliver = useCallback(
+    () =>
+      new Set(toSend.current.map((o) => o.room)).forEach(
+        (room) => void deliverIn(room),
+      ),
+    [deliverIn],
+  );
 
   // Closing the page would lose what has not been sent, so the browser asks first.
   const unsent = outbox.some((item) => !item.sent);
@@ -686,13 +754,13 @@ export function ChatProvider({
     keepOutbox(me.username, outbox);
   }, [outbox, me.username]);
   useEffect(() => {
-    if (connection) void deliver();
+    if (connection) deliver();
   }, [connection, deliver]);
   // The live connection may not have noticed that the network was away.
   const waiting = outbox.some((item) => item.offline);
   useEffect(() => {
     if (!waiting) return;
-    const again = () => void deliver();
+    const again = () => deliver();
     const timer = setInterval(() => {
       if (navigator.onLine) again();
     }, TRY_AGAIN_MS);
@@ -712,7 +780,7 @@ export function ChatProvider({
       };
       setOutbox((list) => [...list, item]);
       toSend.current = [...toSend.current, { ...item }];
-      void deliver();
+      deliver();
     },
     [deliver],
   );
@@ -726,13 +794,14 @@ export function ChatProvider({
       }
       const only = (o: OutgoingMessage) => o.clientId === clientId;
       change(only, { error: undefined, offline: false });
-      void deliver();
+      deliver();
     },
     [outbox, change, deliver],
   );
 
   const discard = useCallback((clientId: string) => {
     toSend.current = toSend.current.filter((o) => o.clientId !== clientId);
+    uploads.current.get(clientId)?.abort();
     setOutbox((list) => list.filter((o) => o.clientId !== clientId));
   }, []);
 
@@ -760,7 +829,8 @@ export function ChatProvider({
       loadRooms,
       loadInbox,
       markRead,
-      patchRoom,
+      choose,
+      chosen,
       onSaved,
       setReading,
       send,
@@ -790,7 +860,8 @@ export function ChatProvider({
       loadRooms,
       loadInbox,
       markRead,
-      patchRoom,
+      choose,
+      chosen,
       onSaved,
       setReading,
       send,

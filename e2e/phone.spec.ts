@@ -36,7 +36,7 @@ test('rooms and chat take turns on a phone', async ({ page }) => {
   await expect(messages.getByText('First line')).toBeInViewport();
   await noSidewaysScroll(page);
 
-  await page.getByRole('button', { name: 'Add an emoji' }).tap();
+  await page.getByRole('button', { name: 'Emoji and stickers' }).tap();
   await expect(emojiSearch).toBeInViewport();
   await noSidewaysScroll(page);
   await page.keyboard.press('Escape');
@@ -52,11 +52,11 @@ test('rooms and chat take turns on a phone', async ({ page }) => {
   await noSidewaysScroll(page);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'People, 1 online' }).tap();
-  const panel = page.getByRole('complementary', { name: 'Room details' });
+  await page.getByRole('button', { name: 'Members, 1 online' }).tap();
+  const panel = page.getByRole('complementary', { name: 'Group info' });
   await expect(panel).toContainText('(you)');
   await noSidewaysScroll(page);
-  await page.getByRole('button', { name: 'Close details' }).tap();
+  await page.getByRole('button', { name: 'Close info' }).tap();
   await expect(panel).toHaveCount(0);
   await page.getByRole('link', { name: 'Back', exact: true }).tap();
   await expect(roomLink(page, room)).toBeVisible();
@@ -69,10 +69,11 @@ test('the back button of the phone closes what covers the chat', async ({
   const room = await makeRoom(ann);
   await openAs(page, ann);
   await roomLink(page, room).tap();
-  await page.getByRole('button', { name: 'People, 1 online' }).tap();
-  const panel = page.getByRole('complementary', { name: 'Room details' });
-  await panel.getByRole('button', { name: 'Room', exact: true }).tap();
-  await expect(panel).toContainText('Room settings');
+  await page.getByRole('button', { name: 'Members, 1 online' }).tap();
+  const panel = page.getByRole('complementary', { name: 'Group info' });
+  await panel.getByRole('button', { name: 'Back to group info' }).tap();
+  await panel.getByRole('button', { name: /^Group settings/ }).tap();
+  await expect(panel.getByLabel('Name', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(panel).toHaveCount(0);
   await expect(box(page)).toBeVisible();
@@ -83,7 +84,7 @@ test('the back button of the phone closes what covers the chat', async ({
 test('direct messages on a phone', async ({ page }) => {
   const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
   await openAs(page, ann);
-  await page.getByRole('button', { name: 'Message someone' }).tap();
+  await page.getByRole('button', { name: 'New chat' }).first().tap();
   await page.getByRole('searchbox').fill(bob.username);
   await page.getByRole('button', { name: `Message ${bob.username}` }).tap();
   await box(page).fill('Hello from my phone');
@@ -130,7 +131,7 @@ test('voice, polls and saving on a phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete recording' }).tap();
 
   await page
-    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
     .tap();
   await page.getByRole('button', { name: 'Poll', exact: true }).tap();
   await page.getByLabel('Question').fill('Tea?');
@@ -146,11 +147,11 @@ test('voice, polls and saving on a phone', async ({ page }) => {
 
   const menu = await actionsFor(page, 'Tea?');
   await expect(menu).toBeInViewport({ ratio: 1 });
-  await menu.getByRole('button', { name: 'Save for later' }).tap();
+  await menu.getByRole('button', { name: 'Star', exact: true }).tap();
   await page.getByRole('link', { name: 'Back', exact: true }).tap();
-  await page.getByRole('link', { name: 'Saved' }).tap();
+  await page.getByRole('link', { name: 'Starred' }).tap();
   await expect(
-    page.getByRole('list', { name: 'Saved messages' }),
+    page.getByRole('list', { name: 'Starred messages' }),
   ).toContainText('Poll: Tea?');
   await noSidewaysScroll(page);
 });

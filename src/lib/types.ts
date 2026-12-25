@@ -10,11 +10,24 @@ export interface Profile extends User {
   bio: string;
   since: string;
 }
+/** Someone's profile as you see it. */
+export interface Contact extends Profile {
+  blocked: boolean;
+  /** Groups you are both in. */
+  groups: Pick<RoomInfo, 'name' | 'title' | 'icon' | 'picture'>[];
+}
 
 export interface MessageImage {
   id: string;
   width?: number;
   height?: number;
+}
+
+export interface MessageFile {
+  id: string;
+  name: string;
+  /** In bytes. */
+  size: number;
 }
 
 export interface Poll {
@@ -42,6 +55,9 @@ export interface Quote {
   hasVoice: boolean;
   hasPoll: boolean;
   hasEvent: boolean;
+  hasSticker: boolean;
+  /** The name of the document. */
+  file: string | null;
   deleted: boolean;
 }
 
@@ -54,13 +70,16 @@ export interface Message {
   content: string;
   image: MessageImage | null;
   voice: { id: string; seconds: number } | null;
+  file: MessageFile | null;
+  /** A name from the pack, or the id of a picture. */
+  sticker: string | null;
   /** The question is the text of the message. */
   poll: Poll | null;
   event: ChatEvent | null;
   forwarded: boolean;
   replyTo: Quote | null;
   mentions: string[];
-  /** Written for everyone in the room, with @everyone. */
+  /** Written for everyone in the group, with @everyone. */
   everyone: boolean;
   reactions: { emoji: string; users: string[] }[];
   clientId: string | null;
@@ -75,9 +94,15 @@ export interface Message {
 export type Role = 'member' | 'admin' | 'owner';
 export type Notify = 'all' | 'mentions' | 'off';
 
+/** In the code every chat is a room: a group, or a conversation between two people. */
 export interface RoomInfo {
+  /** Its address. Made by the server, and never changes. */
   name: string;
+  /** What a group is called. Empty for a conversation between two people. */
+  title: string;
   icon: string;
+  /** Id of the picture, shown instead of the emoji. */
+  picture: string | null;
   description: string;
   visibility: 'public' | 'private';
   capacity: number;
@@ -93,9 +118,12 @@ export interface Membership {
   notify: Notify;
   /** Kept above your other chats. */
   top: boolean;
+  favourite: boolean;
+  /** When a mute you chose ends by itself. */
+  quietUntil: string | null;
   mutedUntil: string | null;
 }
-/** A room in your list. */
+/** A chat in your list. */
 export interface RoomSummary extends RoomInfo, Membership {
   online: number;
   lastMessage: Message | null;
@@ -124,6 +152,7 @@ export interface RoomDetails extends RoomInfo, Membership {
 /** What is needed to name a chat. */
 export interface ChatName {
   name: string;
+  title: string;
   person: User | null;
 }
 /** A message from any of your chats: one you saved or searched for. */
@@ -149,6 +178,8 @@ export interface Notice {
   _id: string;
   type: 'mention' | 'reply' | 'invite' | 'report' | 'reminder' | 'event';
   room: string;
+  /** What the group is called. */
+  title: string;
   from: Pick<User, 'username' | 'name' | 'avatar'>;
   messageId: string | null;
   text: string;
@@ -164,10 +195,14 @@ export interface OutgoingMessage {
   replyTo?: Quote;
   picture?: Picture;
   voice?: Voice;
+  document?: File;
+  sticker?: string;
   poll?: NewPoll;
   event?: NewEvent;
-  /** Set once the picture or recording is uploaded, so it is not uploaded twice. */
+  /** Set once the picture, recording or document is uploaded, so it is not uploaded twice. */
   uploadId?: string;
+  /** How much of the file has left, in percent. */
+  progress?: number;
   error?: string;
   /** The server was never reached; it is sent again with the next connection. */
   offline?: boolean;

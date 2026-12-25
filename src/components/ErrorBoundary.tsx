@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { hasUnsaved } from '../lib/kept';
 
 /**
  * Without this, one mistake or one part that could not be loaded would leave an empty
@@ -23,6 +24,20 @@ export default class ErrorBoundary extends Component<
     if (failedAt === '') return { failedAt: `at ${at}` };
     return failedAt === `at ${at}` ? null : { failedAt: null };
   }
+
+  componentDidMount() {
+    window.addEventListener('online', this.again);
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('online', this.again);
+  }
+
+  /** The part that is missing can be loaded now. */
+  again = () => {
+    const failed = this.state.failedAt !== null && !this.props.small;
+    if (failed && !hasUnsaved()) window.location.reload();
+  };
 
   render() {
     const { small, children } = this.props;

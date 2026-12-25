@@ -6,14 +6,14 @@ const CHOICES = [
   {
     value: 'public',
     Icon: Globe,
-    title: 'Public',
+    title: 'Public group',
     text: 'Anyone with an account can find and join it.',
   },
   {
     value: 'private',
     Icon: Lock,
-    title: 'Private',
-    text: 'Hidden. People need an invitation.',
+    title: 'Private group',
+    text: 'Nobody else can find it. People need an invitation.',
   },
 ] as const;
 

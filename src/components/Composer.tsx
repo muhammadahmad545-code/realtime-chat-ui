@@ -5,6 +5,7 @@ import {
   ChartBarBig,
   Clock,
   Code,
+  FileText,
   ImagePlus,
   Italic,
   Mic,
@@ -28,8 +29,10 @@ import {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { PARTS } from '../lib/lazy';
 import { useChat, type Attachment } from '../lib/chat';
 import { duration, inSentence } from '../lib/dates';
+import { documentProblem, DOCUMENTS, fileSize } from '../lib/files';
 import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import { placeNextTo } from '../lib/placeNextTo';
@@ -42,6 +45,7 @@ import type {
   Voice,
 } from '../lib/types';
 import { useUi } from '../lib/ui';
+import { useMakeSticker } from '../lib/useMakeSticker';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
@@ -55,11 +59,14 @@ import { NO_EMOJI } from './MessageMenu';
 import PollDialog from './PollDialog';
 import VoicePlayer from './VoicePlayer';
 
-const EmojiPanel = lazy(() => import('./EmojiPanel'));
+const EmojiPanel = lazy(PARTS.emoji);
+const StickerPanel = lazy(PARTS.stickers);
 const MAX_LENGTH = 2000;
 /** The server takes ten messages in ten seconds. */
-const MAX_PICTURES = 10;
+const MAX_FILES = 10;
+const TOO_MANY = `You can send up to ${MAX_FILES} files at once.`;
 const NONE: Picture[] = [];
+const NO_DOCUMENTS: File[] = [];
 const TYPING_EVERY_MS = 2500;
 const now = () => performance.now();
 const STYLES = [
@@ -69,10 +76,10 @@ const STYLES = [
   ['`', 'Code', Code],
 ] as const;
 
-/** Suggested to people who may call the whole room. */
+/** Suggested to people who may call the whole group. */
 const ALL: User = {
   username: EVERYONE,
-  name: 'Everyone in the room',
+  name: 'Everyone in the group',
   avatar: null,
   status: '',
 };
@@ -95,9 +102,11 @@ export default function Composer({
   onEditLast,
   onTyping,
   onSent,
+  plan,
+  onPlanned,
 }: {
   room: string;
-  /** What the room or person is called. */
+  /** What the group or person is called. */
   title: string;
   /** Is this a conversation with one person? */
   direct: boolean;
@@ -114,6 +123,9 @@ export default function Composer({
   onEditLast: () => void;
   onTyping: (typing: boolean) => void;
   onSent: () => void;
+  /** Starts with the form for a new event. */
+  plan: boolean;
+  onPlanned: () => void;
 }) {
   const { send, drafts, attached, me, call, later } = useChat();
   const { attempt } = useUi();
@@ -125,15 +137,21 @@ export default function Composer({
   const [files, setFiles] = useState<Attachment>(
     () => (!editing && attached.get(room)) || {},
   );
-  const { pictures = NONE, voice } = files;
+  const { pictures = NONE, documents = NO_DOCUMENTS, voice } = files;
+  const count = pictures.length + documents.length;
   const [error, setError] = useState('');
   const [emoji, setEmoji] = useState(false);
+  const [tab, setTab] = useState<'emoji' | 'stickers'>('emoji');
+  const { make: makeSticker } = useMakeSticker();
   /** Where the button is that opened the list of things to add. */
   const [adding, setAdding] = useState<DOMRect | null>(null);
   const [asking, setAsking] = useState(false);
-  const [planning, setPlanning] = useState(false);
-  /** Drawing something new, or on this picture. */
-  const [drawing, setDrawing] = useState<{ on?: Picture } | null>(null);
+  const [planning, setPlanning] = useState(plan);
+  /** Drawing something new, on this picture, or a sticker. */
+  const [drawing, setDrawing] = useState<{
+    on?: Picture;
+    sticker?: boolean;
+  } | null>(null);
   /** Choosing a time for the message, or looking at those that wait. */
   const [timing, setTiming] = useState<'new' | 'list' | null>(null);
   const waiting = later.filter((item) => item.room.name === room);
@@ -146,6 +164,7 @@ export default function Composer({
   const listId = useId();
   const input = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const paper = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const typingSent = useRef(-Infinity);
 
@@ -182,6 +201,8 @@ export default function Composer({
   useEffect(() => {
     if (!emoji) return;
     const close = (event: Event) => {
+      // Drawing a sticker is not a click outside.
+      if (document.querySelector('dialog[open]')) return;
       const outside =
         event instanceof KeyboardEvent
           ? event.key === 'Escape'
@@ -193,7 +214,11 @@ export default function Composer({
     };
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
+    // The back button of a phone, in browsers that let a page use it.
+    const back = window.CloseWatcher && new window.CloseWatcher();
+    if (back) back.onclose = () => setEmoji(false);
     return () => {
+      back?.destroy();
       document.removeEventListener('pointerdown', close);
       document.removeEventListener('keydown', close);
     };
@@ -248,10 +273,11 @@ export default function Composer({
     setQuery(null);
   };
 
-  /** Kept with the room, so it is still here after looking at another chat. */
+  /** Kept with the chat, so it is still here after looking at another chat. */
   const attach = (next: Attachment) => {
     setFiles(next);
-    if (next.pictures?.length || next.voice) attached.set(room, next);
+    const any = next.pictures?.length || next.documents?.length || next.voice;
+    if (any) attached.set(room, next);
     else attached.delete(room);
   };
 
@@ -277,6 +303,12 @@ export default function Composer({
     area.setSelectionRange(start, start + styled.length);
   };
 
+  const sendSticker = (sticker: string) => {
+    send({ room, content: '', sticker, replyTo: replyTo ?? undefined });
+    setEmoji(false);
+    onCancel();
+    onSent();
+  };
   const sendVoice = (recorded: Voice) => {
     send({ room, content: '', voice: recorded, replyTo: replyTo ?? undefined });
     attached.delete(room);
@@ -300,21 +332,20 @@ export default function Composer({
 
   /** Without a place they come after the others. */
   const addPictures = async (added: File[], place?: Picture) => {
-    setError('');
-    const free = MAX_PICTURES - pictures.length + (place ? 1 : 0);
-    if (added.length > free) {
-      setError(`You can send up to ${MAX_PICTURES} pictures at once.`);
-    }
+    const free = MAX_FILES - count + (place ? 1 : 0);
+    if (added.length > free) setError(TOO_MANY);
     try {
       const ready = await Promise.all(
         added.slice(0, free).map((file) => preparePicture(file)),
       );
       // Not from the screen: this chat may be closed by now, or have got others.
-      const old = attached.get(room)?.pictures ?? [];
+      const kept = attached.get(room);
+      const old = kept?.pictures ?? [];
       const next = place
         ? old.flatMap((picture) => (picture === place ? ready : picture))
         : [...old, ...ready];
-      attach({ pictures: next.slice(0, MAX_PICTURES) });
+      const most = MAX_FILES - (kept?.documents?.length ?? 0);
+      attach({ ...kept, pictures: next.slice(0, most) });
       if (place) URL.revokeObjectURL(place.preview);
       input.current?.focus();
     } catch (problem) {
@@ -323,28 +354,49 @@ export default function Composer({
   };
   const removePicture = (picture: Picture) => {
     URL.revokeObjectURL(picture.preview);
-    attach({ pictures: pictures.filter((other) => other !== picture) });
+    attach({
+      ...files,
+      pictures: pictures.filter((other) => other !== picture),
+    });
   };
-  // A picture dropped anywhere in the window, unless a dialog is open.
-  const latestAdd = useRef(addPictures);
+  const addDocuments = (added: File[]) => {
+    const good = added.filter((document) => !documentProblem(document));
+    const free = MAX_FILES - count;
+    const problem = added.map(documentProblem).find(Boolean);
+    if (problem) setError(problem);
+    else if (good.length > free) setError(TOO_MANY);
+    attach({ ...files, documents: [...documents, ...good.slice(0, free)] });
+    input.current?.focus();
+  };
+  /** Pictures are shown in the chat; everything else goes as a document. */
+  const addFiles = (added: File[]) => {
+    const isPicture = ({ type }: File) =>
+      type.startsWith('image/') && !type.includes('svg');
+    const papers = added.filter((one) => !isPicture(one));
+    const shown = added.filter(isPicture);
+    setError('');
+    if (shown.length) void addPictures(shown);
+    if (papers.length) addDocuments(papers);
+  };
+  // A file dropped anywhere in the window, unless a dialog is open.
+  const latestAdd = useRef(addFiles);
   useEffect(() => {
-    latestAdd.current = addPictures;
+    latestAdd.current = addFiles;
   });
-  const takesPictures = !editing && !recording && !voice;
+  const takesFiles = !editing && !recording && !voice;
   useEffect(() => {
-    if (!takesPictures) return;
+    if (!takesFiles) return;
     const drop = (event: DragEvent) => {
-      const dropped = [...(event.dataTransfer?.files ?? [])].filter((f) =>
-        f.type.startsWith('image/'),
-      );
+      const dropped = [...(event.dataTransfer?.files ?? [])];
       if (!dropped.length || document.querySelector('dialog[open]')) return;
-      void latestAdd.current(dropped);
+      latestAdd.current(dropped);
     };
     window.addEventListener('drop', drop);
     return () => window.removeEventListener('drop', drop);
-  }, [takesPictures]);
+  }, [takesFiles]);
 
-  const ready = !isBlank(text) || !!pictures.length || !!editing?.image;
+  const ready =
+    !isBlank(text) || count > 0 || !!editing?.image || !!editing?.file;
   const submit = async () => {
     if (voice) return sendVoice(voice);
     if (!ready || saving) return;
@@ -356,15 +408,18 @@ export default function Composer({
       } else setSaving(false);
       return;
     }
-    // Each picture is a message of its own; the text goes with the first.
-    const [picture, ...others] = pictures;
+    // Each file is a message of its own; the text goes with the first.
+    const [first, ...others] = [
+      ...pictures.map((picture) => ({ picture })),
+      ...documents.map((document) => ({ document })),
+    ];
     send({
       room,
       content: text.trim(),
-      picture,
+      ...first,
       replyTo: replyTo ?? undefined,
     });
-    others.forEach((other) => send({ room, content: '', picture: other }));
+    others.forEach((other) => send({ room, content: '', ...other }));
     setText('');
     drafts.delete(room);
     attach({});
@@ -553,6 +608,39 @@ export default function Composer({
             })}
           </ul>
         )}
+        {documents.length > 0 && (
+          <ul aria-label="Documents to send" className="mb-2 grid gap-1.5">
+            {documents.map((document, i) => (
+              <li
+                key={`${document.name}-${i}`}
+                className="bg-field flex items-center gap-2.5 rounded-xl py-1 pl-3"
+              >
+                <FileText size={19} aria-hidden="true" className="shrink-0" />
+                <span dir="auto" className="min-w-0 truncate font-medium">
+                  {document.name}
+                </span>
+                <span className="text-soft shrink-0 text-sm">
+                  {fileSize(document.size)}
+                </span>
+                <button
+                  type="button"
+                  className="icon-button ml-auto"
+                  aria-label={`Remove ${document.name}`}
+                  onClick={() =>
+                    attach({
+                      ...files,
+                      documents: documents.filter(
+                        (other) => other !== document,
+                      ),
+                    })
+                  }
+                >
+                  <X size={17} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {selected && suggestions.length === 0 && (
           <div
             role="toolbar"
@@ -619,7 +707,8 @@ export default function Composer({
             <button
               type="button"
               className="icon-button"
-              aria-label="Add an emoji"
+              aria-label={editing ? 'Add an emoji' : 'Emoji and stickers'}
+              title={editing ? 'Add an emoji' : 'Emoji and stickers'}
               aria-expanded={emoji}
               onClick={() => setEmoji(!emoji)}
             >
@@ -627,17 +716,39 @@ export default function Composer({
             </button>
             {emoji && (
               <div className="shadow-float absolute bottom-full left-3 z-20 mb-1 max-w-[calc(100vw-1.5rem)] rounded-lg sm:left-5">
+                {!editing && (
+                  <div className="bg-raised border-line flex gap-1 rounded-t-lg border border-b-0 p-1.5">
+                    {(['emoji', 'stickers'] as const).map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={tab === name}
+                        className={`min-h-9 flex-1 rounded-lg text-sm font-semibold capitalize ${tab === name ? 'bg-tint' : 'text-soft hover:bg-field'}`}
+                        onClick={() => setTab(name)}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <ErrorBoundary small={NO_EMOJI}>
                   <Suspense
                     fallback={
                       <p className="bg-raised rounded-xl p-4">Loading…</p>
                     }
                   >
-                    <EmojiPanel
-                      onPick={(symbol) =>
-                        insert(input.current!.selectionStart, symbol)
-                      }
-                    />
+                    {tab === 'stickers' && !editing ? (
+                      <StickerPanel
+                        onPick={sendSticker}
+                        onDraw={() => setDrawing({ sticker: true })}
+                      />
+                    ) : (
+                      <EmojiPanel
+                        onPick={(symbol) =>
+                          insert(input.current!.selectionStart, symbol)
+                        }
+                      />
+                    )}
                   </Suspense>
                 </ErrorBoundary>
               </div>
@@ -648,8 +759,8 @@ export default function Composer({
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Add pictures, a poll, an event and more"
-                title="Add pictures, a poll, an event and more"
+                aria-label="Add a document, pictures, a poll and more"
+                title="Add a document, pictures, a poll and more"
                 aria-haspopup="dialog"
                 onClick={(event) =>
                   setAdding(event.currentTarget.getBoundingClientRect())
@@ -667,7 +778,20 @@ export default function Composer({
                 onChange={(event) => {
                   const added = [...(event.target.files ?? [])];
                   event.target.value = '';
-                  if (added.length) void addPictures(added);
+                  if (added.length) addFiles(added);
+                }}
+              />
+              <input
+                ref={paper}
+                type="file"
+                accept={DOCUMENTS.join(',')}
+                multiple
+                hidden
+                aria-label="Document"
+                onChange={(event) => {
+                  const added = [...(event.target.files ?? [])];
+                  event.target.value = '';
+                  if (added.length) addFiles(added);
                 }}
               />
             </>
@@ -678,7 +802,8 @@ export default function Composer({
             dir="auto"
             value={text}
             maxLength={MAX_LENGTH}
-            placeholder={label}
+            // A long name would be cut off in the middle.
+            placeholder={label.length > 26 ? 'Message' : label}
             aria-label={label}
             aria-autocomplete="list"
             aria-controls={suggestion && listId}
@@ -703,14 +828,12 @@ export default function Composer({
               setSelected(false);
             }}
             onPaste={(event) => {
-              const pasted = [...event.clipboardData.files].filter((f) =>
-                f.type.startsWith('image/'),
-              );
+              const pasted = [...event.clipboardData.files];
               // Excel and Word add a picture of what is really text.
               if (event.clipboardData.getData('text/plain').trim()) return;
               if (!pasted.length || editing) return;
               event.preventDefault();
-              void addPictures(pasted);
+              addFiles(pasted);
             }}
             onKeyDown={onKeyDown}
           />
@@ -746,6 +869,16 @@ export default function Composer({
             style={placeNextTo(adding, 0)}
             onClose={() => setAdding(null)}
           >
+            <button
+              type="button"
+              className="button-plain w-full"
+              onClick={() => {
+                setAdding(null);
+                paper.current?.click();
+              }}
+            >
+              <FileText size={20} aria-hidden="true" /> Document
+            </button>
             <button
               type="button"
               className="button-plain w-full"
@@ -806,8 +939,8 @@ export default function Composer({
           text={text.trim()}
           action="Send later"
           note={
-            pictures.length
-              ? 'Only text can be sent later. Your pictures stay in the message box.'
+            count
+              ? 'Only text can be sent later. Your files stay in the message box.'
               : replyTo
                 ? 'It goes out as a new message, not as an answer.'
                 : undefined
@@ -822,7 +955,7 @@ export default function Composer({
                 }),
               `Goes out ${inSentence(sendAt)}`,
             );
-            // The text moved there; a picture stays for the next message.
+            // The text moved there; files stay for the next message.
             if (saved) {
               change('');
               onCancel();
@@ -842,15 +975,23 @@ export default function Composer({
       {drawing && (
         <DrawDialog
           on={drawing.on}
+          sticker={drawing.sticker}
           onClose={() => setDrawing(null)}
-          onDone={(file) => void addPictures([file], drawing.on)}
+          onDone={(file) => {
+            setError('');
+            if (drawing.sticker) void makeSticker(file);
+            else void addPictures([file], drawing.on);
+          }}
         />
       )}
       {planning && (
         <EventDialog
           title={title}
           direct={direct}
-          onClose={() => setPlanning(false)}
+          onClose={() => {
+            setPlanning(false);
+            if (plan) onPlanned();
+          }}
           onCreate={(name, event) => {
             send({
               room,

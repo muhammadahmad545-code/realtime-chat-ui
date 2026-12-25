@@ -14,9 +14,9 @@ import {
 /** Moving around: every page has a way back, and nothing is lost on the way. */
 
 const panelOf = (page: Page) =>
-  page.getByRole('complementary', { name: 'Room details' });
+  page.getByRole('complementary', { name: 'Group info' });
 const people = (page: Page) =>
-  page.getByRole('button', { name: /^People, \d+ online/ });
+  page.getByRole('button', { name: /^Members, \d+ online/ });
 
 for (const width of [1360, 1000]) {
   test(`the side panel closes with a click anywhere else, at ${width} pixels`, async ({
@@ -36,9 +36,10 @@ for (const width of [1360, 1000]) {
     await people(page).click();
     await expect(panel).toBeVisible();
     // Inside it stays open, also in a dialog on top of it.
-    await panel.getByRole('button', { name: 'Pinned', exact: true }).click();
+    await panel.getByRole('button', { name: 'Back to group info' }).click();
+    await panel.getByRole('button', { name: 'Pinned messages' }).click();
     await panel.getByText('Nothing is pinned yet').click();
-    await panel.getByRole('button', { name: 'People', exact: true }).click();
+    await panel.getByRole('button', { name: 'Back to group info' }).click();
     await panel.getByRole('button', { name: new RegExp(bob.username) }).click();
     await page.mouse.click(5, 5);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -80,12 +81,12 @@ test('every page leads back to where you were', async ({ page }) => {
     page.getByRole('link', { name, exact: true }).click();
 
   await menu('Discover');
-  await menu('You');
+  await menu('Settings');
   // Pressing the page you are on does not count as coming from it.
-  await menu('You');
+  await menu('Settings');
   await back('Discover').click();
   await expect(page).toHaveURL('/discover');
-  await back(`#${room}`).click();
+  await back(`${room}`).click();
   await expect(page).toHaveURL(`/chat/${room}`);
 
   // "Chats" brings back the open chat instead of an empty page.
@@ -111,11 +112,11 @@ test('a search is still there when you come back', async ({ page }) => {
   await page.getByRole('searchbox').fill(room);
   await expect(page).toHaveURL(`/discover?q=${room}`);
   await expect(
-    page.getByRole('list', { name: 'Public rooms' }).getByRole('listitem'),
+    page.getByRole('list', { name: 'Public groups' }).getByRole('listitem'),
   ).toHaveCount(1);
   // Your own room opens from anywhere on its row.
   const row = (await page
-    .getByRole('heading', { name: `#${room}` })
+    .getByRole('heading', { name: `${room}` })
     .boundingBox())!;
   await page.mouse.click(row.x + 5, row.y + 5);
   await expect(page).toHaveURL(`/chat/${room}`);
@@ -134,7 +135,7 @@ test('a search is still there when you come back', async ({ page }) => {
   // Looking at one result keeps the others.
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.getByRole('button', { name: 'Search messages' }).click();
-  const search = page.getByRole('searchbox', { name: `Search in #${room}` });
+  const search = page.getByRole('searchbox', { name: `Search in ${room}` });
   await expect(search).toBeFocused();
   await search.fill('ladder');
   await panelOf(page)
@@ -151,7 +152,7 @@ test('joining a room right after typing its name leads into it', async ({
   const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
   const room = await makeRoom(bob);
   await openAs(page, ann, '/discover');
-  const join = page.getByRole('button', { name: `Join #${room}` });
+  const join = page.getByRole('button', { name: `Join ${room}` });
   await page.getByRole('searchbox').fill(room);
   await expect(join).toBeVisible();
   await expect(page).toHaveURL(`/discover?q=${room}`);
@@ -169,13 +170,14 @@ test('joining a room right after typing its name leads into it', async ({
 test('what you typed in a form is not lost', async ({ page }) => {
   const ann = await account('ann');
   const room = await makeRoom(ann);
-  await openAs(page, ann, '/settings');
+  await openAs(page, ann, '/settings/profile');
   const save = page.getByRole('button', { name: 'Save profile' });
   await expect(save).toBeDisabled();
   await page.getByLabel('Status').fill('On a train');
   await expect(page.getByText('Not saved yet')).toBeVisible();
   await page.getByRole('link', { name: 'Inbox' }).click();
-  await page.getByRole('link', { name: 'You', exact: true }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: new RegExp(ann.username) }).click();
   await expect(page.getByLabel('Status')).toHaveValue('On a train');
   await save.click();
   await expect(page.getByText('Not saved yet')).toHaveCount(0);
@@ -187,8 +189,10 @@ test('what you typed in a form is not lost', async ({ page }) => {
   // A click next to the panel closes it, but keeps the half-written text.
   await page.goto(`/chat/${room}`);
   await live(page);
-  const about = page.getByRole('button', { name: 'About this room' });
+  const about = page.getByRole('button', { name: /^Group info: / });
+  const edit = panelOf(page).getByRole('button', { name: /^Group settings/ });
   await about.click();
+  await edit.click();
   const topic = panelOf(page).getByLabel('What is it about?');
   await topic.fill('Ladders and paint');
   await page
@@ -196,6 +200,7 @@ test('what you typed in a form is not lost', async ({ page }) => {
     .click({ position: { x: 20, y: 20 } });
   await expect(panelOf(page)).toHaveCount(0);
   await about.click();
+  await edit.click();
   await expect(topic).toHaveValue('Ladders and paint');
   await panelOf(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Not saved yet')).toHaveCount(0);
@@ -205,13 +210,13 @@ test('what you typed in a form is not lost', async ({ page }) => {
 test('a dialog does not close by accident', async ({ page }) => {
   const ann = await account('ann');
   await openAs(page, ann);
-  await page.getByRole('button', { name: 'Create a room' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Create a room' });
+  await page.getByRole('button', { name: 'New group' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'New group' });
   // Nothing typed: a click next to it is enough.
   await page.mouse.click(5, 5);
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Create a room' }).click();
+  await page.getByRole('button', { name: 'New group' }).first().click();
   const topic = dialog.getByLabel('What is it about?');
   await topic.fill('A long text');
   // Selecting the text and letting go outside.
@@ -235,7 +240,7 @@ test('a new recovery code is not closed before it is saved', async ({
   page,
 }) => {
   const ann = await account('ann');
-  await openAs(page, ann, '/settings');
+  await openAs(page, ann, '/settings/account');
   await page.getByRole('button', { name: 'Make a new code' }).click();
   await page.getByLabel('Your password').fill('correct horse');
   await page.getByRole('button', { name: 'Make new code' }).click();
@@ -318,7 +323,7 @@ test('you can write again as soon as a mute is over', async ({ page }) => {
 test('a person in the search can be pressed anywhere', async ({ page }) => {
   const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
   await openAs(page, ann);
-  await page.getByRole('button', { name: 'New message' }).click();
+  await page.getByRole('button', { name: 'New chat' }).click();
   await page.getByRole('searchbox').fill(bob.username);
   const row = (await page
     .getByRole('list', { name: 'People found' })
@@ -331,7 +336,7 @@ test('a person in the search can be pressed anywhere', async ({ page }) => {
 test('what you type while the last change is being saved stays', async ({
   page,
 }) => {
-  await openAs(page, await account('ann'), '/settings');
+  await openAs(page, await account('ann'), '/settings/profile');
   const status = page.getByLabel('Status');
   let answer = () => {};
   const waiting = new Promise<void>((resolve) => (answer = resolve));

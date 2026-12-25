@@ -1,9 +1,9 @@
 import {
   ArrowLeft,
   Bell,
-  Bookmark,
   Compass,
   MessagesSquare,
+  Star,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -34,7 +34,7 @@ export default function Shell({
 }: {
   title: string;
   children: ReactNode;
-  /** In an open room a phone needs all its height. */
+  /** In an open chat a phone needs all its height. */
   hideNavOnPhone?: boolean;
 }) {
   const { me, rooms, inbox } = useChat();
@@ -111,9 +111,15 @@ export default function Shell({
     {
       '/discover': 'Discover',
       '/inbox': 'Inbox',
-      '/saved': 'Saved messages',
-      '/settings': 'your profile',
-    }[pathname] ?? (open ? titleOf(open) : YOUR_CHATS);
+      '/starred': 'starred messages',
+      '/events': 'events',
+      '/settings': 'settings',
+    }[pathname] ??
+    (pathname.startsWith('/settings/')
+      ? 'settings'
+      : open
+        ? titleOf(open)
+        : YOUR_CHATS);
   /** Tells the next page what to go back to. Pressing the page you are on changes nothing. */
   const link = (to: string) =>
     pathname === to
@@ -165,7 +171,7 @@ export default function Shell({
         {item(chats, MessagesSquare, 'Chats', unread, inChats)}
         {item('/discover', Compass, 'Discover')}
         {item('/inbox', Bell, 'Inbox', notices)}
-        {item('/saved', Bookmark, 'Saved')}
+        {item('/starred', Star, 'Starred')}
         <NavLink
           {...link('/settings')}
           className={({ isActive }) =>
@@ -177,7 +183,7 @@ export default function Shell({
           }
         >
           <Avatar user={me} size={24} />
-          You
+          Settings
         </NavLink>
       </nav>
       <div className="min-h-0 min-w-0 flex-1">{children}</div>
@@ -199,10 +205,13 @@ export interface CameFrom {
 export function Page({
   title,
   action,
+  up,
   children,
 }: {
   title: string;
   action?: ReactNode;
+  /** Where it leads back to when it was opened directly. */
+  up?: { to: string; text: string };
   children: ReactNode;
 }) {
   const { state } = useLocation() as { state: CameFrom | null };
@@ -211,7 +220,9 @@ export function Page({
   const back = (
     <>
       <ArrowLeft size={18} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">Back to {state?.back ?? YOUR_CHATS}</span>
+      <span className="truncate">
+        Back to {state?.back ?? up?.text ?? YOUR_CHATS}
+      </span>
     </>
   );
   const look = 'button-plain -ml-3 mb-3 max-w-full';
@@ -223,7 +234,7 @@ export function Page({
             {back}
           </button>
         ) : (
-          <Link to={chats} className={look}>
+          <Link to={up?.to ?? chats} className={look}>
             {back}
           </Link>
         )}

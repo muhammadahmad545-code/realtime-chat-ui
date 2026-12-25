@@ -46,20 +46,20 @@ export async function request<T>(path: string, options: Options = {}) {
 
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok)
-    throw new ApiError(problem(response, data), response.status);
+    throw new ApiError(problem(response.status, data), response.status);
   return data as T;
 }
 
-function problem(response: Response, data: unknown): string {
-  if (response.status === 413) return 'That file is too big (3 MB at most).';
+export function problem(status: number, data: unknown): string {
+  if (status === 413) return 'That file is too big.';
   const message = (data as { message?: string | string[] } | null)?.message;
   // Too busy or full, which our server explains. Other problems are only in its log.
-  const explained = [503, 507].includes(response.status) && message;
-  if (response.status >= 500 && !explained) {
+  const explained = [503, 507].includes(status) && message;
+  if (status >= 500 && !explained) {
     return 'Something went wrong on the server. Please try again.';
   }
   // Our own limits explain themselves; the general one does not.
-  if (response.status === 429 && /Throttler/.test(String(message))) {
+  if (status === 429 && /Throttler/.test(String(message))) {
     return 'Too many tries. Please wait a few minutes.';
   }
   return (

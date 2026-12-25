@@ -42,10 +42,10 @@ export default function InboxPage() {
   }, [inbox, call, loadInbox]);
 
   /** Reminders and events also come from conversations with one person. */
-  const nameOf = (room: string) => {
-    const known = rooms?.find((r) => r.name === room);
+  const nameOf = (notice: Notice) => {
+    const known = rooms?.find((r) => r.name === notice.room);
     if (known) return titleOf(known);
-    return isDirect(room) ? 'a conversation' : `#${room}`;
+    return isDirect(notice.room) ? 'a conversation' : notice.title;
   };
 
   const accept = async ({ room }: Notice) => {
@@ -77,8 +77,8 @@ export default function InboxPage() {
           <div>
             <h2 className="text-xl font-bold">Nothing here yet</h2>
             <p className="text-soft mt-1 max-w-md">
-              When someone writes your @name, answers you, invites you to a room
-              or reports a message in a room you run, you find it here.
+              When someone writes your @name, answers you, invites you to a
+              group or reports a message in a group you run, you find it here.
               Reminders and events come here too.
             </p>
           </div>
@@ -102,7 +102,7 @@ export default function InboxPage() {
                   </strong>{' '}
                   {WHAT[notice.type]}{' '}
                   {notice.type === 'invite' ? (
-                    <strong>#{notice.room}</strong>
+                    <strong>{notice.title}</strong>
                   ) : (
                     <Link
                       className="font-semibold after:absolute after:inset-0"
@@ -113,7 +113,7 @@ export default function InboxPage() {
                           : { came: true, jump: notice.messageId }
                       }
                     >
-                      {nameOf(notice.room)}
+                      {nameOf(notice)}
                     </Link>
                   )}
                 </p>

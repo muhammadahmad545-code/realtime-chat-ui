@@ -1,14 +1,16 @@
-import { Copy, QrCode as QrIcon, RefreshCw, Share2 } from 'lucide-react';
+import { QrCode as QrIcon, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useChat } from '../lib/chat';
+import { titleOf } from '../lib/messages';
 import type { RoomDetails, User } from '../lib/types';
-import { useCopy, useUi } from '../lib/ui';
+import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 import Dialog from './Dialog';
 import PeopleSearch from './PeopleSearch';
 import QrCode from './QrCode';
+import ShareLink from './ShareLink';
 
-/** Find someone and invite them; the people who run the room also get a link. */
+/** Find someone and invite them; the people who run the group also get a link. */
 export default function InviteSection({ room }: { room: RoomDetails }) {
   const { call } = useChat();
   const { attempt } = useUi();
@@ -46,15 +48,16 @@ export default function InviteSection({ room }: { room: RoomDetails }) {
           )
         }
       </PeopleSearch>
-      {room.role !== 'member' && <InviteLink room={room.name} />}
+      {room.role !== 'member' && (
+        <InviteLink room={room.name} title={titleOf(room)} />
+      )}
     </section>
   );
 }
 
-function InviteLink({ room }: { room: string }) {
+function InviteLink({ room, title }: { room: string; title: string }) {
   const { call } = useChat();
   const { attempt, confirm } = useUi();
-  const copy = useCopy();
   const { data, error, reload } = useLoad<{ code: string }>(
     `/rooms/${room}/invite`,
   );
@@ -77,26 +80,13 @@ function InviteLink({ room }: { room: string }) {
 
   return (
     <div className="mt-5">
-      <label className="label" htmlFor="invite-link">
-        Invitation link
-      </label>
-      <div className="flex gap-1">
-        <input
-          id="invite-link"
-          className="field min-w-0 text-sm"
-          readOnly
-          value={error || link}
-          onFocus={(event) => event.target.select()}
-        />
-        <button
-          className="icon-button"
-          onClick={() => void copy(link, 'Link copied')}
-          disabled={!link}
-          aria-label="Copy link"
-          title="Copy link"
-        >
-          <Copy size={19} />
-        </button>
+      <ShareLink
+        id="invite-link"
+        label="Invitation link"
+        link={link}
+        problem={error}
+        title={`Join ${title}`}
+      >
         <button
           className="icon-button"
           onClick={() => setScanning(true)}
@@ -106,22 +96,6 @@ function InviteLink({ room }: { room: string }) {
         >
           <QrIcon size={19} />
         </button>
-        {'share' in navigator && (
-          <button
-            className="icon-button"
-            // Closing the list of apps without choosing one is not a problem.
-            onClick={() =>
-              void navigator
-                .share({ title: `Join #${room}`, url: link })
-                .catch(() => {})
-            }
-            disabled={!link}
-            aria-label="Send link"
-            title="Send link"
-          >
-            <Share2 size={19} />
-          </button>
-        )}
         <button
           className="icon-button"
           onClick={() => void renew()}
@@ -131,14 +105,14 @@ function InviteLink({ room }: { room: string }) {
         >
           <RefreshCw size={19} />
         </button>
-      </div>
+      </ShareLink>
       <p className="text-soft mt-1.5 text-sm">
         Copy it and send it to people however you like. Anyone with an account
         and this link can join.
       </p>
       {scanning && link && (
-        <Dialog title={`Join #${room}`} onClose={() => setScanning(false)}>
-          <QrCode text={link} label={`QR code for joining #${room}`} />
+        <Dialog title={`Join ${title}`} onClose={() => setScanning(false)}>
+          <QrCode text={link} label={`QR code for joining ${title}`} />
           <p className="text-soft mt-4 text-center">
             Let someone point the camera of their phone at this code.
           </p>

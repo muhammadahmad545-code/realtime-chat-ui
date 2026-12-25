@@ -1,15 +1,17 @@
 import {
-  Bookmark,
   CalendarDays,
   ChartBarBig,
   Check,
   CheckCheck,
   EllipsisVertical,
   Forward,
+  FileText,
   ImageIcon,
   Mic,
   Pin,
   Reply,
+  Star,
+  Sticker as StickerIcon,
   Timer,
 } from 'lucide-react';
 import { memo, useState } from 'react';
@@ -19,9 +21,12 @@ import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
 import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
 import Avatar from './Avatar';
 import EventCard, { EventTime } from './EventCard';
+import FileCard, { FileFacts } from './FileCard';
 import MessageMenu, { type MessageActions } from './MessageMenu';
 import MessageText from './MessageText';
 import PollCard from './PollCard';
+import Sticker from './Sticker';
+import { stickerName } from './StickerPack';
 import VoicePlayer from './VoicePlayer';
 
 const bubble = (mine: boolean, last: boolean) =>
@@ -51,8 +56,16 @@ export function QuoteText({ quote }: { quote: Quote }) {
         ? ChartBarBig
         : quote.hasEvent
           ? CalendarDays
-          : null;
-  const instead = quote.hasVoice ? 'Voice message' : 'Picture';
+          : quote.file
+            ? FileText
+            : quote.hasSticker
+              ? StickerIcon
+              : null;
+  const instead = quote.hasVoice
+    ? 'Voice message'
+    : quote.hasSticker
+      ? 'Sticker'
+      : (quote.file ?? 'Picture');
   return (
     <>
       <span className="block truncate font-semibold">{quote.name}</span>
@@ -83,7 +96,7 @@ interface Props {
   showSeen: boolean;
   /** Just jumped to. */
   found: boolean;
-  /** On your own list of saved messages. */
+  /** On your own list of starred messages. */
   saved: boolean;
   actions: MessageActions;
 }
@@ -91,14 +104,14 @@ interface Props {
 /** Only drawn again when something about this one message changes. */
 export default memo(function MessageItem(props: Props) {
   const { message, first, last, me, role, muted, actions } = props;
-  const { sender, content, image, voice, poll, event, replyTo, reactions } =
-    message;
+  const { sender, content, image, voice, file, sticker } = message;
+  const { poll, event, replyTo, reactions } = message;
   const mine = sender === me;
   const from = mine ? 'you' : message.name;
   const [menu, setMenu] = useState<DOMRect | null>(null);
   /** A few emoji and nothing else are shown big, without a bubble. */
   const big =
-    !image && !poll && !event && !replyTo && !message.forwarded
+    !image && !file && !poll && !event && !replyTo && !message.forwarded
       ? onlyEmoji(content)
       : 0;
 
@@ -149,7 +162,11 @@ export default memo(function MessageItem(props: Props) {
             </p>
           ) : (
             <div
-              className={big ? 'min-w-0 py-1' : `${bubble(mine, last)} min-w-0`}
+              className={
+                big || sticker
+                  ? 'min-w-0 py-1'
+                  : `${bubble(mine, last)} min-w-0`
+              }
             >
               {message.forwarded && (
                 <p className="flex items-center gap-1.5 px-3.5 pt-2 text-xs font-medium italic">
@@ -158,7 +175,7 @@ export default memo(function MessageItem(props: Props) {
               )}
               {replyTo && (
                 <button
-                  className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine ? 'border-white/60 bg-white/12' : 'border-brand bg-ground/70'}`}
+                  className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine && !sticker ? 'border-white/60 bg-white/12' : sticker ? 'border-brand bg-field' : 'border-brand bg-ground/70'}`}
                   onClick={() => actions.jump(replyTo._id)}
                   aria-label={`In answer to ${replyTo.name}. Show that message`}
                 >
@@ -180,6 +197,16 @@ export default memo(function MessageItem(props: Props) {
                   />
                 </button>
               )}
+              {sticker && (
+                <button
+                  className="block rounded-2xl"
+                  aria-label={`Sticker from ${from}${stickerName(sticker) && `: ${stickerName(sticker)}`}. Open`}
+                  onClick={() => actions.sticker(message)}
+                >
+                  <Sticker sticker={sticker} size={148} />
+                </button>
+              )}
+              {file && <FileCard file={file} />}
               {content && (
                 // dir="auto" shows Urdu and Arabic from right to left.
                 <p
@@ -295,7 +322,7 @@ export default memo(function MessageItem(props: Props) {
             )}
             {props.saved && (
               <span className="flex items-center gap-1">
-                <Bookmark size={13} aria-hidden="true" /> Saved
+                <Star size={13} aria-hidden="true" /> Starred
               </span>
             )}
             {message.editedAt && <span>Edited</span>}
@@ -353,16 +380,24 @@ export function OutgoingItem({
   onRetry: () => void;
   onDiscard: () => void;
 }) {
-  const { picture, voice, poll, event, replyTo } = item;
+  const { picture, voice, document, sticker, poll, event, replyTo } = item;
   return (
     <li className="mt-1 flex justify-end">
       <div className="flex max-w-[min(84%,36rem)] flex-col items-end">
         <div
-          className={`${bubble(true, true)} ${item.error ? '' : 'opacity-70'}`}
+          className={`${sticker ? '' : bubble(true, true)} ${item.error ? '' : 'opacity-70'}`}
         >
           {replyTo && (
-            <div className="mx-2 mt-2 rounded-lg border-l-3 border-white/60 bg-white/12 px-2.5 py-1 text-sm">
+            <div
+              className={`mx-2 mt-2 rounded-lg border-l-3 px-2.5 py-1 text-sm ${sticker ? 'border-brand bg-field' : 'border-white/60 bg-white/12'}`}
+            >
               <QuoteText quote={replyTo} />
+            </div>
+          )}
+          {sticker && <Sticker sticker={sticker} size={148} />}
+          {document && (
+            <div className="flex w-72 max-w-full items-center gap-3 p-2.5">
+              <FileFacts name={document.name} size={document.size} />
             </div>
           )}
           {picture && (
@@ -416,7 +451,17 @@ export function OutgoingItem({
             </button>
           </div>
         ) : (
-          <span className="text-soft mt-1 text-xs">Sending…</span>
+          <span className="text-soft mt-1 text-xs">
+            Sending…{item.progress === undefined ? '' : ` ${item.progress}%`}
+            {item.progress !== undefined && (
+              <button
+                className="p-1 font-semibold underline"
+                onClick={onDiscard}
+              >
+                Cancel
+              </button>
+            )}
+          </span>
         )}
       </div>
     </li>

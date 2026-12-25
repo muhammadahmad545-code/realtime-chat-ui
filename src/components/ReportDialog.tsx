@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useChat } from '../lib/chat';
-import { listNames } from '../lib/messages';
+import { listNames, titleOf } from '../lib/messages';
 import type { Message, RoomDetails } from '../lib/types';
 import { useSafeClose, useUi } from '../lib/ui';
 import Dialog from './Dialog';
@@ -36,7 +36,7 @@ export default function ReportDialog({
           method: 'POST',
           body: { reason },
         }),
-      'Reported to the people who run this room',
+      'Reported to the people who run this group',
     );
     if (sent) onClose();
     else setBusy(false);
@@ -48,7 +48,7 @@ export default function ReportDialog({
         <p className="text-soft mb-4">
           {others.length > 0
             ? `${listNames(others.map(({ user }) => user.name))} will see the message and your name. ${message.name} is not told about the report.`
-            : `Only ${message.name} runs #${room.name}, so this report goes to them and they see your name. You can also block them or leave the room.`}
+            : `Only ${message.name} runs ${titleOf(room)}, so this report goes to them and they see your name. You can also block them or leave the group.`}
         </p>
         <label className="label" htmlFor="reason">
           What is wrong with it?{' '}

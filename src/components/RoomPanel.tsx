@@ -1,34 +1,31 @@
-import { Search, X } from 'lucide-react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
-import { useChat } from '../lib/chat';
-import { clockTime, dayName, timeAgo, untilTime } from '../lib/dates';
-import { isDirect, plainText, preview, titleOf } from '../lib/messages';
-import type { Member, Message, RoomDetails } from '../lib/types';
-import { useUi } from '../lib/ui';
+import { clockTime, dayName, untilTime } from '../lib/dates';
+import { isDirect, preview, titleOf } from '../lib/messages';
+import type { Member, Message, MessageInChat, RoomDetails } from '../lib/types';
 import { useDebounced } from '../lib/useDebounced';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
 import DirectAbout from './DirectAbout';
 import InviteSection from './InviteSection';
 import Problem from './Problem';
-import RoomSettings from './RoomSettings';
+import RoomSettings, { EditGroup } from './RoomSettings';
 import SharedThings from './SharedThings';
 
-export type PanelName = 'people' | 'pins' | 'shared' | 'search' | 'about';
-const TABS: [PanelName, string][] = [
-  ['people', 'People'],
-  ['pins', 'Pinned'],
-  ['shared', 'Shared'],
-  ['search', 'Search'],
-  ['about', 'Room'],
-];
-const DIRECT_TABS: [PanelName, string][] = [
-  ['about', 'About'],
-  ['pins', 'Pinned'],
-  ['shared', 'Shared'],
-  ['search', 'Search'],
-];
+export type PanelName =
+  'about' | 'people' | 'pins' | 'starred' | 'shared' | 'search' | 'edit';
+/** Everything starts from the info; the others lead back to it. */
+const TITLES: Record<Exclude<PanelName, 'about'>, string> = {
+  people: 'Members',
+  pins: 'Pinned messages',
+  starred: 'Starred messages',
+  shared: 'Media, links and documents',
+  search: 'Search messages',
+  edit: 'Group settings',
+};
 const RANK = { owner: 0, admin: 1, member: 2 };
+/** With more people than this there is a box to search them. */
+const MANY = 10;
 
 /** Everything around the conversation. A column on wide screens, else on top of it. */
 export default function RoomPanel({
@@ -67,45 +64,58 @@ export default function RoomPanel({
     };
   }, [ref, opener]);
 
+  const info = room.person ? 'contact info' : 'group info';
+  // Not any more an admin, or a link to a part this chat does not have.
+  const closed =
+    (panel === 'edit' && (room.role === 'member' || !!room.person)) ||
+    (panel === 'people' && !!room.person);
+  const part = closed ? 'about' : panel;
+
   return (
     <aside
       ref={ref}
       tabIndex={-1}
-      aria-label={room.person ? 'Conversation details' : 'Room details'}
+      aria-label={room.person ? 'Contact info' : 'Group info'}
       className="bg-ground border-line fixed inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-88 sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
       <div className="border-line flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 xl:min-h-[4.05rem]">
-        {(room.person ? DIRECT_TABS : TABS).map(([name, text]) => (
+        {part !== 'about' && (
           <button
-            key={name}
-            aria-pressed={panel === name}
-            className={`min-h-11 flex-1 rounded-xl px-1 text-sm font-semibold transition-colors max-[23rem]:px-0 max-[23rem]:text-xs ${panel === name ? 'bg-tint' : 'text-soft hover:bg-field'}`}
-            onClick={() => onPanel(name)}
+            className="icon-button"
+            onClick={() => onPanel('about')}
+            aria-label={`Back to ${info}`}
+            title={`Back to ${info}`}
           >
-            {text}
+            <ArrowLeft size={20} />
           </button>
-        ))}
+        )}
+        <h2
+          className={`min-w-0 flex-1 truncate text-lg font-bold ${part === 'about' ? 'pl-2' : ''}`}
+        >
+          {part === 'about'
+            ? info[0]!.toUpperCase() + info.slice(1)
+            : TITLES[part]}
+        </h2>
         <button
           className="icon-button"
           onClick={onClose}
-          aria-label="Close details"
+          aria-label="Close info"
         >
           <X size={20} />
         </button>
       </div>
       <div
         // Each part starts at its top.
-        key={panel}
+        key={part}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        {panel === 'people' && (
+        {part === 'people' && (
           <People room={room} me={me} onPerson={onPerson} />
         )}
-        {panel === 'pins' && <Pins room={room.name} onJump={onJump} />}
-        {panel === 'shared' && (
-          <SharedThings room={room.name} onJump={onJump} />
-        )}
-        {panel === 'search' && (
+        {part === 'pins' && <Pins room={room.name} onJump={onJump} />}
+        {part === 'starred' && <Starred room={room.name} onJump={onJump} />}
+        {part === 'shared' && <SharedThings room={room.name} onJump={onJump} />}
+        {part === 'search' && (
           <SearchMessages
             room={room.name}
             title={titleOf(room)}
@@ -114,14 +124,80 @@ export default function RoomPanel({
             onJump={onJump}
           />
         )}
-        {panel === 'about' &&
+        {part === 'edit' && <EditGroup room={room} />}
+        {part === 'about' &&
           (room.person ? (
-            <DirectAbout room={room} person={room.person} />
+            <DirectAbout room={room} person={room.person} onPanel={onPanel} />
           ) : (
-            <RoomSettings room={room} onJump={onJump} />
+            <RoomSettings
+              room={room}
+              me={me}
+              onPanel={onPanel}
+              onPerson={onPerson}
+              onJump={onJump}
+            />
           ))}
       </div>
     </aside>
+  );
+}
+
+/** In a private group only the owner and admins can. */
+export const mayInvite = (room: RoomDetails) =>
+  room.role !== 'member' || room.visibility === 'public';
+
+/** Who is in a group, the people who run it first. */
+export function MemberList({
+  people,
+  me,
+  most = Infinity,
+  onPerson,
+}: {
+  people: Member[];
+  me: string;
+  /** Show no more than this many. */
+  most?: number;
+  onPerson: (username: string) => void;
+}) {
+  const sorted = people.toSorted(
+    (a, b) =>
+      RANK[a.role] - RANK[b.role] ||
+      a.user.name.localeCompare(b.user.name, undefined, {
+        sensitivity: 'base',
+      }),
+  );
+  return (
+    <ul>
+      {sorted.slice(0, most).map(({ user, role, online, mutedUntil }) => (
+        <li key={user.username}>
+          <button
+            className="hover:bg-field -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left"
+            onClick={() => onPerson(user.username)}
+          >
+            <Avatar user={user} size={36} online={online} />
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block truncate font-medium">
+                {user.name}
+                {user.username === me && (
+                  <span className="text-soft font-normal"> (you)</span>
+                )}
+                {online && <span className="sr-only">, online</span>}
+              </span>
+              {(mutedUntil || user.status) && (
+                <span className="text-soft block truncate text-sm">
+                  {mutedUntil
+                    ? `Muted until ${untilTime(mutedUntil)}`
+                    : user.status}
+                </span>
+              )}
+            </span>
+            {role !== 'member' && (
+              <span className="text-soft text-sm capitalize">{role}</span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -134,12 +210,12 @@ function People({
   me: string;
   onPerson: (username: string) => void;
 }) {
-  const sorted = room.members.toSorted(
-    (a, b) =>
-      RANK[a.role] - RANK[b.role] ||
-      a.user.name.localeCompare(b.user.name, undefined, {
-        sensitivity: 'base',
-      }),
+  const [text, setText] = useState('');
+  const wanted = text.trim().toLowerCase().replace(/^@/, '');
+  const found = room.members.filter(({ user }) =>
+    [user.name, user.username].some((name) =>
+      name.toLowerCase().includes(wanted),
+    ),
   );
   const group = (title: string, people: Member[]) =>
     people.length > 0 && (
@@ -150,55 +226,37 @@ function People({
             {people.length}
           </span>
         </h3>
-        <ul>
-          {people.map(({ user, role, online, mutedUntil }) => (
-            <li key={user.username}>
-              <button
-                className="hover:bg-field -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left"
-                onClick={() => onPerson(user.username)}
-              >
-                <Avatar user={user} size={36} online={online} />
-                <span className="min-w-0 flex-1 leading-snug">
-                  <span className="block truncate font-medium">
-                    {user.name}
-                    {user.username === me && (
-                      <span className="text-soft font-normal"> (you)</span>
-                    )}
-                  </span>
-                  {(mutedUntil || user.status) && (
-                    <span className="text-soft block truncate text-sm">
-                      {mutedUntil
-                        ? `Muted until ${untilTime(mutedUntil)}`
-                        : user.status}
-                    </span>
-                  )}
-                </span>
-                {role !== 'member' && (
-                  <span className="text-soft text-sm capitalize">{role}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <MemberList people={people} me={me} onPerson={onPerson} />
       </section>
     );
 
-  const mayInvite = room.role !== 'member' || room.visibility === 'public';
   return (
     <>
-      {mayInvite && (
+      {mayInvite(room) && (
         <div className="border-line mb-5 border-b pb-5">
           <InviteSection room={room} />
         </div>
       )}
+      {room.members.length > MANY && (
+        <input
+          className="field mb-4"
+          type="search"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Search members"
+          aria-label="Search members"
+          maxLength={40}
+        />
+      )}
       {group(
         'Online',
-        sorted.filter((m) => m.online),
+        found.filter((m) => m.online),
       )}
       {group(
         'Not online',
-        sorted.filter((m) => !m.online),
+        found.filter((m) => !m.online),
       )}
+      {!found.length && <p className="text-soft">No member with that name.</p>}
     </>
   );
 }
@@ -265,6 +323,37 @@ function Pins({
   );
 }
 
+/** Those of your starred messages that are from this chat. */
+function Starred({
+  room,
+  onJump,
+}: {
+  room: string;
+  onJump: (id: string) => void;
+}) {
+  const { data, error, reload } = useLoad<MessageInChat[]>('/saved', {
+    events: ['saved', 'message:update', 'messages:gone'],
+  });
+  if (error) return <Problem text={error} onRetry={reload} />;
+  if (!data) return <p className="text-soft">Loading…</p>;
+  const here = data.filter((item) => item.room.name === room);
+  if (!here.length) {
+    return (
+      <p className="text-soft">
+        Nothing is starred here yet. Open the menu next to a message and choose
+        “Star”. Only you can see what you starred.
+      </p>
+    );
+  }
+  return (
+    <ul aria-label="Starred messages">
+      {here.map(({ message }) => (
+        <Found key={message._id} message={message} onJump={onJump} />
+      ))}
+    </ul>
+  );
+}
+
 function SearchMessages({
   room,
   title,
@@ -324,82 +413,5 @@ function SearchMessages({
         ))}
       </ul>
     </>
-  );
-}
-
-export interface Report {
-  _id: string;
-  messageId: string;
-  from: string;
-  author: string;
-  text: string;
-  reason: string;
-  createdAt: string;
-}
-
-/** What members reported, for the people who run the room. */
-export function Reports({
-  room,
-  onJump,
-}: {
-  room: string;
-  onJump: (id: string) => void;
-}) {
-  const { call } = useChat();
-  const { attempt } = useUi();
-  const { data, error, reload } = useLoad<Report[]>(`/rooms/${room}/reports`, {
-    events: ['reports'],
-  });
-
-  if (error) return <Problem text={error} onRetry={reload} />;
-  // Most rooms never have one.
-  if (!data?.length) return null;
-  return (
-    <section aria-label="Reports">
-      <h3 className="mb-2 text-lg font-bold">
-        {data.length === 1 ? 'One report' : `${data.length} reports`} to look at
-      </h3>
-      <ul className="space-y-3">
-        {data.map((report) => (
-          <li key={report._id} className="border-line rounded-xl border p-3">
-            <p className="text-soft text-sm">
-              @{report.from} about @{report.author},{' '}
-              {timeAgo(report.createdAt).toLowerCase()}
-            </p>
-            <p dir="auto" className="mt-1 line-clamp-4 wrap-anywhere">
-              {plainText(report.text)}
-            </p>
-            {report.reason && (
-              <p className="mt-1 text-sm wrap-anywhere">
-                <span className="font-semibold">Reason:</span> {report.reason}
-              </p>
-            )}
-            <div className="mt-2 flex gap-2">
-              <button
-                className="button-quiet px-3 text-sm"
-                onClick={() => onJump(report.messageId)}
-              >
-                Show message
-              </button>
-              <button
-                className="button-quiet px-3 text-sm"
-                onClick={async () => {
-                  const done = await attempt(
-                    () =>
-                      call(`/rooms/${room}/reports/${report._id}`, {
-                        method: 'DELETE',
-                      }),
-                    'Report closed',
-                  );
-                  if (done) reload();
-                }}
-              >
-                Close report
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

@@ -28,7 +28,7 @@ async function two(browser: Browser) {
 }
 const add = async (page: Page, what: string) => {
   await page
-    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
     .click();
   await page.getByRole('button', { name: what, exact: true }).click();
 };
@@ -76,9 +76,9 @@ test.describe('events', () => {
     // It is on top of the chat, in the details and in the inbox.
     const next = bob.page.getByRole('button', { name: /^Next event: Dinner/ });
     await expect(next).toBeVisible();
-    await openPanel(bob.page, `About #${room}`);
+    await openPanel(bob.page, `Group info: ${room}`);
     const panel = bob.page.getByRole('complementary');
-    await panel.getByRole('button', { name: 'Shared' }).click();
+    await panel.getByRole('button', { name: /^Media, links/ }).click();
     await panel.getByRole('button', { name: 'Events' }).click();
     await expect(panel.getByRole('list', { name: 'Events' })).toContainText(
       'Dinner',
@@ -130,7 +130,7 @@ test.describe('events', () => {
     browser,
   }) => {
     const { page } = await person(browser, 'ann', '/discover');
-    await page.getByRole('button', { name: 'Create a room' }).click();
+    await page.getByRole('button', { name: 'New group' }).click();
     await page.getByLabel('Name', { exact: true }).fill(`far-${Date.now()}`);
     await page
       .getByRole('dialog')
@@ -188,7 +188,7 @@ test('a reminder comes back at its time, only for you', async ({ browser }) => {
   await expect(dialog).toHaveCount(0);
 
   const second = await bob.context.newPage();
-  await second.goto('/saved');
+  await second.goto('/starred');
   const list = second.getByRole('list', { name: 'Reminders' });
   await expect(list).toContainText('Bring the keys');
   // Changing it starts from the time it has.
@@ -367,9 +367,9 @@ test('an invitation link can be shown as a QR code', async ({ page }) => {
   const ann = await account('ann');
   const room = await makeRoom(ann, [], { visibility: 'private' });
   await openAs(page, ann, `/chat/${room}`);
-  await page.getByRole('button', { name: /^People/ }).click();
+  await page.getByRole('button', { name: /^Members/ }).click();
   await page.getByRole('button', { name: 'Show as a QR code' }).click();
-  const code = page.getByRole('img', { name: `QR code for joining #${room}` });
+  const code = page.getByRole('img', { name: `QR code for joining ${room}` });
   await expect(code).toBeVisible();
   // Read back the way a camera does.
   const { data, size } = await code.evaluate(async (svg) => {
@@ -418,7 +418,7 @@ test('a few emoji are big, and good news is celebrated once', async ({
 });
 
 test('your own colour and background stay after a reload', async ({ page }) => {
-  await openAs(page, await account('ann'), '/settings');
+  await openAs(page, await account('ann'), '/settings/appearance');
   const mine = () =>
     page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--mine'),

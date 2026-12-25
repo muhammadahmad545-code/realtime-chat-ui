@@ -147,7 +147,7 @@ test('a poll is made, voted in and ended, live for both', async ({
   const { ann, bob } = await two(browser);
   const { page } = ann;
   await page
-    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
     .click();
   await page.getByRole('button', { name: 'Poll', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New poll' });
@@ -217,7 +217,7 @@ test('a message is forwarded to a room and a person', async ({ browser }) => {
   const menu = await actionsFor(bob.page, 'Pass this on');
   await menu.getByRole('button', { name: 'Forward' }).click();
   const dialog = bob.page.getByRole('dialog', { name: 'Forward to' });
-  for (const title of [`#${other}`, cat.username]) {
+  for (const title of [`${other}`, cat.username]) {
     await dialog.getByRole('button', { name: `Send to ${title}` }).click();
   }
   await expect(dialog.getByText('Sent', { exact: true })).toHaveCount(2);
@@ -225,7 +225,7 @@ test('a message is forwarded to a room and a person', async ({ browser }) => {
   await expect(dialog.getByText('None of your chats match.')).toBeVisible();
   await bob.page.keyboard.press('Escape');
 
-  for (const chat of [`#${other}`, 'Bob Khan']) {
+  for (const chat of [`${other}`, 'Bob Khan']) {
     await cat.page
       .getByRole('region', { name: 'Your chats' })
       .getByRole('link')
@@ -245,13 +245,13 @@ test('saved messages are a private list that leads back to them', async ({
   const { ann, bob, room } = await two(browser);
   await say(ann.page, 'The code of the gate is *4711*');
   const menu = await actionsFor(bob.page, 'gate');
-  await menu.getByRole('button', { name: 'Save for later' }).click();
-  await expect(messagesIn(bob.page).getByText('Saved')).toBeVisible();
-  await expect(messagesIn(ann.page).getByText('Saved')).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Star', exact: true }).click();
+  await expect(messagesIn(bob.page).getByText('Starred')).toBeVisible();
+  await expect(messagesIn(ann.page).getByText('Starred')).toHaveCount(0);
 
   const second = await bob.context.newPage();
-  await second.goto('/saved');
-  const list = second.getByRole('list', { name: 'Saved messages' });
+  await second.goto('/starred');
+  const list = second.getByRole('list', { name: 'Starred messages' });
   await expect(list).toContainText('The code of the gate is 4711');
   // Written anew by Ann, and still current here.
   const edit = await actionsFor(ann.page, 'gate');
@@ -260,14 +260,14 @@ test('saved messages are a private list that leads back to them', async ({
   await field.fill('The code of the gate is 1234');
   await field.press('Enter');
   await expect(list).toContainText('1234');
-  await list.getByRole('link', { name: `#${room}` }).click();
+  await list.getByRole('link', { name: `${room}` }).click();
   await expect(messagesIn(second).getByText('1234')).toBeInViewport();
   await second.goBack();
 
-  await list.getByRole('button', { name: /^Remove the message/ }).click();
-  await expect(second.getByText('Nothing saved yet')).toBeVisible();
+  await list.getByRole('button', { name: /^Remove the star/ }).click();
+  await expect(second.getByText('Nothing starred yet')).toBeVisible();
   // The other tab knows it as well.
-  await expect(messagesIn(bob.page).getByText('Saved')).toHaveCount(0);
+  await expect(messagesIn(bob.page).getByText('Starred')).toHaveCount(0);
 });
 
 test('a chat kept at the top stays there when others get messages', async ({
@@ -285,7 +285,7 @@ test('a chat kept at the top stays there when others get messages', async ({
       );
   await expect.poll(names).toEqual([other, room]);
   await roomLink(bob.page, room).hover();
-  await bob.page.getByRole('button', { name: `Actions for #${room}` }).click();
+  await bob.page.getByRole('button', { name: `Actions for ${room}` }).click();
   await bob.page.getByRole('button', { name: 'Keep at the top' }).click();
   await expect.poll(names).toEqual([room, other]);
   await ann.api('POST', '/chat/send', { room: other, content: 'two' });
@@ -294,10 +294,10 @@ test('a chat kept at the top stays there when others get messages', async ({
   await bob.page.reload();
   await expect.poll(names).toEqual([room, other]);
   // The same switch in the details, where phones have it.
-  await openPanel(bob.page, `About #${room}`);
+  await openPanel(bob.page, `Group info: ${room}`);
   const keep = bob.page.getByLabel('Keep at the top of my chats');
   await expect(keep).toBeChecked();
-  await keep.click();
+  await bob.page.getByText('Keep at the top of my chats').click();
   await expect.poll(names).toEqual([other, room]);
   await expect(keep).not.toBeChecked();
 });

@@ -3,6 +3,7 @@ import {
   CheckCheck,
   KeyRound,
   Lock,
+  Paperclip,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -26,20 +27,25 @@ const DETAILS = [
     text: 'Messages wait until you are back online and never arrive twice.',
   },
   {
+    Icon: Paperclip,
+    title: 'More than words',
+    text: 'Send pictures, documents, voice messages, stickers, polls and events.',
+  },
+  {
     Icon: AtSign,
     title: 'Only what matters to you',
-    text: 'Choose for each room: every message, only your @name, or nothing.',
+    text: 'Choose for each chat: every message, only your @name, or nothing.',
   },
   {
     Icon: ShieldCheck,
-    title: 'You run your room',
+    title: 'You run your group',
     text: 'Pick admins, mute or remove people, and handle reported messages.',
   },
 ];
 
 export default function LandingPage() {
   useEffect(() => {
-    document.title = 'Realtime Chat · Open a room and talk';
+    document.title = 'Realtime Chat · Talk with your people';
   }, []);
   return (
     <div className="bg-deep text-on-deep [&_:focus-visible]:outline-accent">
@@ -59,11 +65,11 @@ export default function LandingPage() {
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-10 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-32">
           <div>
             <h1 className="text-6xl leading-[0.95] font-bold tracking-tight sm:text-7xl xl:text-8xl">
-              Open a room and talk.
+              Talk with your people.
             </h1>
             <p className="text-on-deep/85 mt-6 max-w-md text-xl">
-              Everyone in it hears you right away. Free, in your browser, and no
-              email address needed.
+              Groups and private messages that arrive right away. Free, in your
+              browser, and no email address needed.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -91,11 +97,11 @@ export default function LandingPage() {
                 ))}
               </div>
               <h2 className="text-4xl font-bold sm:text-5xl">
-                Public rooms to walk into
+                Public groups to walk into
               </h2>
               <p className="text-soft mt-4 max-w-md text-lg">
                 Search what people are talking about and join with one click. If
-                your topic is missing, open a room for it.
+                your topic is missing, start a group for it.
               </p>
             </div>
             <div>
@@ -106,12 +112,12 @@ export default function LandingPage() {
                 <Lock size={26} />
               </span>
               <h2 className="text-4xl font-bold sm:text-5xl">
-                Private rooms for your people
+                Private groups for your people
               </h2>
               <p className="text-soft mt-4 max-w-md text-lg">
-                Nobody else can see that the room exists. Send a link or invite
-                someone by name, and replace the link whenever you want. For one
-                person there are direct messages.
+                Nobody else can see that the group exists. Send a link or invite
+                someone by name, and replace the link whenever you want. To
+                write to one person, search their username.
               </p>
             </div>
           </section>

@@ -4,6 +4,7 @@ import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
 import Shell from '../components/Shell';
 import { useChat } from '../lib/chat';
+import { titleOf } from '../lib/messages';
 import type { RoomInfo } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 
@@ -49,7 +50,7 @@ export default function InvitePage() {
               sent it for another.
             </p>
             <Link to="/discover" className="button mt-6">
-              Find other rooms
+              Find public groups
             </Link>
           </>
         )}
@@ -62,14 +63,16 @@ export default function InvitePage() {
           <>
             <RoomTile room={room} size={80} />
             <p className="text-soft mt-5">You are invited to</p>
-            <h1 className="text-4xl font-bold wrap-anywhere">#{room.name}</h1>
+            <h1 className="text-4xl font-bold wrap-anywhere">
+              {titleOf({ ...room, person: null })}
+            </h1>
             {room.description && (
               <p dir="auto" className="mt-2 wrap-anywhere">
                 {room.description}
               </p>
             )}
             <p className="text-soft mt-2">
-              {room.visibility === 'private' ? 'Private' : 'Public'} room with{' '}
+              {room.visibility === 'private' ? 'Private' : 'Public'} group with{' '}
               {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}
             </p>
             {problem && (
@@ -82,7 +85,7 @@ export default function InvitePage() {
               onClick={() => void join()}
               disabled={busy}
             >
-              {room.joined ? 'Open the room' : 'Join the room'}
+              {room.joined ? 'Open the group' : 'Join the group'}
             </button>
             <Link
               to="/"

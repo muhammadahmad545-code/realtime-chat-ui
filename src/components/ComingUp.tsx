@@ -55,14 +55,33 @@ export function useEvents(room?: string) {
   return { coming, error, reload };
 }
 
-/** In the inbox: from all your chats. Nothing when nothing is planned. */
-export default function ComingUp() {
+/** From all your chats: above the inbox, or `alone` on a page of its own. */
+export default function ComingUp({ alone }: { alone?: boolean }) {
   const { me } = useChat();
-  const { coming } = useEvents();
-  if (!coming?.length) return null;
+  const { coming, error, reload } = useEvents();
+  if (!coming?.length) {
+    if (!alone) return null;
+    if (error) return <Problem text={error} onRetry={reload} />;
+    if (!coming) {
+      return (
+        <p role="status" className="text-soft">
+          Loading…
+        </p>
+      );
+    }
+    return (
+      <div>
+        <h2 className="text-xl font-bold">Nothing is planned</h2>
+        <p className="text-soft mt-1 max-w-md">
+          Make an event for one of your chats. Everyone there can say if they
+          come, and is reminded before it starts.
+        </p>
+      </div>
+    );
+  }
   return (
     <section aria-label="Coming up" className="mb-8">
-      <h2 className="mb-1 text-xl font-bold">Coming up</h2>
+      {!alone && <h2 className="mb-1 text-xl font-bold">Coming up</h2>}
       <ul className="divide-line divide-y">
         {coming.map(({ message, room }) => {
           const event = message.event!;
