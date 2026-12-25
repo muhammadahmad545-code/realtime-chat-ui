@@ -38,6 +38,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Mute**: silence a chat for eight hours, a week or always, and choose if mentions still reach you.
 - **Disappearing messages**: new messages can be deleted for everyone after a day, a week or 30 days. In a group the admins choose, in a direct conversation either person.
 - **Text styles**: `*bold*`, `_italic_`, `~crossed out~` and `` `code` ``, by typing the signs, with Ctrl+B and Ctrl+I, or with the buttons that appear when you select text.
+- **Delete a chat**: from your own list, with all its messages, while everyone else keeps theirs. You stay in a group, and a chat comes back with the next message. The owner can also delete a group for everyone.
 - **Your order**: keep the chats you use most at the top, and mark a chat as unread to come back to it.
 - **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
 - **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. Pause them for an hour, eight hours or until the morning.

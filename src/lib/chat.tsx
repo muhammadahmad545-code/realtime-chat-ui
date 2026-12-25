@@ -13,7 +13,14 @@ import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
 import { showNotification } from './desktop-notifications';
 import { keepOutbox, keptFor } from './kept';
-import { isDirect, keptFirst, plainText, preview, titleOf } from './messages';
+import {
+  isDirect,
+  keptFirst,
+  plainText,
+  preview,
+  titleOf,
+  type Gone,
+} from './messages';
 import {
   clearNotifications,
   pushWorks,
@@ -51,6 +58,8 @@ interface ChatContext {
   /** Goes up on every (re)connect, so rooms know when to join again. */
   connection: number;
   rooms: RoomSummary[] | null;
+  /** Chats you deleted from your list. A search still finds them. */
+  offList: RoomSummary[];
   roomsError: string;
   inbox: { items: Notice[]; unread: number } | null;
   /** Why there is no inbox to show. */
@@ -156,6 +165,7 @@ export function ChatProvider({
   const [connected, setConnected] = useState(false);
   const [connection, setConnection] = useState(0);
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
+  const [offList, setOffList] = useState<RoomSummary[]>([]);
   const [roomsError, setRoomsError] = useState('');
   const [inbox, setInbox] = useState<ChatContext['inbox']>(null);
   const [inboxError, setInboxError] = useState('');
@@ -183,10 +193,13 @@ export function ChatProvider({
   }, [pausedUntil]);
   const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
+  /** All of them, also those that are not on the list. */
   const roomsNow = useRef(rooms);
+  const isListed = useRef((name: string) => !!name);
   useEffect(() => {
-    roomsNow.current = rooms;
-  }, [rooms]);
+    roomsNow.current = rooms && [...rooms, ...offList];
+    isListed.current = (name) => !!rooms?.some((r) => r.name === name);
+  }, [rooms, offList]);
   const [socket] = useState(() =>
     io(API_URL, { auth: { token }, autoConnect: false }),
   );
@@ -213,12 +226,16 @@ export function ChatProvider({
       const mine = ++asked.current;
       const before = heard.current;
       try {
-        const list = await call<RoomSummary[]>('/rooms');
+        const [list, off] = await Promise.all([
+          call<RoomSummary[]>('/rooms'),
+          call<RoomSummary[]>('/rooms?off=true').catch(() => []),
+        ]);
         // A newer request is on its way.
         if (mine !== asked.current) return;
         // The list was made before what arrived in the meantime, so it is out of date.
         if (before !== heard.current && triesLeft) return load(triesLeft - 1);
         setRooms(list);
+        setOffList(off);
         setRoomsError('');
       } catch (error) {
         if (mine === asked.current) setRoomsError((error as Error).message);
@@ -274,6 +291,13 @@ export function ChatProvider({
     },
     [],
   );
+  const dropOutbox = useCallback((room: string) => {
+    for (const item of toSend.current) {
+      if (item.room === room) uploads.current.get(item.clientId)?.abort();
+    }
+    toSend.current = toSend.current.filter((item) => item.room !== room);
+    setOutbox((list) => list.filter((item) => item.room !== room));
+  }, []);
   const [chosen, setChosen] = useState<ChatContext['chosen']>({});
   const choose = useCallback(
     (name: string, change: Partial<Membership>) => {
@@ -368,7 +392,11 @@ export function ChatProvider({
       reload = window.setTimeout(loadRooms, 80);
     };
     socket.on('rooms', loadSoon);
-    socket.on('messages:gone', loadSoon);
+    socket.on('messages:gone', ({ room, upTo }: Gone) => {
+      loadSoon();
+      // You deleted the chat, with what was still waiting in it.
+      if (upTo) dropOutbox(room);
+    });
     socket.on('later', ({ problem }: { problem?: string }) => {
       loadLater();
       if (problem) toast(`A message for later was not sent. ${problem}`, true);
@@ -384,9 +412,9 @@ export function ChatProvider({
       'room',
       ({ name, lastMessage }: { name: string; lastMessage: Message }) => {
         const room = roomsNow.current?.find((r) => r.name === name);
+        // The first message of a conversation, or the first since it left the list.
+        if (!room || !isListed.current(name)) loadSoon();
         const isNew = lastMessage.sender !== me && reading.current !== name;
-        // The first message of a conversation, or one that was hidden.
-        if (!room) loadSoon();
         setRooms((list) => {
           const old = list?.find((r) => r.name === name);
           if (!list || !old) return list;
@@ -460,12 +488,14 @@ export function ChatProvider({
       'removed',
       ({ room, reason }: { room: string; reason: RemovedReason }) => {
         const group = roomsNow.current?.find((r) => r.name === room);
-        setRooms((list) => list?.filter((r) => r.name !== room) ?? null);
+        const others = (list: RoomSummary[]) =>
+          list.filter((r) => r.name !== room);
+        setRooms((list) => list && others(list));
+        setOffList(others);
         loadInbox();
         loadReminders();
         // They can never be sent, and nobody would find them again.
-        toSend.current = toSend.current.filter((item) => item.room !== room);
-        setOutbox((list) => list.filter((item) => item.room !== room));
+        dropOutbox(room);
         // A conversation only goes away when it is empty.
         if (REMOVED[reason] && !isDirect(room)) {
           toast(`${REMOVED[reason]} ${group ? titleOf(group) : room}`);
@@ -548,6 +578,7 @@ export function ChatProvider({
     loadReminders,
     markRead,
     patchRoom,
+    dropOutbox,
     sessionEnded,
     setUser,
     toast,
@@ -812,6 +843,7 @@ export function ChatProvider({
       connected,
       connection,
       rooms,
+      offList,
       roomsError,
       inbox,
       inboxError,
@@ -843,6 +875,7 @@ export function ChatProvider({
       connected,
       connection,
       rooms,
+      offList,
       roomsError,
       inbox,
       inboxError,

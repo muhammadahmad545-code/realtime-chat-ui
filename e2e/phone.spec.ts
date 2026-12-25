@@ -155,3 +155,41 @@ test('voice, polls and saving on a phone', async ({ page }) => {
   ).toContainText('Poll: Tea?');
   await noSidewaysScroll(page);
 });
+
+test('holding a finger on a chat opens its actions', async ({ page }) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  await openAs(page, ann);
+  const link = roomLink(page, room);
+  const box = (await link.boundingBox())!;
+  const at = { x: box.x + 60, y: box.y + box.height / 2 };
+  const touch = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = at.y) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: at.x, y }],
+    });
+  const remove = page.getByRole('button', { name: 'Delete chat for me' });
+
+  // Scrolling is not holding.
+  await finger('touchStart');
+  await finger('touchMove', at.y + 40);
+  await page.waitForTimeout(700);
+  await finger('touchEnd');
+  await expect(remove).toHaveCount(0);
+
+  await finger('touchStart');
+  await expect(remove).toBeInViewport();
+  await finger('touchEnd');
+  // Letting go neither opens the chat nor closes the menu.
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL('/');
+  await expect(remove).toBeInViewport();
+  await remove.tap();
+  await page.getByRole('button', { name: 'Delete for me' }).tap();
+  await expect(link).toHaveCount(0);
+
+  await page.getByLabel('Search chats and messages').fill(room);
+  await link.tap();
+  await expect(page).toHaveURL(`/chat/${room}`);
+});

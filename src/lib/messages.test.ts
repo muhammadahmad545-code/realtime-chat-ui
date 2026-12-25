@@ -309,10 +309,13 @@ it('takes out messages that disappeared, also from quotes', () => {
     message(2, { replyTo: { ...quoted, deleted: false } as never }),
     message(3),
   ];
-  const left = withoutGone(list, ['0001', '0009']);
+  const left = withoutGone(list, { room: 'a', ids: ['0001', '0009'] });
   expect(left.map((m) => m._id)).toEqual(['0002', '0003']);
   expect(left[0]!.replyTo).toBeNull();
   expect(left[1]).toBe(list[2]);
+  // Someone deleted the chat for themselves.
+  const upTo = { room: 'a', ids: [], upTo: '0002' };
+  expect(withoutGone(list, upTo).map((m) => m._id)).toEqual(['0003']);
 });
 
 it('shows the part of a text that was searched for', () => {

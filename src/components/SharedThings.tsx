@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
-import { splitLinks } from '../lib/messages';
+import { isGone, splitLinks, type Gone } from '../lib/messages';
 import type { Message } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
@@ -81,18 +81,21 @@ function Things({
 
   // The first page is loaded again by itself; the older ones only lose what is gone.
   useEffect(() => {
-    const drop = (ids: string[]) =>
+    const gone = (event: Gone) =>
       setOlder(
         (old) =>
           old && {
             ...old,
-            messages: old.messages.filter((m) => !ids.includes(m._id)),
+            messages: old.messages.filter(
+              (m) => m.room !== event.room || !isGone(event, m._id),
+            ),
           },
       );
     const update = (message: Message) => {
-      if (message.deleted) drop([message._id]);
+      if (message.deleted) {
+        gone({ room: message.room, ids: [message._id] });
+      }
     };
-    const gone = ({ ids }: { ids: string[] }) => drop(ids);
     socket.on('message:update', update);
     socket.on('messages:gone', gone);
     return () => {

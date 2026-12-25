@@ -11,6 +11,7 @@ import {
   Search,
   Star,
   Trash2,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useBlock } from '../lib/direct';
@@ -37,7 +38,7 @@ export default function ChatMenu({
   onPanel: (panel: PanelName) => void;
   onMute: () => void;
 }) {
-  const { favourite } = useListActions();
+  const { favourite, deleteChat } = useListActions();
   const { notify, unmute } = useNotify(room);
   const leave = useLeaveGroup();
   const block = useBlock();
@@ -63,7 +64,7 @@ export default function ChatMenu({
     <Dialog
       look="menu"
       title="Chat menu"
-      style={placeNextTo(at, 220)}
+      style={placeNextTo(at, 250)}
       onClose={onClose}
     >
       {item(Info, person ? 'Contact info' : 'Group info', () =>
@@ -79,6 +80,7 @@ export default function ChatMenu({
       {loved
         ? item(HeartOff, 'Remove from favourites', () => favourite(room, false))
         : item(Heart, 'Add to favourites', () => favourite(room, true))}
+      {item(Trash2, 'Delete chat for me', () => deleteChat(room), true)}
       {person
         ? person.username !== GONE &&
           item(
@@ -88,7 +90,7 @@ export default function ChatMenu({
             !room.blocked,
           )
         : room.role === 'owner'
-          ? item(Trash2, 'Delete group', () => leave(room), true)
+          ? item(UsersRound, 'Delete for everyone', () => leave(room), true)
           : item(LogOut, 'Leave group', () => leave(room), true)}
     </Dialog>
   );

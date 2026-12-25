@@ -15,6 +15,7 @@ import {
   Settings,
   SquarePen,
   Star,
+  Trash2,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import type { MessageInChat, RoomSummary } from '../lib/types';
 import { useDebounced } from '../lib/useDebounced';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
+import { useLongPress } from '../lib/useLongPress';
 import { useMinute } from '../lib/useMinute';
 import { useNotify } from '../lib/useNotify';
 import { useSignOut } from '../lib/useSignOut';
@@ -37,6 +39,7 @@ import Dialog from './Dialog';
 import MuteDialog from './MuteDialog';
 import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
+import { useLeaveGroup } from './RoomSettings';
 import RoomTile from './RoomTile';
 
 export const SEARCH_ID = 'search-chats';
@@ -63,7 +66,8 @@ interface Kept {
 }
 
 export default function RoomList({ current }: { current?: string }) {
-  const { me, rooms, roomsError, loadRooms, forms, outbox } = useChat();
+  const { me, rooms, offList, roomsError, loadRooms, forms, outbox } =
+    useChat();
   const notSent = new Set(outbox.filter((m) => m.error).map((m) => m.room));
   const { state } = useLocation() as { state: { search?: boolean } | null };
   useMinute();
@@ -83,13 +87,15 @@ export default function RoomList({ current }: { current?: string }) {
     room: RoomSummary;
     at: DOMRect;
   } | null>(null);
+  const hold = useLongPress((room: RoomSummary, at) => setMenu({ room, at }));
   const [muting, setMuting] = useState<RoomSummary | null>(null);
   const [more, setMore] = useState<DOMRect | null>(null);
   const [creating, setCreating] = useState(false);
   const [writing, setWriting] = useState(false);
   const wanted = text.trim().toLowerCase().replace(/^@/, '');
   const [, , belongs, nothing] = FILTERS.find(([name]) => name === filter)!;
-  const found = (rooms ?? []).filter((room) => {
+  const all = wanted ? [...(rooms ?? []), ...offList] : (rooms ?? []);
+  const found = all.filter((room) => {
     // A search looks through all of them.
     if (!wanted) {
       const reading =
@@ -134,7 +140,7 @@ export default function RoomList({ current }: { current?: string }) {
             </button>
           </div>
         </div>
-        {(rooms?.length ?? 0) > 0 && (
+        {(!!rooms?.length || offList.length > 0) && (
           <div className="relative mt-2">
             <Search
               size={18}
@@ -196,7 +202,7 @@ export default function RoomList({ current }: { current?: string }) {
             ))}
           </div>
         )}
-        {rooms?.length === 0 && (
+        {rooms?.length === 0 && !wanted && (
           <div className="px-2">
             <p className="text-soft">
               Nothing here yet. Write to someone you know, make a group, or join
@@ -221,7 +227,7 @@ export default function RoomList({ current }: { current?: string }) {
             </div>
           </div>
         )}
-        {rooms && rooms.length > 0 && found.length === 0 && (
+        {rooms && (rooms.length > 0 || wanted) && found.length === 0 && (
           <p className="text-soft px-2">
             {wanted ? 'None of your chats match.' : nothing}{' '}
             {(wanted || filter === 'groups') && (
@@ -233,7 +239,11 @@ export default function RoomList({ current }: { current?: string }) {
         )}
         <ul className="space-y-0.5">
           {found.map((room) => (
-            <li key={room.name} className="group relative">
+            <li
+              key={room.name}
+              className="group relative select-none [-webkit-touch-callout:none]"
+              {...hold(room)}
+            >
               <RoomLink
                 room={room}
                 me={me.username}
@@ -246,7 +256,7 @@ export default function RoomList({ current }: { current?: string }) {
                   })
                 }
               />
-              {/* On a phone this is in the details of the chat. */}
+              {/* On a phone, holding a finger on the chat does the same. */}
               <button
                 className={`bg-raised shadow-float absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-xl transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden ${menu?.room.name === room.name ? '' : 'opacity-0'}`}
                 aria-label={`Actions for ${titleOf(room)}`}
@@ -420,11 +430,18 @@ function ChatMenu({
   onClose: () => void;
   onMute: () => void;
 }) {
-  const { favourite, keepOnTop, markRead, markUnread } = useListActions();
+  const { favourite, keepOnTop, markRead, markUnread, deleteChat } =
+    useListActions();
   const { unmute } = useNotify(room);
-  const item = (Icon: LucideIcon, words: string, act: () => unknown) => (
+  const leave = useLeaveGroup();
+  const item = (
+    Icon: LucideIcon,
+    words: string,
+    act: () => unknown,
+    red = false,
+  ) => (
     <button
-      className="button-plain w-full md:min-h-9"
+      className={`button-plain w-full md:min-h-9 ${red ? 'text-danger' : ''}`}
       onClick={() => {
         onClose();
         act();
@@ -454,6 +471,11 @@ function ChatMenu({
       {isNew(room)
         ? item(MailOpen, 'Mark as read', () => markRead(room))
         : item(Mail, 'Mark as unread', () => markUnread(room))}
+      {item(Trash2, 'Delete chat for me', () => deleteChat(room), true)}
+      {!room.person &&
+        (room.role === 'owner'
+          ? item(UsersRound, 'Delete for everyone', () => leave(room), true)
+          : item(LogOut, 'Leave group', () => leave(room), true))}
     </Dialog>
   );
 }

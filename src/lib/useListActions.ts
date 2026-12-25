@@ -7,7 +7,7 @@ import { useUi } from './ui';
 /** What you can do with a chat in your list. Nobody else sees any of it. */
 export function useListActions() {
   const { call, loadRooms, choose } = useChat();
-  const { attempt } = useUi();
+  const { attempt, confirm } = useUi();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const act = async (action: () => Promise<void>, done?: string) => {
@@ -42,6 +42,23 @@ export function useListActions() {
           ? `${titleOf(room)} stays at the top of your chats`
           : `${titleOf(room)} is no longer kept at the top`,
       ),
+    /** Only for yourself. A group you stay in. */
+    deleteChat: async (room: RoomInfo) => {
+      const yes = await confirm({
+        title: `Delete ${titleOf(room)}?`,
+        text: room.person
+          ? 'The chat and all its messages are deleted for you. The other person keeps their copy.'
+          : 'The chat and all its messages are deleted for you. Everyone else keeps them, and you stay in the group: the chat comes back with the next message.',
+        action: 'Delete for me',
+        danger: true,
+      });
+      if (!yes) return;
+      await act(async () => {
+        await call(`/rooms/${room.name}/clear`, { method: 'POST' });
+        choose(room.name, { favourite: false, top: false });
+        if (pathname === `/chat/${room.name}`) navigate('/');
+      }, 'The chat is deleted for you');
+    },
     markRead: (...rooms: RoomInfo[]) =>
       act(async () => {
         await Promise.all(

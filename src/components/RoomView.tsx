@@ -25,6 +25,7 @@ import {
   celebrates,
   GONE,
   isDirect,
+  isGone,
   KEEP_TIMES,
   listNames,
   plainText,
@@ -33,6 +34,7 @@ import {
   sentence,
   titleOf,
   toRows,
+  type Gone,
 } from '../lib/messages';
 import type { Answer, Member, Message, User } from '../lib/types';
 import { stillAt } from '../lib/stillAt';
@@ -208,9 +210,9 @@ export default function RoomView({ name }: { name: string }) {
 
   // You cannot answer or change what has disappeared.
   useEffect(() => {
-    const drop = ({ ids }: { ids: string[] }) => {
+    const drop = (gone: Gone) => {
       const keep = (old: Message | null) =>
-        old && ids.includes(old._id) ? null : old;
+        old?.room === gone.room && isGone(gone, old._id) ? null : old;
       setReplyTo(keep);
       setEditing(keep);
     };

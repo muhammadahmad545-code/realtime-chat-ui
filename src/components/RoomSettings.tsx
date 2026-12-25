@@ -4,9 +4,10 @@ import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
 import { isBlank, titleOf } from '../lib/messages';
-import type { Picture, RoomDetails, User } from '../lib/types';
+import type { Picture, RoomDetails, RoomSummary, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDraft } from '../lib/useDraft';
+import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
 import { CapacityField, MAX_TITLE } from './CreateRoomDialog';
@@ -35,6 +36,7 @@ export default function RoomSettings({
   onJump: (id: string) => void;
 }) {
   const leave = useLeaveGroup();
+  const { deleteChat } = useListActions();
   const staff = room.role !== 'member';
   const owner = room.role === 'owner';
   const title = titleOf(room);
@@ -107,10 +109,17 @@ export default function RoomSettings({
       </section>
 
       <Rows>
+        <Row
+          Icon={Trash2}
+          text="Delete chat for me"
+          danger
+          leads={false}
+          onClick={() => void deleteChat(room)}
+        />
         {owner ? (
           <Row
-            Icon={Trash2}
-            text="Delete this group"
+            Icon={UsersRound}
+            text="Delete for everyone"
             danger
             leads={false}
             onClick={() => void leave(room)}
@@ -138,7 +147,7 @@ export default function RoomSettings({
 export function useLeaveGroup() {
   const { call } = useChat();
   const { attempt, confirm } = useUi();
-  return async (room: RoomDetails) => {
+  return async (room: RoomDetails | RoomSummary) => {
     const title = titleOf(room);
     if (room.role === 'owner') {
       const yes = await confirm({

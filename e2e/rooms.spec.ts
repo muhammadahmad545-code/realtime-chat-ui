@@ -253,7 +253,7 @@ test('settings, leaving and deleting a room', async ({ browser }) => {
   await expect(roomLink(bob.page, room)).toHaveCount(0);
 
   await ann.page.getByRole('button', { name: 'Back to group info' }).click();
-  await ann.page.getByRole('button', { name: 'Delete this group' }).click();
+  await ann.page.getByRole('button', { name: 'Delete for everyone' }).click();
   await ann.page
     .getByRole('dialog')
     .getByRole('button', { name: 'Delete group' })

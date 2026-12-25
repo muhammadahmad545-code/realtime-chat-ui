@@ -73,13 +73,21 @@ export function applyUpdate(list: Message[], changed: Message): Message[] {
   });
 }
 
+/** Messages that disappeared: these, or all up to one after someone deleted the chat. */
+export interface Gone {
+  room: string;
+  ids: string[];
+  upTo?: string;
+}
+export const isGone = ({ ids, upTo = '' }: Gone, id: string) =>
+  id <= upTo || ids.includes(id);
+
 /** Takes out messages that disappeared, also where others quote them. */
-export function withoutGone(list: Message[], ids: string[]): Message[] {
-  const gone = new Set(ids);
+export function withoutGone(list: Message[], gone: Gone): Message[] {
   return list
-    .filter((message) => !gone.has(message._id))
+    .filter((message) => !isGone(gone, message._id))
     .map((message) =>
-      message.replyTo && gone.has(message.replyTo._id)
+      message.replyTo && isGone(gone, message.replyTo._id)
         ? { ...message, replyTo: null }
         : message,
     );

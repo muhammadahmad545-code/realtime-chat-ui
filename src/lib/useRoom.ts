@@ -7,7 +7,13 @@ import {
 } from 'react';
 import { ApiError } from './api';
 import { useChat, withPerson } from './chat';
-import { applyUpdate, catchUp, mergeMessages, withoutGone } from './messages';
+import {
+  applyUpdate,
+  catchUp,
+  mergeMessages,
+  withoutGone,
+  type Gone,
+} from './messages';
 import type { Member, Message, RoomDetails, RoomInfo, User } from './types';
 
 interface HistoryPage {
@@ -119,13 +125,16 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
         recent.current = applyUpdate(recent.current, message);
         setMessages((list) => applyUpdate(list, message));
       },
-      'messages:gone': (event: { room: string; ids: string[] }) => {
+      'messages:gone': (event: Gone) => {
         if (event.room !== name) return;
-        recent.current = withoutGone(recent.current, event.ids);
-        setMessages((list) => withoutGone(list, event.ids));
+        recent.current = withoutGone(recent.current, event);
+        setMessages((list) => withoutGone(list, event));
         // Nothing is left on screen, but there may be older ones.
-        const left = withoutGone(now.current.messages, event.ids);
-        if (!left.length) setAttempt((n) => n + 1);
+        const left = withoutGone(now.current.messages, event);
+        if (left.length) return;
+        now.current.hasNewer = false;
+        setHasNewer(false);
+        setAttempt((n) => n + 1);
       },
       member: ({ room, member }: { room: string; member: Member }) => {
         if (room !== name) return;

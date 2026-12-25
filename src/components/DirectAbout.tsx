@@ -1,4 +1,4 @@
-import { Ban, EyeOff } from 'lucide-react';
+import { Ban, EyeOff, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
@@ -6,6 +6,7 @@ import { useBlock } from '../lib/direct';
 import { GONE } from '../lib/messages';
 import type { Contact, RoomDetails, User } from '../lib/types';
 import { useUi } from '../lib/ui';
+import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
 import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
@@ -27,6 +28,7 @@ export default function DirectAbout({
   const { attempt } = useUi();
   const navigate = useNavigate();
   const block = useBlock();
+  const { deleteChat } = useListActions();
   const gone = person.username === GONE;
   const { data: profile } = useLoad<Contact>(
     gone ? null : `/users/${encodeURIComponent(person.username)}`,
@@ -79,6 +81,13 @@ export default function DirectAbout({
           text="Hide this conversation"
           leads={false}
           onClick={() => void hide()}
+        />
+        <Row
+          Icon={Trash2}
+          text="Delete chat for me"
+          danger
+          leads={false}
+          onClick={() => void deleteChat(room)}
         />
         {!gone && (
           <Row
