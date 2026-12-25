@@ -147,7 +147,7 @@ test('a poll is made, voted in and ended, live for both', async ({
   const { ann, bob } = await two(browser);
   const { page } = ann;
   await page
-    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
     .click();
   await page.getByRole('button', { name: 'Poll', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New poll' });

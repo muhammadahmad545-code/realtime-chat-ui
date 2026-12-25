@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar';
+import ComingUp from '../components/ComingUp';
 import Problem from '../components/Problem';
 import Shell, { Page } from '../components/Shell';
 import { useChat } from '../lib/chat';
 import { timeAgo } from '../lib/dates';
-import { plainText } from '../lib/messages';
+import { GONE, isDirect, plainText, titleOf } from '../lib/messages';
 import type { Notice } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useMinute } from '../lib/useMinute';
@@ -15,10 +16,12 @@ const WHAT = {
   reply: 'answered you in',
   invite: 'invites you to',
   report: 'reported a message in',
+  reminder: 'wrote this in',
+  event: 'has an event in',
 };
 
 export default function InboxPage() {
-  const { inbox, inboxError, call, loadInbox } = useChat();
+  const { inbox, inboxError, rooms, call, loadInbox } = useChat();
   useMinute();
   const { attempt } = useUi();
   const navigate = useNavigate();
@@ -37,6 +40,13 @@ export default function InboxPage() {
       // It stays marked as new and is tried again next time.
       .catch(() => {});
   }, [inbox, call, loadInbox]);
+
+  /** Reminders and events also come from conversations with one person. */
+  const nameOf = (room: string) => {
+    const known = rooms?.find((r) => r.name === room);
+    if (known) return titleOf(known);
+    return isDirect(room) ? 'a conversation' : `#${room}`;
+  };
 
   const accept = async ({ room }: Notice) => {
     if (await attempt(() => call(`/rooms/${room}/join`, { method: 'POST' }))) {
@@ -62,12 +72,14 @@ export default function InboxPage() {
             Loading…
           </p>
         )}
+        <ComingUp />
         {inbox?.items.length === 0 && (
           <div>
             <h2 className="text-xl font-bold">Nothing here yet</h2>
             <p className="text-soft mt-1 max-w-md">
               When someone writes your @name, answers you, invites you to a room
               or reports a message in a room you run, you find it here.
+              Reminders and events come here too.
             </p>
           </div>
         )}
@@ -79,8 +91,16 @@ export default function InboxPage() {
             >
               <Avatar user={notice.from} size={44} />
               <div className="min-w-0 flex-1">
+                {notice.type === 'reminder' && (
+                  <p className="font-semibold">Your reminder</p>
+                )}
                 <p className="wrap-anywhere">
-                  <strong>{notice.from.name}</strong> {WHAT[notice.type]}{' '}
+                  <strong>
+                    {notice.from.username === GONE
+                      ? 'Someone'
+                      : notice.from.name}
+                  </strong>{' '}
+                  {WHAT[notice.type]}{' '}
                   {notice.type === 'invite' ? (
                     <strong>#{notice.room}</strong>
                   ) : (
@@ -93,7 +113,7 @@ export default function InboxPage() {
                           : { came: true, jump: notice.messageId }
                       }
                     >
-                      #{notice.room}
+                      {nameOf(notice.room)}
                     </Link>
                   )}
                 </p>

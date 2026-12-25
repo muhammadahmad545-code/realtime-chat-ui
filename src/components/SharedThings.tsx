@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
@@ -6,11 +6,12 @@ import { splitLinks } from '../lib/messages';
 import type { Message } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
-import Dialog from './Dialog';
+import { EventList } from './ComingUp';
+import PictureViewer from './PictureViewer';
 import Problem from './Problem';
 import VoicePlayer from './VoicePlayer';
 
-type Kind = 'pictures' | 'links' | 'recordings';
+type Kind = 'pictures' | 'links' | 'recordings' | 'events';
 interface SharedPage {
   messages: Message[];
   hasMore: boolean;
@@ -18,7 +19,9 @@ interface SharedPage {
 const KINDS: [Kind, string, string][] = [
   ['pictures', 'Pictures', 'No pictures have been sent here yet.'],
   ['links', 'Links', 'No links have been sent here yet.'],
-  ['recordings', 'Recordings', 'No voice messages have been sent here yet.'],
+  ['recordings', 'Voice', 'No voice messages have been sent here yet.'],
+  // It has its own list, see below.
+  ['events', 'Events', ''],
 ];
 
 /** Everything that was sent in a chat, without scrolling through it. */
@@ -44,7 +47,11 @@ export default function SharedThings({
           </button>
         ))}
       </div>
-      <Things key={kind} kind={kind} room={room} onJump={onJump} />
+      {kind === 'events' ? (
+        <EventList room={room} onJump={onJump} />
+      ) : (
+        <Things key={kind} kind={kind} room={room} onJump={onJump} />
+      )}
     </>
   );
 }
@@ -67,7 +74,8 @@ function Things({
   /** What was loaded with "Show older". */
   const [older, setOlder] = useState<SharedPage | null>(null);
   const [busy, setBusy] = useState(false);
-  const [large, setLarge] = useState<Message | null>(null);
+  const [viewing, setViewing] = useState('');
+  const stopViewing = useCallback(() => setViewing(''), []);
 
   // The first page is loaded again by itself; the older ones only lose what is gone.
   useEffect(() => {
@@ -137,7 +145,7 @@ function Things({
               <button
                 className="bg-field block aspect-square w-full overflow-hidden rounded-xl"
                 aria-label={`Picture from ${from(message)}. Open`}
-                onClick={() => setLarge(message)}
+                onClick={() => setViewing(message._id)}
               >
                 <img
                   src={imageUrl(message.image!.id)}
@@ -151,7 +159,7 @@ function Things({
         </ul>
       ) : (
         <ul
-          aria-label={kind === 'links' ? 'Links' : 'Recordings'}
+          aria-label={kind === 'links' ? 'Links' : 'Voice'}
           className="divide-line divide-y"
         >
           {messages.map((message) => (
@@ -192,23 +200,17 @@ function Things({
           {busy ? 'Loading…' : 'Show older'}
         </button>
       )}
-      {large && (
-        <Dialog look="bare" title="Picture" onClose={() => setLarge(null)}>
-          <img
-            src={imageUrl(large.image!.id)}
-            alt={`Picture from ${large.name}`}
-            className="max-h-[calc(100dvh-6rem)] max-w-full rounded-lg object-contain"
-          />
-          <button
-            className="button-quiet mx-auto mt-3 flex"
-            onClick={() => {
-              setLarge(null);
-              onJump(large._id);
-            }}
-          >
-            Show in the chat
-          </button>
-        </Dialog>
+      {viewing && (
+        <PictureViewer
+          pictures={messages}
+          id={viewing}
+          onLook={setViewing}
+          onShow={(id) => {
+            stopViewing();
+            onJump(id);
+          }}
+          onClose={stopViewing}
+        />
       )}
     </>
   );

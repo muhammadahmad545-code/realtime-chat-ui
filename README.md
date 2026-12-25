@@ -20,11 +20,14 @@ The people and messages in the screenshots are samples. The app itself starts em
 
 ## What it does
 
-- **Rooms**: public rooms anyone can find and join, or private rooms that only invited people know about. Invite someone by name or with a link that you can replace.
+- **Rooms**: public rooms anyone can find and join, or private rooms that only invited people know about. Invite someone by name, with a link that you can replace, or by showing a QR code.
 - **Direct messages**: write to one person without a room, from their profile or by searching for their name. Hide a conversation, or block someone you do not want to hear from.
 - **Messages**: text, pictures, emoji, answers, reactions, editing, deleting and pins. Languages written from right to left, such as Urdu, are shown correctly.
 - **Voice messages**: record up to five minutes, listen before you send, skip through and play faster.
 - **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
+- **Events**: plan a dinner or a match with a time and a place. Everyone says if they come, the next event is on top of the chat, and a file puts it into any calendar. Those who come are reminded half an hour before.
+- **Reminders**: be told about a message again in an hour, tomorrow or at any time.
+- **Pictures and drawings**: send up to ten pictures at once, draw on them or on empty paper, and look through all pictures of a chat on the whole screen.
 - **Forward and save**: send a copy of a message to other chats, or keep it on a private list to find it again.
 - **Search everything**: one search for all your chats and the messages in them, or inside one chat. A result opens the chat at that message. Ctrl+K (Command+K on a Mac) starts it from any page.
 - **Send later**: write a message now and choose when it goes out. Until then only you can see it, change it or send it at once.
@@ -33,14 +36,16 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Text styles**: `*bold*`, `_italic_`, `~crossed out~` and `` `code` ``, by typing the signs, with Ctrl+B and Ctrl+I, or with the buttons that appear when you select text.
 - **Your order**: keep the chats you use most at the top, and mark a chat as unread to come back to it.
 - **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
-- **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and desktop notifications if you want them. For each room you choose every message, only mentions, or nothing.
+- **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. Pause them for an hour, eight hours or until the morning. For each room you choose every message, only mentions, or nothing.
 - **Running a room**: call everybody with `@everyone`, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the room to someone else.
 - **Your account**: picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Anything you missed is loaded.
 - **Always current**: rooms, people, reports and lists change on screen as they happen, without reloading.
 - **Easy to move around**: every page has a way back to where you were. Panels and dialogs close with a click outside or Escape, one at a time.
 - **Nothing typed is lost**: half-written messages, profile changes and room settings are kept while you look at something else, and a dialog asks before it throws text away.
-- **Comfort**: light and dark colours, and everything works with a keyboard.
+- **Your look**: light or dark, six colours and five backgrounds for your chats.
+- **On your home screen**: it can be installed like an app, on a phone or a computer.
+- **Comfort**: everything works with a keyboard, with shortcuts for the most used things (Ctrl+/ lists them).
 
 ### What it does not do
 
@@ -48,7 +53,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - No voice or video calls. Group calls need a media server and a relay that cost money to run reliably.
 - Disappearing messages do not stop anyone from making a screenshot or a copy first.
 - No previews of links, because fetching any address a user types is a security risk for the server.
-- Desktop notifications only appear while the app is open in a tab.
+- On an iPhone, notifications only work after you add the website to the home screen. That is a rule of Apple.
 
 ## Run it
 
@@ -84,6 +89,7 @@ Put the `dist` folder on any host for static websites. The address of the server
 
 - Every address must show `index.html`, or links to a room do not open. `public/_redirects` says so to hosts that read this file, such as Netlify and Cloudflare Pages. Others have a setting for "single-page apps".
 - `public/_headers` stops other websites from showing the chat inside their own page. If your host does not read this file, set the same headers there.
+- `public/sw.js` must not be kept by browsers for long; `_headers` says so.
 - Use `https` for both. Browsers only allow recording and notifications there.
 
 ## How it works
@@ -96,6 +102,8 @@ Put the `dist` folder on any host for static websites. The address of the server
 - Each message gets an id in the browser before it is sent. If the answer gets lost, sending it again with the same id gives back the saved message instead of a second one.
 - Pictures are made smaller in the browser before upload. This also removes hidden details such as where a photo was taken (animated GIFs are sent unchanged).
 - "Seen" is only reported when the newest message is on screen in the window you are using.
+- `public/sw.js` shows notifications while the website is closed, and a page that says so when there is no connection. It keeps nothing else, so nobody sees an old version of the website.
+- QR codes, drawings and calendar files are made in the browser. Invitation links are not sent to any other service.
 - Buttons you may not use are hidden, but the server checks every action again.
 - The built page only runs its own scripts and only talks to its own server (a content security policy, set in `vite.config.ts`). Fonts, icons and emoji come with it; nothing is loaded from other websites.
 

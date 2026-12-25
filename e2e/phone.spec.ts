@@ -130,7 +130,7 @@ test('voice, polls and saving on a phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete recording' }).tap();
 
   await page
-    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
     .tap();
   await page.getByRole('button', { name: 'Poll', exact: true }).tap();
   await page.getByLabel('Question').fill('Tea?');

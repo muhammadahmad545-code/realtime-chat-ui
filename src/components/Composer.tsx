@@ -1,5 +1,7 @@
 import {
   Bold,
+  Brush,
+  CalendarDays,
   ChartBarBig,
   Clock,
   Code,
@@ -31,11 +33,20 @@ import { duration, inSentence } from '../lib/dates';
 import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import { placeNextTo } from '../lib/placeNextTo';
-import type { Member, Message, Quote, User, Voice } from '../lib/types';
+import type {
+  Member,
+  Message,
+  Picture,
+  Quote,
+  User,
+  Voice,
+} from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import DrawDialog from './DrawDialog';
+import EventDialog from './EventDialog';
 import ErrorBoundary from './ErrorBoundary';
 import LaterDialog from './LaterDialog';
 import LaterList from './LaterList';
@@ -46,6 +57,9 @@ import VoicePlayer from './VoicePlayer';
 
 const EmojiPanel = lazy(() => import('./EmojiPanel'));
 const MAX_LENGTH = 2000;
+/** The server takes ten messages in ten seconds. */
+const MAX_PICTURES = 10;
+const NONE: Picture[] = [];
 const TYPING_EVERY_MS = 2500;
 const now = () => performance.now();
 const STYLES = [
@@ -111,12 +125,15 @@ export default function Composer({
   const [files, setFiles] = useState<Attachment>(
     () => (!editing && attached.get(room)) || {},
   );
-  const { picture, voice } = files;
+  const { pictures = NONE, voice } = files;
   const [error, setError] = useState('');
   const [emoji, setEmoji] = useState(false);
   /** Where the button is that opened the list of things to add. */
   const [adding, setAdding] = useState<DOMRect | null>(null);
   const [asking, setAsking] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  /** Drawing something new, or on this picture. */
+  const [drawing, setDrawing] = useState<{ on?: Picture } | null>(null);
   /** Choosing a time for the message, or looking at those that wait. */
   const [timing, setTiming] = useState<'new' | 'list' | null>(null);
   const waiting = later.filter((item) => item.room.name === room);
@@ -234,7 +251,7 @@ export default function Composer({
   /** Kept with the room, so it is still here after looking at another chat. */
   const attach = (next: Attachment) => {
     setFiles(next);
-    if (next.picture || next.voice) attached.set(room, next);
+    if (next.pictures?.length || next.voice) attached.set(room, next);
     else attached.delete(room);
   };
 
@@ -281,38 +298,53 @@ export default function Composer({
     }
   };
 
-  const addPicture = async (added: File) => {
+  /** Without a place they come after the others. */
+  const addPictures = async (added: File[], place?: Picture) => {
     setError('');
+    const free = MAX_PICTURES - pictures.length + (place ? 1 : 0);
+    if (added.length > free) {
+      setError(`You can send up to ${MAX_PICTURES} pictures at once.`);
+    }
     try {
-      const next = await preparePicture(added);
-      if (picture) URL.revokeObjectURL(picture.preview);
-      attach({ picture: next });
+      const ready = await Promise.all(
+        added.slice(0, free).map((file) => preparePicture(file)),
+      );
+      // Not from the screen: this chat may be closed by now, or have got others.
+      const old = attached.get(room)?.pictures ?? [];
+      const next = place
+        ? old.flatMap((picture) => (picture === place ? ready : picture))
+        : [...old, ...ready];
+      attach({ pictures: next.slice(0, MAX_PICTURES) });
+      if (place) URL.revokeObjectURL(place.preview);
       input.current?.focus();
     } catch (problem) {
       setError((problem as Error).message);
     }
   };
-
+  const removePicture = (picture: Picture) => {
+    URL.revokeObjectURL(picture.preview);
+    attach({ pictures: pictures.filter((other) => other !== picture) });
+  };
   // A picture dropped anywhere in the window, unless a dialog is open.
-  const latestAdd = useRef(addPicture);
+  const latestAdd = useRef(addPictures);
   useEffect(() => {
-    latestAdd.current = addPicture;
+    latestAdd.current = addPictures;
   });
   const takesPictures = !editing && !recording && !voice;
   useEffect(() => {
     if (!takesPictures) return;
     const drop = (event: DragEvent) => {
-      const dropped = [...(event.dataTransfer?.files ?? [])].find((f) =>
+      const dropped = [...(event.dataTransfer?.files ?? [])].filter((f) =>
         f.type.startsWith('image/'),
       );
-      if (!dropped || document.querySelector('dialog[open]')) return;
+      if (!dropped.length || document.querySelector('dialog[open]')) return;
       void latestAdd.current(dropped);
     };
     window.addEventListener('drop', drop);
     return () => window.removeEventListener('drop', drop);
   }, [takesPictures]);
 
-  const ready = !isBlank(text) || !!picture || !!editing?.image;
+  const ready = !isBlank(text) || !!pictures.length || !!editing?.image;
   const submit = async () => {
     if (voice) return sendVoice(voice);
     if (!ready || saving) return;
@@ -324,12 +356,15 @@ export default function Composer({
       } else setSaving(false);
       return;
     }
+    // Each picture is a message of its own; the text goes with the first.
+    const [picture, ...others] = pictures;
     send({
       room,
       content: text.trim(),
       picture,
       replyTo: replyTo ?? undefined,
     });
+    others.forEach((other) => send({ room, content: '', picture: other }));
     setText('');
     drafts.delete(room);
     attach({});
@@ -378,7 +413,8 @@ export default function Composer({
       event.preventDefault();
       onCancel();
     }
-    if (key === 'ArrowUp' && !text && !editing) {
+    // With Alt it goes to the chat before this one, see Shell.
+    if (key === 'ArrowUp' && !event.altKey && !text && !editing) {
       event.preventDefault();
       onEditLast();
     }
@@ -478,25 +514,44 @@ export default function Composer({
             </button>
           </div>
         )}
-        {picture && (
-          <div className="relative mb-2 w-fit">
-            <img
-              src={picture.preview}
-              alt="Picture to send"
-              className="border-line max-h-32 max-w-48 rounded-xl border"
-            />
-            <button
-              type="button"
-              className="bg-ink text-ground absolute -top-2 -right-2 grid size-7 place-items-center rounded-full"
-              aria-label="Remove picture"
-              onClick={() => {
-                URL.revokeObjectURL(picture.preview);
-                attach({});
-              }}
-            >
-              <X size={16} />
-            </button>
-          </div>
+        {pictures.length > 0 && (
+          <ul
+            aria-label="Pictures to send"
+            className="mb-1 flex gap-3 overflow-x-auto pt-2 pr-2 pb-1"
+          >
+            {pictures.map((picture, i) => {
+              const which = pictures.length > 1 ? ` ${i + 1}` : '';
+              return (
+                <li key={picture.preview} className="relative shrink-0">
+                  <img
+                    src={picture.preview}
+                    alt={`Picture to send${which}`}
+                    className="border-line max-h-32 max-w-48 rounded-xl border"
+                  />
+                  <button
+                    type="button"
+                    className="bg-ink text-ground absolute -top-2 -right-2 grid size-7 place-items-center rounded-full"
+                    aria-label={`Remove picture${which}`}
+                    onClick={() => removePicture(picture)}
+                  >
+                    <X size={16} />
+                  </button>
+                  {/* Drawing on it would stop it moving. */}
+                  {picture.blob.type !== 'image/gif' && (
+                    <button
+                      type="button"
+                      className="bg-ink text-ground absolute right-1.5 bottom-1.5 grid size-8 place-items-center rounded-full"
+                      aria-label={`Draw on picture${which}`}
+                      title="Draw on it"
+                      onClick={() => setDrawing({ on: picture })}
+                    >
+                      <Brush size={16} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
         {selected && suggestions.length === 0 && (
           <div
@@ -593,8 +648,8 @@ export default function Composer({
               <button
                 type="button"
                 className="icon-button"
-                aria-label="Picture, poll or timed message"
-                title="Picture, poll or timed message"
+                aria-label="Add pictures, a poll, an event and more"
+                title="Add pictures, a poll, an event and more"
                 aria-haspopup="dialog"
                 onClick={(event) =>
                   setAdding(event.currentTarget.getBoundingClientRect())
@@ -606,12 +661,13 @@ export default function Composer({
                 ref={file}
                 type="file"
                 accept="image/*"
+                multiple
                 hidden
                 aria-label="Picture"
                 onChange={(event) => {
-                  const added = event.target.files?.[0];
+                  const added = [...(event.target.files ?? [])];
                   event.target.value = '';
-                  if (added) void addPicture(added);
+                  if (added.length) void addPictures(added);
                 }}
               />
             </>
@@ -647,14 +703,14 @@ export default function Composer({
               setSelected(false);
             }}
             onPaste={(event) => {
-              const pasted = [...event.clipboardData.files].find((f) =>
+              const pasted = [...event.clipboardData.files].filter((f) =>
                 f.type.startsWith('image/'),
               );
               // Excel and Word add a picture of what is really text.
               if (event.clipboardData.getData('text/plain').trim()) return;
-              if (!pasted || editing) return;
+              if (!pasted.length || editing) return;
               event.preventDefault();
-              void addPicture(pasted);
+              void addPictures(pasted);
             }}
             onKeyDown={onKeyDown}
           />
@@ -698,7 +754,17 @@ export default function Composer({
                 file.current?.click();
               }}
             >
-              <ImagePlus size={20} aria-hidden="true" /> Picture
+              <ImagePlus size={20} aria-hidden="true" /> Pictures
+            </button>
+            <button
+              type="button"
+              className="button-plain w-full"
+              onClick={() => {
+                setAdding(null);
+                setDrawing({});
+              }}
+            >
+              <Brush size={20} aria-hidden="true" /> Drawing
             </button>
             <button
               type="button"
@@ -709,6 +775,16 @@ export default function Composer({
               }}
             >
               <ChartBarBig size={20} aria-hidden="true" /> Poll
+            </button>
+            <button
+              type="button"
+              className="button-plain w-full"
+              onClick={() => {
+                setAdding(null);
+                setPlanning(true);
+              }}
+            >
+              <CalendarDays size={20} aria-hidden="true" /> Event
             </button>
             <button
               type="button"
@@ -730,8 +806,8 @@ export default function Composer({
           text={text.trim()}
           action="Send later"
           note={
-            picture
-              ? 'Only text can be sent later. Your picture stays in the message box.'
+            pictures.length
+              ? 'Only text can be sent later. Your pictures stay in the message box.'
               : replyTo
                 ? 'It goes out as a new message, not as an answer.'
                 : undefined
@@ -762,6 +838,30 @@ export default function Composer({
           )}
           <LaterList items={waiting} />
         </Dialog>
+      )}
+      {drawing && (
+        <DrawDialog
+          on={drawing.on}
+          onClose={() => setDrawing(null)}
+          onDone={(file) => void addPictures([file], drawing.on)}
+        />
+      )}
+      {planning && (
+        <EventDialog
+          title={title}
+          direct={direct}
+          onClose={() => setPlanning(false)}
+          onCreate={(name, event) => {
+            send({
+              room,
+              content: name,
+              event,
+              replyTo: replyTo ?? undefined,
+            });
+            onCancel();
+            onSent();
+          }}
+        />
       )}
       {asking && (
         <PollDialog

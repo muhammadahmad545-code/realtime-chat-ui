@@ -1,10 +1,12 @@
-import { Copy, RefreshCw, Share2 } from 'lucide-react';
+import { Copy, QrCode as QrIcon, RefreshCw, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { useChat } from '../lib/chat';
 import type { RoomDetails, User } from '../lib/types';
 import { useCopy, useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
+import Dialog from './Dialog';
 import PeopleSearch from './PeopleSearch';
+import QrCode from './QrCode';
 
 /** Find someone and invite them; the people who run the room also get a link. */
 export default function InviteSection({ room }: { room: RoomDetails }) {
@@ -56,6 +58,7 @@ function InviteLink({ room }: { room: string }) {
   const { data, error, reload } = useLoad<{ code: string }>(
     `/rooms/${room}/invite`,
   );
+  const [scanning, setScanning] = useState(false);
   const link = data ? `${location.origin}/invite/${data.code}` : '';
 
   const renew = async () => {
@@ -94,6 +97,15 @@ function InviteLink({ room }: { room: string }) {
         >
           <Copy size={19} />
         </button>
+        <button
+          className="icon-button"
+          onClick={() => setScanning(true)}
+          disabled={!link}
+          aria-label="Show as a QR code"
+          title="Show as a QR code"
+        >
+          <QrIcon size={19} />
+        </button>
         {'share' in navigator && (
           <button
             className="icon-button"
@@ -124,6 +136,14 @@ function InviteLink({ room }: { room: string }) {
         Copy it and send it to people however you like. Anyone with an account
         and this link can join.
       </p>
+      {scanning && link && (
+        <Dialog title={`Join #${room}`} onClose={() => setScanning(false)}>
+          <QrCode text={link} label={`QR code for joining #${room}`} />
+          <p className="text-soft mt-4 text-center">
+            Let someone point the camera of their phone at this code.
+          </p>
+        </Dialog>
+      )}
     </div>
   );
 }

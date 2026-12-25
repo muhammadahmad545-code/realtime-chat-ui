@@ -24,6 +24,15 @@ export interface Poll {
   closed: boolean;
 }
 
+export type Answer = 'going' | 'maybe' | 'no';
+/** Something people meet for. Its name is the text of the message. */
+export interface ChatEvent {
+  startsAt: string;
+  place: string;
+  answers: Record<Answer, string[]>;
+  cancelled: boolean;
+}
+
 export interface Quote {
   _id: string;
   sender: string;
@@ -32,6 +41,7 @@ export interface Quote {
   hasImage: boolean;
   hasVoice: boolean;
   hasPoll: boolean;
+  hasEvent: boolean;
   deleted: boolean;
 }
 
@@ -46,6 +56,7 @@ export interface Message {
   voice: { id: string; seconds: number } | null;
   /** The question is the text of the message. */
   poll: Poll | null;
+  event: ChatEvent | null;
   forwarded: boolean;
   replyTo: Quote | null;
   mentions: string[];
@@ -120,6 +131,10 @@ export interface MessageInChat {
   message: Message;
   room: ChatName;
 }
+/** You want to be told about this message again. */
+export interface Reminder extends MessageInChat {
+  at: string;
+}
 /** A message of yours that is sent at a later time. */
 export interface LaterMessage {
   _id: string;
@@ -132,7 +147,7 @@ export interface LaterMessage {
 
 export interface Notice {
   _id: string;
-  type: 'mention' | 'reply' | 'invite' | 'report';
+  type: 'mention' | 'reply' | 'invite' | 'report' | 'reminder' | 'event';
   room: string;
   from: Pick<User, 'username' | 'name' | 'avatar'>;
   messageId: string | null;
@@ -150,6 +165,7 @@ export interface OutgoingMessage {
   picture?: Picture;
   voice?: Voice;
   poll?: NewPoll;
+  event?: NewEvent;
   /** Set once the picture or recording is uploaded, so it is not uploaded twice. */
   uploadId?: string;
   error?: string;
@@ -160,6 +176,10 @@ export interface OutgoingMessage {
   createdAt: string;
 }
 
+export interface NewEvent {
+  startsAt: string;
+  place: string;
+}
 export interface NewPoll {
   options: string[];
   multiple: boolean;

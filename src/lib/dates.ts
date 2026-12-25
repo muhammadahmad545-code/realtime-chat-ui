@@ -92,3 +92,16 @@ export function atNine(day: 'tomorrow' | 'monday', now = new Date()): Date {
 }
 
 export const isAhead = (date: Date) => date.getTime() > Date.now();
+
+/** A full hour, some days from today. */
+export const atHour = (hour: number, ahead: number, now = new Date()) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, hour);
+
+const YEAR_MS = 365 * 24 * 60 * 60_000;
+/** Why the server would not take this time, or an empty text. */
+export function timeProblem(time: Date, now = Date.now()): string {
+  if (!(time.getTime() > now)) return 'Choose a time in the future.';
+  return time.getTime() > now + YEAR_MS
+    ? 'Choose a time within the next year.'
+    : '';
+}

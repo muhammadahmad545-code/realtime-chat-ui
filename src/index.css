@@ -55,6 +55,127 @@
   --shadow: 0 0 0;
 }
 
+/* Other colours someone can choose. Also set on the samples in the settings. */
+[data-colour='petrol'] {
+  --mine: #0b5a60;
+}
+.dark [data-colour='petrol'] {
+  --mine: #11626a;
+}
+[data-colour='blue'] {
+  --brand: #1d4f91;
+  --brand-strong: #153a6c;
+  --tint: #d6e4f7;
+  --mine: #1d4f91;
+  --deep: #0b2140;
+}
+[data-colour='violet'] {
+  --brand: #5b3a9e;
+  --brand-strong: #432a77;
+  --tint: #e5dcf8;
+  --mine: #5b3a9e;
+  --deep: #221540;
+}
+[data-colour='rose'] {
+  --brand: #9c2752;
+  --brand-strong: #751b3c;
+  --tint: #f9dbe5;
+  --mine: #9c2752;
+  --deep: #3a0d1f;
+}
+[data-colour='green'] {
+  --brand: #2b6331;
+  --brand-strong: #1e4823;
+  --tint: #d8ecd6;
+  --mine: #2b6331;
+  --deep: #0f2a13;
+}
+[data-colour='clay'] {
+  --brand: #8a4313;
+  --brand-strong: #67300c;
+  --tint: #f8e0d0;
+  --mine: #8a4313;
+  --deep: #33180a;
+}
+.dark[data-colour='blue'],
+.dark [data-colour='blue'] {
+  --brand: #93bdf5;
+  --brand-strong: #b8d4fa;
+  --on-brand: #0a2344;
+  --tint: #1f416c;
+  --mine: #25558f;
+  --deep: #081426;
+}
+.dark[data-colour='violet'],
+.dark [data-colour='violet'] {
+  --brand: #c0a9f7;
+  --brand-strong: #d6c6fb;
+  --on-brand: #271550;
+  --tint: #443070;
+  --mine: #60429f;
+  --deep: #120b22;
+}
+.dark[data-colour='rose'],
+.dark [data-colour='rose'] {
+  --brand: #f3a2bd;
+  --brand-strong: #f9c3d5;
+  --on-brand: #450f25;
+  --tint: #632540;
+  --mine: #98315a;
+  --deep: #1f0811;
+}
+.dark[data-colour='green'],
+.dark [data-colour='green'] {
+  --brand: #98d296;
+  --brand-strong: #bbe4b9;
+  --on-brand: #0e2c11;
+  --tint: #234b27;
+  --mine: #2c6a33;
+  --deep: #08160a;
+}
+.dark[data-colour='clay'],
+.dark [data-colour='clay'] {
+  --brand: #f0b48c;
+  --brand-strong: #f7cfb2;
+  --on-brand: #3b1a05;
+  --tint: #5a3115;
+  --mine: #8f4a1c;
+  --deep: #1a0d06;
+}
+
+/* The background of the messages. Faint, so that names and times stay easy to read. */
+:root {
+  --pattern: color-mix(in srgb, var(--soft) 20%, transparent);
+}
+[data-backdrop='plain'] {
+  --backdrop: none;
+}
+[data-backdrop='dots'] {
+  --backdrop: radial-gradient(var(--pattern) 1.5px, transparent 1.6px) 0 0 /
+    18px 18px;
+}
+[data-backdrop='squares'] {
+  --backdrop:
+    linear-gradient(var(--pattern) 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(90deg, var(--pattern) 1px, transparent 1px) 0 0 / 26px 26px;
+}
+[data-backdrop='stripes'] {
+  --backdrop: repeating-linear-gradient(
+    135deg,
+    var(--pattern) 0 1px,
+    transparent 1px 14px
+  );
+}
+[data-backdrop='glow'] {
+  --backdrop:
+    radial-gradient(70% 60% at 100% 0, var(--tint), transparent),
+    radial-gradient(70% 60% at 0 100%, var(--tint), transparent);
+}
+/* The nearest choice counts, so the samples in the settings show their own. */
+.backdrop {
+  background: var(--backdrop);
+}
+
 @theme inline {
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
   --font-display:
@@ -232,6 +353,22 @@
 .found {
   border-radius: 1rem;
   animation: found 2s ease-out;
+}
+@keyframes paper {
+  from {
+    transform: translate(0, -1rem) rotate(0);
+  }
+  to {
+    transform: translate(var(--drift), 100vh) rotate(var(--turn));
+  }
+}
+.paper {
+  position: absolute;
+  top: -0.75rem;
+  width: 0.5rem;
+  height: 0.8rem;
+  border-radius: 1px;
+  animation: paper 2s cubic-bezier(0.25, 0.5, 0.6, 1) both;
 }
 @keyframes typing {
   0%,

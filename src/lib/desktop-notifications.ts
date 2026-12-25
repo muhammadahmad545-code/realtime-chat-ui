@@ -23,22 +23,27 @@ export function showNotification(
   title: string,
   body: string,
   tag: string,
-  onClick: () => void,
+  /** The page it opens. */
+  url: string,
+  open: (url: string) => void,
 ) {
   if (!notificationsOn()) return;
+  // The same tag replaces the last one, also from another tab.
+  const details = { body: body.slice(0, 140), tag, icon: '/icon-192.png' };
   try {
-    // The same tag replaces the last one, also from another tab.
-    const notification = new Notification(title, {
-      body: body.slice(0, 140),
-      tag,
-      icon: '/icon.svg',
-    });
+    const notification = new Notification(title, details);
     notification.onclick = () => {
       window.focus();
-      onClick();
+      open(url);
       notification.close();
     };
   } catch {
-    // Chrome on Android only allows these from a service worker.
+    // Android only allows them from the service worker, which also opens the page.
+    navigator.serviceWorker
+      ?.getRegistration()
+      .then((worker) =>
+        worker?.showNotification(title, { ...details, data: { url } }),
+      )
+      .catch(() => {});
   }
 }

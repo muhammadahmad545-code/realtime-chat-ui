@@ -24,6 +24,7 @@ import { dayName, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import {
   canEdit,
+  celebrates,
   GONE,
   isDirect,
   KEEP_TIMES,
@@ -34,18 +35,22 @@ import {
   sentence,
   toRows,
 } from '../lib/messages';
-import type { Message, User } from '../lib/types';
+import type { Answer, Message, User } from '../lib/types';
 import { stillAt } from '../lib/stillAt';
 import { useUi } from '../lib/ui';
 import { useRoom, type Problem } from '../lib/useRoom';
 import Avatar from './Avatar';
+import Celebration from './Celebration';
+import { NextEvent } from './ComingUp';
 import Composer from './Composer';
 import CreateRoomDialog from './CreateRoomDialog';
 import ForwardDialog from './ForwardDialog';
 import MessageItem, { OutgoingItem } from './MessageItem';
 import type { MessageActions } from './MessageMenu';
 import PeopleDialog from './PeopleDialog';
+import PictureViewer from './PictureViewer';
 import ProfileCard from './ProfileCard';
+import RemindDialog from './RemindDialog';
 import ReportDialog from './ReportDialog';
 import RoomPanel, { type PanelName } from './RoomPanel';
 import RoomTile from './RoomTile';
@@ -53,6 +58,7 @@ import { useMinute } from '../lib/useMinute';
 
 const NEAR_BOTTOM_PX = 80;
 const FOUND_MS = 2000;
+const CELEBRATION_MS = 4000;
 const NOT_LOADED = 'Could not load the messages. Please try again.';
 
 const toQuote = (message: Message) => ({
@@ -63,8 +69,15 @@ const toQuote = (message: Message) => ({
   hasImage: !!message.image,
   hasVoice: !!message.voice,
   hasPoll: !!message.poll,
+  hasEvent: !!message.event,
   deleted: false,
 });
+
+const PEOPLE_TITLES = {
+  info: 'Seen and reactions',
+  votes: 'Votes',
+  answers: 'Who comes',
+};
 
 /** The panel is a column next to the messages then, else it covers them. */
 const isWide = () => matchMedia('(min-width: 80rem)').matches;
@@ -90,7 +103,12 @@ export default function RoomView({ name }: { name: string }) {
   const r = useRoom(name, stick);
   const { room, messages, hasNewer, markSeen, loadOlder, loadNewer } = r;
 
-  const { state } = useLocation() as { state: RoomState | null };
+  const { state, search } = useLocation() as {
+    state: RoomState | null;
+    search: string;
+  };
+  /** From a notification or a calendar. */
+  const linked = new URLSearchParams(search).get('message');
   const direct = isDirect(name);
   const panel = state?.panel ?? null;
   const setPanel = (next: PanelName | null) => {
@@ -112,8 +130,16 @@ export default function RoomView({ name }: { name: string }) {
   /** The lists of people about one message. */
   const [people, setPeople] = useState<{
     id: string;
-    of: 'info' | 'votes';
+    of: 'info' | 'votes' | 'answers';
   } | null>(null);
+  const [reminding, setReminding] = useState<Message | null>(null);
+  /** Id of the message whose picture fills the screen. */
+  const [viewing, setViewing] = useState('');
+  const pictures = useMemo(
+    () => messages.filter((message) => message.image),
+    [messages],
+  );
+  const [party, setParty] = useState('');
   const [person, setPerson] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const [found, setFound] = useState('');
@@ -124,6 +150,7 @@ export default function RoomView({ name }: { name: string }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
+  const stopViewing = useCallback(() => setViewing(''), []);
   const quote = useMemo(() => replyTo && toQuote(replyTo), [replyTo]);
   const role = room?.role ?? 'member';
   const muted = !!room?.mutedUntil;
@@ -152,6 +179,23 @@ export default function RoomView({ name }: { name: string }) {
     socket.on('removed', leave);
     return () => void socket.off('removed', leave);
   }, [socket, name, navigate]);
+
+  // Not for the history: only when it is said now, while you are here.
+  useEffect(() => {
+    const celebrate = (message: Message) => {
+      const here = document.visibilityState === 'visible';
+      if (message.room === name && here && celebrates(message.content)) {
+        setParty(message._id);
+      }
+    };
+    socket.on('message', celebrate);
+    return () => void socket.off('message', celebrate);
+  }, [socket, name]);
+  useEffect(() => {
+    if (!party) return;
+    const timer = setTimeout(() => setParty(''), CELEBRATION_MS);
+    return () => clearTimeout(timer);
+  }, [party]);
 
   // You cannot answer or change what has disappeared.
   useEffect(() => {
@@ -306,9 +350,11 @@ export default function RoomView({ name }: { name: string }) {
     remove: async (message: Message) => {
       const yes = await confirm({
         title: 'Delete this message?',
-        text: direct
-          ? 'It disappears for both of you. This cannot be undone.'
-          : 'It disappears for everyone in the room. This cannot be undone.',
+        text: message.event
+          ? 'Whoever wanted to come is told that it is cancelled. This cannot be undone.'
+          : direct
+            ? 'It disappears for both of you. This cannot be undone.'
+            : 'It disappears for everyone in the room. This cannot be undone.',
         action: 'Delete',
         danger: true,
       });
@@ -364,6 +410,31 @@ export default function RoomView({ name }: { name: string }) {
         call(`/chat/messages/${message._id}/close`, { method: 'POST' }),
       );
     },
+    answer: (message: Message, answer: Answer | null) =>
+      attempt(async () =>
+        r.update(
+          await call<Message>(`/events/${message._id}/answer`, {
+            method: 'PUT',
+            body: answer ? { answer } : {},
+          }),
+        ),
+      ),
+    answers: ({ _id }: Message) => setPeople({ id: _id, of: 'answers' }),
+    cancelEvent: async (message: Message) => {
+      const yes = await confirm({
+        title: 'Cancel this event?',
+        text: 'Everyone who wanted to come is told. This cannot be undone.',
+        action: 'Cancel event',
+        cancel: 'Keep it',
+        danger: true,
+      });
+      if (!yes) return;
+      await attempt(() =>
+        call(`/events/${message._id}/cancel`, { method: 'POST' }),
+      );
+    },
+    remind: setReminding,
+    picture: ({ _id }: Message) => setViewing(_id),
     jump,
     profile: setPerson,
   };
@@ -384,18 +455,23 @@ export default function RoomView({ name }: { name: string }) {
     votes: (message) => latestActions.current.votes(message),
     vote: (...args) => latestActions.current.vote(...args),
     closePoll: (message) => void latestActions.current.closePoll(message),
+    answer: (...args) => latestActions.current.answer(...args),
+    answers: (message) => latestActions.current.answers(message),
+    cancelEvent: (message) => void latestActions.current.cancelEvent(message),
+    remind: (message) => latestActions.current.remind(message),
+    picture: (message) => latestActions.current.picture(message),
     jump: (id) => void latestActions.current.jump(id),
     profile: (username) => latestActions.current.profile(username),
   }));
 
   // A notification or a search result leads to one message.
   useEffect(() => {
-    const id = state?.jump;
+    const id = state?.jump ?? linked;
     if (!r.loaded || !id || !stillAt(`/chat/${name}`)) return;
     // Only this once, not again after reloading the page.
     navigate('.', { replace: true, state: { ...state, jump: null } });
     actions.jump(id);
-  }, [r.loaded, state, name, navigate, actions]);
+  }, [r.loaded, state, linked, name, navigate, actions]);
 
   // A click anywhere else, or Escape, closes the panel.
   const closePanel = useRef(() => {});
@@ -572,12 +648,14 @@ export default function RoomView({ name }: { name: string }) {
             </button>
           </p>
         )}
+        {r.loaded && <NextEvent room={name} onJump={(id) => void jump(id)} />}
         {/* Read aloud: only what comes in now, not the history. */}
         <p role="log" className="sr-only">
           {r.heard && `${r.heard.name}: ${preview(r.heard)}`}
         </p>
 
-        <div className="relative min-h-0 flex-1">
+        <div className="backdrop relative min-h-0 flex-1">
+          {party && <Celebration key={party} />}
           <div
             ref={scroller}
             onScroll={onScroll}
@@ -795,35 +873,63 @@ export default function RoomView({ name }: { name: string }) {
       )}
       {people && listed && (
         <PeopleDialog
-          title={people.of === 'votes' ? 'Votes' : 'Seen and reactions'}
+          title={PEOPLE_TITLES[people.of]}
           groups={
             people.of === 'votes'
               ? (listed.poll?.options ?? []).map(({ text, users }) => ({
                   title: text,
                   usernames: users,
                 }))
-              : [
-                  ...listed.reactions.map(({ emoji, users }) => ({
-                    title: emoji,
-                    usernames: users,
-                  })),
-                  {
-                    title: 'Seen by',
-                    usernames: seenBy(listed, r.readers).filter(
-                      (username) => username !== me.username,
-                    ),
-                  },
-                ]
+              : people.of === 'answers'
+                ? [
+                    {
+                      title: 'Coming',
+                      usernames: listed.event?.answers.going ?? [],
+                    },
+                    {
+                      title: 'Maybe',
+                      usernames: listed.event?.answers.maybe ?? [],
+                    },
+                    {
+                      title: 'Cannot come',
+                      usernames: listed.event?.answers.no ?? [],
+                    },
+                  ]
+                : [
+                    ...listed.reactions.map(({ emoji, users }) => ({
+                      title: emoji,
+                      usernames: users,
+                    })),
+                    {
+                      title: 'Seen by',
+                      usernames: seenBy(listed, r.readers).filter(
+                        (username) => username !== me.username,
+                      ),
+                    },
+                  ]
           }
           empty={
             people.of === 'votes'
               ? `Nobody has voted on “${plainText(listed.content)}” yet.`
-              : 'Nobody else has seen this message or reacted to it yet.'
+              : people.of === 'answers'
+                ? 'Nobody has answered yet.'
+                : 'Nobody else has seen this message or reacted to it yet.'
           }
           members={room?.members ?? []}
           onPerson={setPerson}
           onClose={() => setPeople(null)}
         />
+      )}
+      {viewing && (
+        <PictureViewer
+          pictures={pictures}
+          id={viewing}
+          onLook={setViewing}
+          onClose={stopViewing}
+        />
+      )}
+      {reminding && (
+        <RemindDialog message={reminding} onClose={() => setReminding(null)} />
       )}
       {reporting && room && (
         <ReportDialog

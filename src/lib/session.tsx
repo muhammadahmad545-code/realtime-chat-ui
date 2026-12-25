@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { request } from './api';
 import { forgetKept } from './kept';
+import { stopPush } from './push';
 import { store } from './store';
 import type { Profile } from './types';
 
@@ -110,6 +111,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }).catch(() => {});
       }
       store.remove(KEY);
+      void stopPush();
       forgetKept();
       change(null);
       setNotice(notice);
@@ -121,7 +123,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (token: string) => {
       // A late answer to someone who has signed in again since.
       if (current.current?.token !== token) return;
-      if (load()?.token === token) store.remove(KEY);
+      if (load()?.token === token) {
+        store.remove(KEY);
+        void stopPush();
+      }
       change(null);
       setNotice('Your sign-in has ended. Please sign in again.');
     },

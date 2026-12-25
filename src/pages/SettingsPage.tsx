@@ -1,4 +1,6 @@
 import {
+  BellOff,
+  Download,
   Laptop,
   LogOut,
   Moon,
@@ -6,7 +8,7 @@ import {
   SunMoon,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Avatar from '../components/Avatar';
 import Dialog from '../components/Dialog';
 import PasswordField from '../components/PasswordField';
@@ -14,8 +16,9 @@ import Problem from '../components/Problem';
 import RecoveryCode from '../components/RecoveryCode';
 import SaveBar from '../components/SaveBar';
 import Shell, { Page } from '../components/Shell';
+import Shortcuts from '../components/Shortcuts';
 import { useChat } from '../lib/chat';
-import { longDate, timeAgo } from '../lib/dates';
+import { atHour, isAhead, longDate, timeAgo, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import {
   canNotify,
@@ -25,11 +28,21 @@ import {
 } from '../lib/desktop-notifications';
 import { preparePicture } from '../lib/picture';
 import { useSession } from '../lib/session';
-import { useTheme, type Theme } from '../lib/theme';
+import { isApplePhone, isInstalled, useInstall } from '../lib/install';
+import { stopPush, syncPush, type PushSettings } from '../lib/push';
+import {
+  BACKDROPS,
+  COLOURS,
+  useLook,
+  type Backdrop,
+  type Colour,
+  type Theme,
+} from '../lib/theme';
 import type { Profile, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDraft } from '../lib/useDraft';
 import { useLoad } from '../lib/useLoad';
+import { useMinute } from '../lib/useMinute';
 
 export default function SettingsPage() {
   const { outbox } = useChat();
@@ -61,15 +74,17 @@ export default function SettingsPage() {
           <Section title="Profile" text="Everyone who can see you sees this.">
             <ProfileForm />
           </Section>
-          <Section title="Look">
-            <ThemeChoice />
+          <Section title="Look" text="Only on this device.">
+            <LookChoice />
           </Section>
           <Section
             title="Notifications"
             text="How much each room tells you is set in the room itself."
           >
             <Notifications />
+            <Pause />
           </Section>
+          <Install />
           <Section
             title="Blocked people"
             text="They cannot message you directly or invite you."
@@ -93,6 +108,9 @@ export default function SettingsPage() {
             text="Sign out anything you do not know."
           >
             <Sessions />
+          </Section>
+          <Section title="Keyboard" text="The same list opens with Ctrl and /.">
+            <Keys />
           </Section>
           <Section title="Delete account">
             <DeleteAccount />
@@ -265,42 +283,108 @@ const THEMES: [Theme, string, LucideIcon][] = [
   ['dark', 'Dark', Moon],
 ];
 
-function ThemeChoice() {
-  const { theme, setTheme } = useTheme();
+const CHOICE =
+  'border-line relative has-checked:border-brand has-checked:bg-tint/50 has-focus-visible:ring-brand flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-2 px-4 py-2 font-semibold has-focus-visible:ring-2';
+
+function LookChoice() {
+  const [look, change] = useLook();
   return (
-    <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">Colours</legend>
-      {THEMES.map(([value, text, Icon]) => (
-        <label
-          key={value}
-          className="border-line relative has-checked:border-brand has-checked:bg-tint/50 has-focus-visible:ring-brand flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-2 px-4 py-2 font-semibold has-focus-visible:ring-2"
-        >
-          <input
-            type="radio"
-            name="theme"
-            className="sr-only"
-            checked={theme === value}
-            onChange={() => setTheme(value)}
-          />
-          <Icon size={18} aria-hidden="true" />
-          {text}
-        </label>
-      ))}
-    </fieldset>
+    <div className="space-y-5">
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="label">Light or dark</legend>
+        {THEMES.map(([value, text, Icon]) => (
+          <label key={value} className={CHOICE}>
+            <input
+              type="radio"
+              name="theme"
+              className="sr-only"
+              checked={look.theme === value}
+              onChange={() => change({ theme: value })}
+            />
+            <Icon size={18} aria-hidden="true" />
+            {text}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="label">Colour</legend>
+        {(Object.keys(COLOURS) as Colour[]).map((value) => (
+          <label key={value} className={CHOICE}>
+            <input
+              type="radio"
+              name="colour"
+              className="sr-only"
+              checked={look.colour === value}
+              onChange={() => change({ colour: value })}
+            />
+            <span
+              aria-hidden="true"
+              data-colour={value}
+              className="bg-mine size-5 rounded-full"
+            />
+            {COLOURS[value]}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="label">Background of your chats</legend>
+        {(Object.keys(BACKDROPS) as Backdrop[]).map((value) => (
+          <label key={value} className={`${CHOICE} pl-2`}>
+            <input
+              type="radio"
+              name="backdrop"
+              className="sr-only"
+              checked={look.backdrop === value}
+              onChange={() => change({ backdrop: value })}
+            />
+            <span
+              aria-hidden="true"
+              data-backdrop={value}
+              className="border-line rounded-lg border"
+            >
+              <span className="backdrop block h-9 w-14 rounded-lg" />
+            </span>
+            {BACKDROPS[value]}
+          </label>
+        ))}
+      </fieldset>
+    </div>
   );
 }
 
 function Notifications() {
+  const { call } = useChat();
   const [on, setOn] = useState(notificationsOn);
+  /** Do they also come while the website is closed? Null while asking. */
+  const [always, setAlways] = useState<boolean | null>(null);
   const [problem, setProblem] = useState('');
+  useEffect(() => {
+    if (!on) return;
+    let open = true;
+    call<PushSettings>('/push')
+      .then((settings) => syncPush(call, settings))
+      .catch(() => false)
+      .then((works) => open && setAlways(works));
+    return () => {
+      open = false;
+    };
+  }, [on, call]);
   if (!canNotify()) {
     return (
-      <p className="text-soft">This browser does not support notifications.</p>
+      <p className="text-soft">
+        {isApplePhone() && !isInstalled()
+          ? 'On an iPhone or iPad, first put Realtime Chat on your home screen: press Share in Safari, then “Add to Home Screen”. Open it from there and come back to this page.'
+          : 'This browser does not support notifications.'}
+      </p>
     );
   }
   const toggle = async () => {
-    if (on) turnOffNotifications();
-    else {
+    if (on) {
+      turnOffNotifications();
+      setAlways(null);
+      void stopPush();
+      call('/push', { method: 'DELETE' }).catch(() => {});
+    } else {
       const refused = await turnOnNotifications();
       setProblem(refused);
       if (refused) return;
@@ -324,13 +408,109 @@ function Notifications() {
         <span className="font-semibold">Show notifications on this device</span>
       </label>
       <p className="text-soft mt-2 text-sm">
-        They appear while Realtime Chat is open in a tab, also when you are
-        looking at something else.
+        {always
+          ? 'They also come when Realtime Chat is closed, as long as your browser may run.'
+          : on && always === false
+            ? 'In this browser they only come while Realtime Chat is open in a tab, also when you are looking at something else.'
+            : 'You are told about new messages, also when you are looking at something else.'}
       </p>
       {problem && (
         <p role="alert" className="text-danger mt-2">
           {problem}
         </p>
+      )}
+    </>
+  );
+}
+
+/** Minutes until it is nine in the morning again. */
+const untilMorning = () => {
+  const today = atHour(9, 0);
+  const nine = isAhead(today) ? today : atHour(9, 1);
+  return Math.ceil((nine.getTime() - Date.now()) / 60_000);
+};
+
+function Pause() {
+  const { call, pausedUntil } = useChat();
+  const { attempt } = useUi();
+  useMinute();
+  const paused = !!pausedUntil && isAhead(new Date(pausedUntil));
+  const pause = (minutes: number, done: string) =>
+    void attempt(
+      () => call('/push/pause', { method: 'PUT', body: { minutes } }),
+      done,
+    );
+  const button = (text: string, minutes: () => number) => (
+    <button
+      className="button-quiet px-3 text-sm"
+      onClick={() => pause(minutes(), 'Notifications are paused')}
+    >
+      {text}
+    </button>
+  );
+  return (
+    <div className="mt-6">
+      <h3 className="font-semibold">Pause on all your devices</h3>
+      {paused ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <p className="flex items-center gap-2">
+            <BellOff size={18} aria-hidden="true" />
+            Quiet until {untilTime(pausedUntil)}
+          </p>
+          <button
+            className="button-quiet px-3 text-sm"
+            onClick={() => pause(0, 'Notifications come again')}
+          >
+            End the pause
+          </button>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {button('For one hour', () => 60)}
+          {button('For 8 hours', () => 8 * 60)}
+          {button('Until 9 in the morning', untilMorning)}
+        </div>
+      )}
+      <p className="text-soft mt-2 text-sm">
+        Your own reminders still come. New messages show in your list as usual.
+      </p>
+    </div>
+  );
+}
+
+/** Only where the browser can do it, and not in the installed app itself. */
+function Install() {
+  const install = useInstall();
+  if (isInstalled() || (!install && !isApplePhone())) return null;
+  return (
+    <Section
+      title="App"
+      text="Realtime Chat on your home screen or desktop, in its own window."
+    >
+      {install ? (
+        <button className="button-quiet" onClick={() => void install()}>
+          <Download size={18} aria-hidden="true" /> Install Realtime Chat
+        </button>
+      ) : (
+        <p className="text-soft">
+          Press Share in Safari, then “Add to Home Screen”.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+function Keys() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="button-quiet" onClick={() => setOpen(true)}>
+        Show all keys
+      </button>
+      {open && (
+        <Dialog title="Keyboard" onClose={() => setOpen(false)}>
+          <Shortcuts />
+        </Dialog>
       )}
     </>
   );

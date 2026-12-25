@@ -6,13 +6,15 @@ import {
   MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { titleOf } from '../lib/messages';
 import { useSideBySide } from '../lib/useMedia';
 import { SEARCH_ID } from './RoomList';
 import Avatar from './Avatar';
+import Dialog from './Dialog';
+import Shortcuts from './Shortcuts';
 
 const YOUR_CHATS = 'your chats';
 
@@ -59,6 +61,34 @@ export default function Shell({
       document.title = 'Realtime Chat';
     };
   }, [title, unread]);
+
+  const [helping, setHelping] = useState(false);
+  // Alt with an arrow goes through your chats, Ctrl with / shows all keys.
+  const list = useRef(rooms);
+  useEffect(() => {
+    list.current = rooms;
+  }, [rooms]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
+      if (event.key === '/' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        setHelping(true);
+      }
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const only = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+      const chats = list.current;
+      if (!step || !event.altKey || !only || !chats?.length) return;
+      event.preventDefault();
+      // The address itself: two quick presses come before the page is drawn again.
+      const { pathname } = window.location;
+      const at = chats.findIndex((r) => pathname === `/chat/${r.name}`);
+      const next = at < 0 ? 0 : (at + step + chats.length) % chats.length;
+      navigate(`/chat/${chats[next]!.name}`, { state: { came: true } });
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [navigate]);
 
   // Ctrl+K, or on a Mac Command+K, leads to the search from anywhere.
   useEffect(() => {
@@ -151,6 +181,11 @@ export default function Shell({
         </NavLink>
       </nav>
       <div className="min-h-0 min-w-0 flex-1">{children}</div>
+      {helping && (
+        <Dialog title="Keyboard" onClose={() => setHelping(false)}>
+          <Shortcuts />
+        </Dialog>
+      )}
     </div>
   );
 }

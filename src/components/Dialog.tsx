@@ -17,8 +17,8 @@ export default function Dialog({
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** `bare` is only the content, for looking at a picture. `menu` is a list of actions. */
-  look?: 'box' | 'bare' | 'menu';
+  /** `full` is the whole screen, for looking at a picture. `menu` is a list of actions. */
+  look?: 'box' | 'full' | 'menu';
   style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -61,8 +61,8 @@ export default function Dialog({
         pressedOutside.current = false;
       }}
       className={
-        look === 'bare'
-          ? 'max-h-dvh max-w-[100vw] bg-transparent p-4'
+        look === 'full'
+          ? 'm-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[rgb(3_18_20)] p-0 text-white'
           : look === 'menu'
             ? 'menu'
             : 'dialog'
@@ -84,11 +84,11 @@ export default function Dialog({
         </div>
       )}
       {look === 'menu' && children}
-      {look === 'bare' && (
+      {look === 'full' && (
         <>
           {children}
           <button
-            className="fixed top-3 right-3 grid size-11 place-items-center rounded-full bg-black/70 text-white"
+            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 grid size-11 place-items-center rounded-full bg-black/70 text-white"
             onClick={onClose}
             aria-label="Close"
           >

@@ -5,6 +5,7 @@ import {
   actionsFor,
   API,
   box,
+  drawPng,
   live,
   makeRoom,
   messagesIn,
@@ -195,14 +196,14 @@ async function chats(page: Page, check: Check) {
   await check('seen and reactions');
   await page.keyboard.press('Escape');
   await page
-    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
     .click();
   await check('add');
   await page.getByRole('button', { name: 'Poll', exact: true }).click();
   await check('new poll');
   await page.keyboard.press('Escape');
   await page
-    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
     .click();
   await page.getByRole('button', { name: 'Send later' }).click();
   await check('send later');
@@ -229,7 +230,7 @@ async function chats(page: Page, check: Check) {
   await panel.getByRole('button', { name: 'Shared', exact: true }).click();
   await expect(panel.getByText(/No pictures/)).toBeVisible();
   await check('no pictures');
-  for (const kind of ['Links', 'Recordings']) {
+  for (const kind of ['Links', 'Voice']) {
     await panel.getByRole('button', { name: kind, exact: true }).click();
     await expect(panel.getByRole('list', { name: kind })).toBeVisible();
     await check(kind);
@@ -257,9 +258,114 @@ async function chats(page: Page, check: Check) {
   await check('about a person');
 }
 
+/** Events, reminders, pictures, drawings and what is behind the settings. */
+async function extras(page: Page, check: Check) {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  const room = await makeRoom(ann, [bob]);
+  const inHours = (hours: number) =>
+    new Date(Date.now() + hours * 3_600_000).toISOString();
+  const event = (content: string, hours: number, eventPlace: string) =>
+    bob.api<{ _id: string }>('POST', '/chat/send', {
+      room,
+      content,
+      eventAt: inHours(hours),
+      eventPlace,
+    });
+  const { _id } = await event(
+    `Dinner ${'na'.repeat(40)}`,
+    30,
+    `At home, https://example.com/${'na'.repeat(40)}`,
+  );
+  await ann.api('PUT', `/events/${_id}/answer`, { answer: 'maybe' });
+  const gone = await event('Football', 60, '');
+  await bob.api('POST', `/events/${gone._id}/cancel`);
+  await bob.api('POST', '/chat/send', { room, content: '🎂🎁' });
+  await ann.api('PUT', `/reminders/${_id}`, { at: inHours(5) });
+
+  await openAs(page, ann);
+  await page.goto(`/chat/${room}`);
+  await live(page);
+  await expect(messagesIn(page).getByText('🎂🎁')).toBeVisible();
+  await check('events');
+  await messagesIn(page)
+    .getByRole('button', { name: 'See who' })
+    .first()
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Who comes' })).toBeVisible();
+  await check('who comes');
+  await page.keyboard.press('Escape');
+  const menu = await actionsFor(page, '🎂🎁');
+  await menu.getByRole('button', { name: 'Remind me' }).click();
+  await check('remind me');
+  await page.keyboard.press('Escape');
+  const add = async (what: string) => {
+    await page
+      .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
+      .click();
+    await page.getByRole('button', { name: what, exact: true }).click();
+  };
+  await add('Event');
+  await check('new event');
+  await page.keyboard.press('Escape');
+  await add('Drawing');
+  await check('new drawing');
+  await page.keyboard.press('Escape');
+
+  const picture = async (name: string) => ({
+    name,
+    mimeType: 'image/png',
+    buffer: await drawPng(page, 900, 500),
+  });
+  await page
+    .getByLabel('Picture', { exact: true })
+    .setInputFiles([await picture('a.png'), await picture('b.png')]);
+  await expect(page.getByAltText('Picture to send 2')).toBeVisible();
+  await check('pictures to send');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const pictures = messagesIn(page).getByRole('button', {
+    name: /^Picture from/,
+  });
+  await expect(pictures).toHaveCount(2);
+  await pictures.first().click();
+  await expect(page.getByRole('dialog', { name: 'Picture' })).toContainText(
+    '1 of 2',
+  );
+  await check('picture viewer');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: /^People/ }).click();
+  await page.getByRole('button', { name: 'Show as a QR code' }).click();
+  await check('QR code');
+  await page.keyboard.press('Escape');
+  const panel = page.getByRole('complementary', { name: 'Room details' });
+  await panel.getByRole('button', { name: 'Shared', exact: true }).click();
+  await panel.getByRole('button', { name: 'Events', exact: true }).click();
+  await expect(panel.getByRole('list', { name: 'Events' })).toBeVisible();
+  await check('shared events');
+
+  await page.goto('/inbox');
+  await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
+  await check('coming up');
+  await page.goto('/saved');
+  await expect(page.getByRole('list', { name: 'Reminders' })).toBeVisible();
+  await check('reminders');
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'For one hour' }).click();
+  await expect(page.getByText(/^Quiet until/)).toBeVisible();
+  await check('pause');
+  await page.getByRole('button', { name: 'Show all keys' }).click();
+  await check('keyboard');
+  await page.keyboard.press('Escape');
+  for (const colour of ['Blue', 'Violet', 'Rose', 'Green', 'Clay']) {
+    await page.getByRole('radio', { name: colour }).check({ force: true });
+    await check(colour);
+  }
+}
+
 const PARTS = [
   ['pages', pages],
   ['chats', chats],
+  ['extras', extras],
 ] as const;
 
 for (const colorScheme of ['light', 'dark'] as const) {

@@ -30,7 +30,7 @@ const search = (page: Page) =>
   page.getByRole('searchbox', { name: 'Search chats and messages' });
 const sendLater = async (page: Page) => {
   await page
-    .getByRole('button', { name: 'Picture, poll or timed message' })
+    .getByRole('button', { name: 'Add pictures, a poll, an event and more' })
     .click();
   await page.getByRole('button', { name: 'Send later' }).click();
   return page.getByRole('dialog', { name: /later$/ });

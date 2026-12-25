@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   applyUpdate,
   canEdit,
+  celebrates,
+  isOver,
+  onlyEmoji,
   catchUp,
   keptFirst,
   snippet,
@@ -31,6 +34,7 @@ const message = (id: number, values: Partial<Message> = {}): Message => ({
   image: null,
   voice: null,
   poll: null,
+  event: null,
   forwarded: false,
   replyTo: null,
   mentions: [],
@@ -164,6 +168,7 @@ describe('changed messages', () => {
       hasImage: false,
       hasVoice: false,
       hasPoll: false,
+      hasEvent: false,
       deleted: false,
     };
     const list = [message(1), message(2, { replyTo: quote }), message(3)];
@@ -331,4 +336,49 @@ it('chats kept on top come first, the rest stays in order', () => {
     'a',
     'c',
   ]);
+});
+
+describe('emoji and celebrations', () => {
+  it('counts a few emoji without anything else', () => {
+    expect(onlyEmoji('🎉')).toBe(1);
+    expect(onlyEmoji('👨‍👩‍👧 👍🏽')).toBe(2);
+    expect(onlyEmoji('🇵🇰❤️1️⃣')).toBe(3);
+    expect(onlyEmoji('🏴󠁧󠁢󠁥󠁮󠁧󠁿')).toBe(1);
+    for (const text of ['', ' ', 'ok 👍', '5', '#', '😀😀😀😀😀😀', '©text']) {
+      expect([text, onlyEmoji(text)]).toEqual([text, 0]);
+    }
+  });
+
+  it('knows when there is something to celebrate', () => {
+    for (const text of ['🎉', 'Happy Birthday Ann!', 'congrats all']) {
+      expect([text, celebrates(text)]).toEqual([text, true]);
+    }
+    for (const text of ['Hello', 'unhappy birthdays', 'birthday']) {
+      expect([text, celebrates(text)]).toEqual([text, false]);
+    }
+  });
+});
+
+describe('events', () => {
+  const event = (startsAt: string) => ({
+    startsAt,
+    place: '',
+    answers: { going: [], maybe: [], no: [] },
+    cancelled: false,
+  });
+
+  it('are named in lists and cannot be edited', () => {
+    const dinner = message(1, {
+      content: '*Dinner*',
+      event: event('2030-01-01T18:00:00.000Z'),
+    });
+    expect(preview(dinner)).toBe('Event: Dinner');
+    expect(canEdit(dinner)).toBe(false);
+  });
+
+  it('are over three hours after they began', () => {
+    const party = event('2030-01-01T18:00:00.000Z');
+    expect(isOver(party, Date.parse('2030-01-01T20:59:00.000Z'))).toBe(false);
+    expect(isOver(party, Date.parse('2030-01-01T21:01:00.000Z'))).toBe(true);
+  });
 });

@@ -5,6 +5,8 @@ import { useChat } from './chat';
 interface Options<T> {
   /** Live events that mean the answer has changed. */
   events?: readonly string[];
+  /** Leaves out events that are about something else. */
+  when?: (event: unknown) => boolean;
   /** Puts a newer answer into the one on screen. */
   merge?: (old: T, next: T) => T;
 }
@@ -25,8 +27,10 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
   const [round, setRound] = useState(0);
   const events = options.events?.join(' ') ?? '';
   const merge = useRef(options.merge);
+  const when = useRef(options.when);
   useEffect(() => {
     merge.current = options.merge;
+    when.current = options.when;
   });
 
   // The first connection is made while the first answer loads, so it is not a change.
@@ -63,10 +67,13 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
   const reload = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => {
     const names = events ? events.split(' ') : [];
-    names.forEach((name) => socket.on(name, reload));
+    const heard = (event: unknown) => {
+      if (when.current?.(event) ?? true) reload();
+    };
+    names.forEach((name) => socket.on(name, heard));
     window.addEventListener('focus', reload);
     return () => {
-      names.forEach((name) => socket.off(name, reload));
+      names.forEach((name) => socket.off(name, heard));
       window.removeEventListener('focus', reload);
     };
   }, [socket, events, reload]);

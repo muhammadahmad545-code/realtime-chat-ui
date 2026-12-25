@@ -51,16 +51,18 @@ function Pages() {
 /** One live connection for all pages, kept while moving between them. */
 function SignedIn() {
   const { session, lastUser, notice, recoveryCode } = useSession();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   if (!session) {
     if (pathname === '/' && !notice) return <LandingPage />;
     // After signing out, the next person should not land in the settings.
-    const from = pathname === '/settings' ? undefined : pathname;
+    const from = pathname === '/settings' ? undefined : pathname + search;
     const state = { from, of: lastUser || undefined };
     return <Navigate to="/login" replace state={state} />;
   }
   if (recoveryCode) {
-    return <Navigate to="/welcome" replace state={{ from: pathname }} />;
+    return (
+      <Navigate to="/welcome" replace state={{ from: pathname + search }} />
+    );
   }
   // The key gives a different person a completely fresh start.
   return (

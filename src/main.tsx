@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
+import { listenForInstall } from './lib/install';
 import { hasUnsaved } from './lib/kept';
+import { startWorker } from './lib/push';
 import { SessionProvider } from './lib/session';
 import { UiProvider } from './lib/ui';
 
@@ -32,6 +34,9 @@ for (const type of ['dragover', 'drop'] as const) {
     }
   });
 }
+
+listenForInstall();
+void startWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

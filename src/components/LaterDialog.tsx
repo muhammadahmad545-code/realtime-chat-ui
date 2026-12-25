@@ -1,14 +1,9 @@
 import { useId, useState, type FormEvent } from 'react';
-import {
-  atNine,
-  inOneHour,
-  isAhead,
-  momentName,
-  toLocalInput,
-} from '../lib/dates';
+import { atNine, inOneHour, timeProblem } from '../lib/dates';
 import { isBlank } from '../lib/messages';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
+import TimeChoice, { useTime } from './TimeChoice';
 
 /** Writes a message for a later time, or changes one that waits. */
 export default function LaterDialog({
@@ -33,30 +28,28 @@ export default function LaterDialog({
 }) {
   const id = useId();
   const [text, setText] = useState(before);
-  const [choices] = useState(() => [
-    ['In one hour', inOneHour()] as const,
-    ['Tomorrow morning', atNine('tomorrow')] as const,
-    ['Next Monday', atNine('monday')] as const,
-  ]);
-  const [time, setTime] = useState(() =>
-    toLocalInput(sendAt ? new Date(sendAt) : choices[0]![1]),
+  const choice = useTime(
+    () => [
+      ['In one hour', inOneHour()],
+      ['Tomorrow morning', atNine('tomorrow')],
+      ['Next Monday', atNine('monday')],
+    ],
+    sendAt,
   );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const close = useSafeClose(text !== before, onClose);
-  // When the clocks go back, one hour exists twice, and the field cannot say which.
-  const exact = choices.find(([, date]) => toLocalInput(date) === time);
-  const chosen = exact ? exact[1] : new Date(time);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (isBlank(text)) return setError('Write a message.');
-    if (!isAhead(chosen)) {
-      return setError('Choose a time in the future.');
+    const problem = timeProblem(choice.time);
+    if (problem) {
+      return setError(problem);
     }
     setError('');
     setBusy(true);
-    if (await onSave(text.trim(), chosen.toISOString())) onClose();
+    if (await onSave(text.trim(), choice.time.toISOString())) onClose();
     else setBusy(false);
   };
 
@@ -84,38 +77,7 @@ export default function LaterDialog({
           />
           {note && <p className="text-soft mt-1.5 text-sm">{note}</p>}
         </div>
-        <div>
-          <label className="label" htmlFor={`${id}-time`}>
-            Date and time
-          </label>
-          <div className="mb-2 flex flex-wrap gap-2">
-            {choices.map(([name, date]) => (
-              <button
-                key={name}
-                type="button"
-                className={`button-quiet px-3 text-sm ${toLocalInput(date) === time ? 'bg-tint' : ''}`}
-                aria-pressed={toLocalInput(date) === time}
-                onClick={() => setTime(toLocalInput(date))}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <input
-            id={`${id}-time`}
-            type="datetime-local"
-            className="field"
-            value={time}
-            min={toLocalInput(new Date())}
-            onChange={(event) => setTime(event.target.value)}
-          />
-          {!Number.isNaN(chosen.getTime()) && (
-            <p className="text-soft mt-1.5 text-sm">
-              {momentName(chosen.toISOString())}. You do not need to be online
-              then.
-            </p>
-          )}
-        </div>
+        <TimeChoice choice={choice} hint="You do not need to be online then." />
         {error && (
           <p role="alert" className="text-danger">
             {error}

@@ -1,5 +1,11 @@
 import { duration } from './dates';
-import type { ChatName, FoundRoom, Message, RoomSummary } from './types';
+import type {
+  ChatEvent,
+  ChatName,
+  FoundRoom,
+  Message,
+  RoomSummary,
+} from './types';
 
 /** A conversation between two people is a room whose name starts like this. */
 export const isDirect = (room: string) => room.startsWith('dm.');
@@ -58,6 +64,7 @@ export function applyUpdate(list: Message[], changed: Message): Message[] {
         hasImage: !!changed.image,
         hasVoice: !!changed.voice,
         hasPoll: !!changed.poll,
+        hasEvent: !!changed.event,
         deleted: changed.deleted,
       },
     };
@@ -252,17 +259,48 @@ export const plainText = (text: string) =>
     .join('');
 
 /** A message in one line, for lists and notifications. */
-export function preview(message: Pick<Message, 'content' | 'voice' | 'poll'>) {
+export function preview(
+  message: Pick<Message, 'content' | 'voice' | 'poll' | 'event'>,
+) {
   const text = plainText(message.content);
   if (message.voice) {
     return `Voice message (${duration(message.voice.seconds)})`;
   }
+  if (message.event) return `Event: ${text}`;
   return message.poll ? `Poll: ${text}` : text || 'Picture';
 }
 
-/** People already voted on a question, and a forwarded text is not your own. */
+/** People already answered a question, and a forwarded text is not your own. */
 export const canEdit = (message: Message) =>
-  !message.deleted && !message.voice && !message.poll && !message.forwarded;
+  !message.deleted &&
+  !message.voice &&
+  !message.poll &&
+  !message.event &&
+  !message.forwarded;
+
+/** An event stays on the lists for three hours after it began, for late people. */
+export const isOver = (event: ChatEvent, now = Date.now()) =>
+  Date.parse(event.startsAt) + 3 * 60 * 60_000 < now;
+
+const EMOJI =
+  /^(\p{RI}\p{RI}|[#*\d]\uFE0F?\u20E3|\p{Extended_Pictographic}(\uFE0F|\p{EMod}|\u200D\p{Extended_Pictographic}|[\u{E0020}-\u{E007F}])*)$/u;
+const MOST_BIG = 5;
+
+/** How many emoji a message has when there is nothing else in it, up to five. Else 0. */
+export function onlyEmoji(text: string): number {
+  // Longer texts are not worth taking apart.
+  if (!text || text.length > 100 || !('Segmenter' in Intl)) return 0;
+  const letters = [...new Intl.Segmenter().segment(text)]
+    .map(({ segment }) => segment)
+    .filter((letter) => letter.trim());
+  return letters.length <= MOST_BIG && letters.every((l) => EMOJI.test(l))
+    ? letters.length
+    : 0;
+}
+
+/** Is there something to celebrate? */
+export const celebrates = (text: string) =>
+  /[🎉🎊🥳]|\bcongrat(s|ulations)\b|\bhappy (birthday|new year)\b/iu.test(text);
 
 /** Chats you keep on top come first; the others stay in their order. */
 export const keptFirst = (rooms: RoomSummary[]) =>

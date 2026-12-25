@@ -13,17 +13,26 @@ import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
 import { showNotification } from './desktop-notifications';
 import { keepOutbox, keptFor } from './kept';
-import { isDirect, keptFirst, preview } from './messages';
+import { isDirect, keptFirst, plainText, preview } from './messages';
+import {
+  clearNotifications,
+  pushWorks,
+  syncPush,
+  tagOf,
+  type PushSettings,
+} from './push';
 import { useSession, type Session } from './session';
 import type {
   LaterMessage,
   Message,
+  NewEvent,
   NewPoll,
   Notice,
   OutgoingMessage,
   Picture,
   Profile,
   Quote,
+  Reminder,
   RoomInfo,
   RoomSummary,
   User,
@@ -46,12 +55,16 @@ interface ChatContext {
   inboxError: string;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
-  /** A picture or recording that is not sent yet, by room. */
+  /** Pictures or a recording that are not sent yet, by room. */
   attached: Map<string, Attachment>;
   /** Ids of the messages you saved. */
   saved: Set<string>;
   /** Your messages that are sent later, soonest first. */
   later: LaterMessage[];
+  /** Messages you want to be told about again, soonest first. */
+  reminders: Reminder[];
+  /** No notifications until then. */
+  pausedUntil: string | null;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
   /** The conversation that was open last, to come back to. */
@@ -76,13 +89,16 @@ export type Call = <T = void>(
   options?: { method?: string; body?: object; signal?: AbortSignal },
 ) => Promise<T>;
 export interface Attachment {
-  picture?: Picture;
+  pictures?: Picture[];
   voice?: Voice;
 }
-export interface NewMessage extends Attachment {
+export interface NewMessage {
   room: string;
   content: string;
+  picture?: Picture;
+  voice?: Voice;
   poll?: NewPoll;
+  event?: NewEvent;
   replyTo?: Quote;
 }
 
@@ -149,6 +165,12 @@ export function ChatProvider({
   const toSend = useRef(outbox);
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [later, setLater] = useState<LaterMessage[]>([]);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [pausedUntil, setPausedUntil] = useState<string | null>(null);
+  const pausedNow = useRef(pausedUntil);
+  useEffect(() => {
+    pausedNow.current = pausedUntil;
+  }, [pausedUntil]);
   const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
   const roomsNow = useRef(rooms);
@@ -210,7 +232,14 @@ export function ChatProvider({
       .catch(() => {});
   }, [call]);
 
+  const loadReminders = useCallback(() => {
+    call<Reminder[]>('/reminders')
+      .then(setReminders)
+      .catch(() => {});
+  }, [call]);
+
   const markRead = useCallback((name: string) => {
+    void clearNotifications(name);
     heard.current++;
     setRooms((list) =>
       list?.some((r) => r.name === name && (r.unread || r.marked))
@@ -238,15 +267,34 @@ export function ChatProvider({
 
   useEffect(() => {
     const me = session.user.username;
-    const open = (room: string) => navigateRef.current(`/chat/${room}`);
+    const go = (url: string) => navigateRef.current(url);
+    /** The server knows that this page is hidden, and tells the browser instead. */
+    let away = false;
+    /** What it was told last. The answer may come after the page is back again. */
+    let told = false;
+    const tellAway = async () => {
+      const hidden = document.hidden && pushWorks();
+      if (hidden === told || !socket.connected) return;
+      told = hidden;
+      away = false;
+      // A phone may stop this page at any moment, so nothing else comes first.
+      const answer = (await socket.emitWithAck('away', { on: hidden })) as {
+        ok: boolean;
+      };
+      if (told) away = answer.ok;
+    };
+    const isPaused = () =>
+      !!pausedNow.current && Date.parse(pausedNow.current) > Date.now();
     let reload = 0;
     let reconnect = 0;
     /** Notifications that wait a moment, with the room they are about. */
     const soon = new Map<number, string>();
     const notifySoon = (room: string, show: () => void) => {
+      // The browser shows it already, or will not: that was decided when it came in.
+      if (away) return;
       const timer = window.setTimeout(() => {
         soon.delete(timer);
-        if (reading.current !== room) show();
+        if (reading.current !== room && !isPaused()) show();
       }, NOTIFY_AFTER_MS);
       soon.set(timer, room);
     };
@@ -257,6 +305,14 @@ export function ChatProvider({
       loadRooms();
       loadInbox();
       loadLater();
+      loadReminders();
+      call<PushSettings>('/push')
+        .then((settings) => {
+          setPausedUntil(settings.pausedUntil);
+          return syncPush(call, settings);
+        })
+        .then(tellAway)
+        .catch(() => {});
       call<string[]>('/saved/ids')
         .then((ids) => setSaved(new Set(ids)))
         .catch(() => {});
@@ -266,6 +322,7 @@ export function ChatProvider({
         .catch(() => {});
     });
     socket.on('disconnect', (reason) => {
+      away = told = false;
       setConnected(false);
       // The server ends a connection when the sign-in runs out. Trying again gives the reason.
       if (reason === 'io server disconnect') socket.connect();
@@ -297,6 +354,10 @@ export function ChatProvider({
       loadLater();
       if (problem) toast(`A message for later was not sent. ${problem}`, true);
     });
+    socket.on('reminders', loadReminders);
+    socket.on('pause', (now: Pick<PushSettings, 'pausedUntil'>) =>
+      setPausedUntil(now.pausedUntil),
+    );
     for (const event of ['room', 'message:update', 'room:update', 'online']) {
       socket.on(event, () => heard.current++);
     }
@@ -329,8 +390,9 @@ export function ChatProvider({
                 ? lastMessage.name
                 : `${lastMessage.name} in #${name}`,
               preview(lastMessage),
-              `room-${name}`,
-              () => open(name),
+              tagOf(name),
+              `/chat/${name}?message=${lastMessage._id}`,
+              go,
             ),
           );
         }
@@ -380,6 +442,7 @@ export function ChatProvider({
       ({ room, reason }: { room: string; reason: RemovedReason }) => {
         setRooms((list) => list?.filter((r) => r.name !== room) ?? null);
         loadInbox();
+        loadReminders();
         // They can never be sent, and nobody would find them again.
         toSend.current = toSend.current.filter((item) => item.room !== room);
         setOutbox((list) => list.filter((item) => item.room !== room));
@@ -395,7 +458,21 @@ export function ChatProvider({
         items: [notice, ...(old?.items ?? [])],
         unread: (old?.unread ?? 0) + 1,
       }));
-      const { type, room, from } = notice;
+      const { type, room, from, messageId } = notice;
+      const url =
+        type === 'invite' || !messageId
+          ? '/inbox'
+          : `/chat/${room}?message=${messageId}`;
+      if (type === 'reminder' || type === 'event') {
+        // Also when this chat is on screen: it is not about a new message.
+        const text = plainText(notice.text);
+        toast(type === 'reminder' ? `Your reminder: ${text}` : text);
+        if (!away && (type === 'reminder' || !isPaused())) {
+          const title = type === 'reminder' ? 'Your reminder' : 'Event';
+          showNotification(title, text, `notice-${notice._id}`, url, go);
+        }
+        return;
+      }
       const loud = roomsNow.current?.find((r) => r.name === room)?.notify;
       // With "all" the message itself was already shown.
       if (loud === 'all' && type !== 'report') return;
@@ -409,8 +486,8 @@ export function ChatProvider({
               : `${from.name} in #${room}`,
           notice.text,
           `notice-${notice._id}`,
-          () =>
-            type === 'invite' ? navigateRef.current('/inbox') : open(room),
+          url,
+          go,
         ),
       );
     });
@@ -420,8 +497,17 @@ export function ChatProvider({
       if (user.username === me) setUser(user, token);
       setRooms((list) => list?.map((room) => withPerson(room, user)) ?? null);
     });
+    // Someone pressed a notification that came while the site was closed or hidden.
+    const pressed = ({ data }: MessageEvent<{ open?: unknown }>) => {
+      if (typeof data?.open === 'string') go(data.open);
+    };
+    navigator.serviceWorker?.addEventListener('message', pressed);
+    const seen = () => void tellAway().catch(() => {});
+    document.addEventListener('visibilitychange', seen);
     socket.connect();
     return () => {
+      navigator.serviceWorker?.removeEventListener('message', pressed);
+      document.removeEventListener('visibilitychange', seen);
       clearTimeout(reload);
       clearTimeout(reconnect);
       soon.forEach((_, timer) => clearTimeout(timer));
@@ -436,6 +522,7 @@ export function ChatProvider({
     loadRooms,
     loadInbox,
     loadLater,
+    loadReminders,
     markRead,
     patchRoom,
     sessionEnded,
@@ -471,7 +558,8 @@ export function ChatProvider({
   /** Sends one message, with its picture or recording. */
   const post = useCallback(
     async (item: OutgoingMessage) => {
-      const { clientId, room, content, replyTo, picture, voice, poll } = item;
+      const { clientId, room, content, replyTo } = item;
+      const { picture, voice, poll, event } = item;
       const file = picture ?? voice;
       if (file && !item.uploadId) {
         const form = new FormData();
@@ -503,6 +591,10 @@ export function ChatProvider({
           ...(poll && {
             pollOptions: poll.options,
             pollMultiple: poll.multiple,
+          }),
+          ...(event && {
+            eventAt: event.startsAt,
+            eventPlace: event.place,
           }),
         },
       });
@@ -659,6 +751,8 @@ export function ChatProvider({
       attached,
       saved,
       later,
+      reminders,
+      pausedUntil,
       forms,
       lastChat,
       setLastChat,
@@ -687,6 +781,8 @@ export function ChatProvider({
       attached,
       saved,
       later,
+      reminders,
+      pausedUntil,
       forms,
       lastChat,
       setLastChat,

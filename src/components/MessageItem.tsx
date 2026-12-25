@@ -1,5 +1,6 @@
 import {
   Bookmark,
+  CalendarDays,
   ChartBarBig,
   Check,
   CheckCheck,
@@ -14,10 +15,10 @@ import {
 import { memo, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { clockTime, inSentence } from '../lib/dates';
-import { EVERYONE, listNames, plainText } from '../lib/messages';
+import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
 import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
 import Avatar from './Avatar';
-import Dialog from './Dialog';
+import EventCard, { EventTime } from './EventCard';
 import MessageMenu, { type MessageActions } from './MessageMenu';
 import MessageText from './MessageText';
 import PollCard from './PollCard';
@@ -48,7 +49,9 @@ export function QuoteText({ quote }: { quote: Quote }) {
       ? Mic
       : quote.hasPoll
         ? ChartBarBig
-        : null;
+        : quote.hasEvent
+          ? CalendarDays
+          : null;
   const instead = quote.hasVoice ? 'Voice message' : 'Picture';
   return (
     <>
@@ -88,11 +91,16 @@ interface Props {
 /** Only drawn again when something about this one message changes. */
 export default memo(function MessageItem(props: Props) {
   const { message, first, last, me, role, muted, actions } = props;
-  const { sender, content, image, voice, poll, replyTo, reactions } = message;
+  const { sender, content, image, voice, poll, event, replyTo, reactions } =
+    message;
   const mine = sender === me;
   const from = mine ? 'you' : message.name;
-  const [large, setLarge] = useState(false);
   const [menu, setMenu] = useState<DOMRect | null>(null);
+  /** A few emoji and nothing else are shown big, without a bubble. */
+  const big =
+    !image && !poll && !event && !replyTo && !message.forwarded
+      ? onlyEmoji(content)
+      : 0;
 
   return (
     <li
@@ -140,7 +148,9 @@ export default memo(function MessageItem(props: Props) {
               Message deleted
             </p>
           ) : (
-            <div className={`${bubble(mine, last)} min-w-0`}>
+            <div
+              className={big ? 'min-w-0 py-1' : `${bubble(mine, last)} min-w-0`}
+            >
               {message.forwarded && (
                 <p className="flex items-center gap-1.5 px-3.5 pt-2 text-xs font-medium italic">
                   <Forward size={14} aria-hidden="true" /> Forwarded
@@ -158,7 +168,7 @@ export default memo(function MessageItem(props: Props) {
               {image && (
                 <button
                   className={`block max-w-full ${replyTo || message.forwarded ? 'mt-2' : ''}`}
-                  onClick={() => setLarge(true)}
+                  onClick={() => actions.picture(message)}
                   aria-label={`Picture from ${from}. Open`}
                 >
                   <img
@@ -174,7 +184,13 @@ export default memo(function MessageItem(props: Props) {
                 // dir="auto" shows Urdu and Arabic from right to left.
                 <p
                   dir="auto"
-                  className={`${TEXT} ${poll ? 'pb-1 font-semibold' : ''}`}
+                  className={
+                    big
+                      ? big > 2
+                        ? 'text-4xl'
+                        : 'text-6xl'
+                      : `${TEXT} ${poll || event ? 'pb-1 font-semibold' : ''}`
+                  }
                 >
                   <MessageText
                     text={content}
@@ -205,6 +221,16 @@ export default memo(function MessageItem(props: Props) {
                   disabled={muted}
                   onVote={(options) => actions.vote(message, options)}
                   onShowVotes={() => actions.votes(message)}
+                />
+              )}
+              {event && (
+                <EventCard
+                  message={message}
+                  event={event}
+                  me={me}
+                  disabled={muted}
+                  onAnswer={(answer) => actions.answer(message, answer)}
+                  onShowAnswers={() => actions.answers(message)}
                 />
               )}
             </div>
@@ -313,15 +339,6 @@ export default memo(function MessageItem(props: Props) {
           onClose={() => setMenu(null)}
         />
       )}
-      {large && image && (
-        <Dialog look="bare" title="Picture" onClose={() => setLarge(false)}>
-          <img
-            src={imageUrl(image.id)}
-            alt={`Picture from ${from}`}
-            className="max-h-[calc(100dvh-2rem)] max-w-full rounded-lg object-contain"
-          />
-        </Dialog>
-      )}
     </li>
   );
 });
@@ -336,7 +353,7 @@ export function OutgoingItem({
   onRetry: () => void;
   onDiscard: () => void;
 }) {
-  const { picture, voice, poll, replyTo } = item;
+  const { picture, voice, poll, event, replyTo } = item;
   return (
     <li className="mt-1 flex justify-end">
       <div className="flex max-w-[min(84%,36rem)] flex-col items-end">
@@ -359,7 +376,7 @@ export function OutgoingItem({
           {item.content && (
             <p
               dir="auto"
-              className={`${TEXT} ${poll ? 'pb-1 font-semibold' : ''}`}
+              className={`${TEXT} ${poll || event ? 'pb-1 font-semibold' : ''}`}
             >
               {item.content}
             </p>
@@ -371,6 +388,11 @@ export function OutgoingItem({
                 seconds={voice.seconds}
                 label="your voice message"
               />
+            </div>
+          )}
+          {event && (
+            <div className="w-72 max-w-full px-3.5 pb-2.5">
+              <EventTime {...event} />
             </div>
           )}
           {poll && (

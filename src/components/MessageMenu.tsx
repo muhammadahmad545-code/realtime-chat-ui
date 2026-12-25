@@ -1,6 +1,8 @@
 import {
+  Bell,
   Bookmark,
   BookmarkX,
+  CalendarX,
   ChartBarBig,
   Copy,
   Eye,
@@ -15,9 +17,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
-import { canEdit, isDirect, plainText } from '../lib/messages';
+import { canEdit, isDirect, isOver, plainText } from '../lib/messages';
 import { placeNextTo } from '../lib/placeNextTo';
-import type { Message, Role } from '../lib/types';
+import type { Answer, Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import Dialog from './Dialog';
 import ErrorBoundary from './ErrorBoundary';
@@ -44,6 +46,14 @@ export interface MessageActions {
   /** Who voted for what. */
   votes: (message: Message) => void;
   closePoll: (message: Message) => void;
+  /** Without an answer, yours is taken back. */
+  answer: (message: Message, answer: Answer | null) => Promise<unknown>;
+  /** Who comes. */
+  answers: (message: Message) => void;
+  cancelEvent: (message: Message) => void;
+  remind: (message: Message) => void;
+  /** Opens it as big as the screen. */
+  picture: (message: Message) => void;
   jump: (id: string) => void;
   profile: (username: string) => void;
 }
@@ -146,12 +156,14 @@ export default function MessageMenu({
       {message.content &&
         item(Copy, 'Copy text', () => void copy(plainText(message.content)))}
       {!message.poll &&
+        !message.event &&
         item(Forward, 'Forward', () => actions.forward(message))}
       {saved
         ? item(BookmarkX, 'Remove from saved', () =>
             actions.save(message, false),
           )
         : item(Bookmark, 'Save for later', () => actions.save(message, true))}
+      {item(Bell, 'Remind me', () => actions.remind(message))}
       {item(Eye, 'Seen and reactions', () => actions.info(message))}
       {mine &&
         !muted &&
@@ -161,6 +173,11 @@ export default function MessageMenu({
         !message.poll.closed &&
         (mine || staff) &&
         item(ChartBarBig, 'End poll', () => actions.closePoll(message))}
+      {message.event &&
+        !message.event.cancelled &&
+        !isOver(message.event) &&
+        (mine || staff) &&
+        item(CalendarX, 'Cancel event', () => actions.cancelEvent(message))}
       {(staff || direct) &&
         (message.pinned
           ? item(PinOff, 'Unpin', () => actions.pin(message, false))

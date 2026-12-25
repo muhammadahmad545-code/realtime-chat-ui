@@ -3,15 +3,20 @@
 // the device, and a choice made in another tab.
 (() => {
   const device = matchMedia('(prefers-color-scheme: dark)');
-  const apply = () => {
-    let saved = null;
+  const saved = (part) => {
     try {
-      saved = localStorage.getItem('realtime-chat.theme');
+      return localStorage.getItem(`realtime-chat.${part}`);
     } catch {
       // Storage can be blocked. The device decides then.
+      return null;
     }
-    const dark = saved ? saved === 'dark' : device.matches;
-    document.documentElement.classList.toggle('dark', dark);
+  };
+  const apply = () => {
+    const root = document.documentElement;
+    const theme = saved('theme');
+    root.classList.toggle('dark', theme ? theme === 'dark' : device.matches);
+    root.dataset.colour = saved('colour') ?? 'petrol';
+    root.dataset.backdrop = saved('backdrop') ?? 'plain';
   };
   apply();
   device.addEventListener('change', apply);

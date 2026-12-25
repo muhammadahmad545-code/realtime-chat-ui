@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import LaterList from '../components/LaterList';
 import Problem from '../components/Problem';
+import ReminderList from '../components/ReminderList';
 import Shell, { Page } from '../components/Shell';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
@@ -14,7 +15,7 @@ import { useLoad } from '../lib/useLoad';
 
 /** Messages you kept, from all your chats. Only you see this list. */
 export default function SavedPage() {
-  const { call, later } = useChat();
+  const { call, later, reminders } = useChat();
   const { attempt } = useUi();
   const { data, error, reload } = useLoad<MessageInChat[]>('/saved', {
     events: ['saved', 'message:update', 'messages:gone', 'removed', 'profile'],
@@ -39,7 +40,13 @@ export default function SavedPage() {
           )}
           <LaterList items={later} showRoom />
         </section>
-        {later.length > 0 && !!data?.length && (
+        {reminders.length > 0 && (
+          <section aria-label="Your reminders" className="mb-8">
+            <h2 className="mb-3 text-xl font-bold">Reminders</h2>
+            <ReminderList />
+          </section>
+        )}
+        {later.length + reminders.length > 0 && !!data?.length && (
           <h2 className="text-xl font-bold">Saved</h2>
         )}
         {error && <Problem text={error} onRetry={reload} />}
