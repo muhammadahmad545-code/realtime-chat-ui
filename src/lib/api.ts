@@ -31,6 +31,7 @@ export async function request<T>(path: string, options: Options = {}) {
   if (body && !isForm) headers['Content-Type'] = 'application/json';
 
   let response: Response;
+  let text: string;
   try {
     response = await fetch(API_URL + path, {
       method,
@@ -39,15 +40,31 @@ export async function request<T>(path: string, options: Options = {}) {
       keepalive,
       body: isForm ? body : body && JSON.stringify(body),
     });
+    // Here as well it can be stopped, or the connection lost: half an answer is none.
+    text = await response.text();
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new ApiError('Cannot reach the server. Check your connection.', 0);
   }
 
-  const data: unknown = await response.json().catch(() => null);
+  const data = parse(text);
   if (!response.ok)
     throw new ApiError(problem(response.status, data), response.status);
+  if (data === undefined) {
+    // From something in between, such as the sign-in page of a hotel network.
+    throw new ApiError('Cannot reach the server. Check your connection.', 0);
+  }
   return data as T;
+}
+
+/** Some answers are empty on purpose. */
+function parse(text: string): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 export function problem(status: number, data: unknown): string {

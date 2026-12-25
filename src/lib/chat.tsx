@@ -341,9 +341,10 @@ export function ChatProvider({
       soon.set(timer, room);
     };
 
-    socket.on('connect', () => setConnected(true));
-    // Loading before this could miss what happens in between.
+    // Loading before this could miss what happens in between. "Connected" waits for it too:
+    // on a slow device an open chat would otherwise load twice.
     socket.on('ready', () => {
+      setConnected(true);
       setConnection((n) => n + 1);
       loadRooms();
       loadInbox();
