@@ -95,7 +95,7 @@ test('find someone by name, hide the conversation, get it back', async ({
     person(browser, 'ann'),
     account('bob'),
   ]);
-  await ann.page.getByRole('button', { name: 'New chat' }).click();
+  await ann.page.getByRole('button', { name: 'New chat' }).first().click();
   await ann.page.getByRole('searchbox').last().fill(bob.username);
   await ann.page
     .getByRole('button', { name: `Message ${bob.username}` })

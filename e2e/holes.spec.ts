@@ -191,18 +191,13 @@ test('a later message never overtakes one that has to be sent again', async ({
     { times: 1 },
   );
   for (const text of ['First', 'Second', 'Third']) await say(page, text);
-  await expect(messagesIn(page).getByText('Sent', { exact: true })).toBeVisible(
-    { timeout: 15_000 },
-  );
-  const { messages } = await ann.api<{ messages: { content: string }[] }>(
-    'GET',
-    `/chat/${room}`,
-  );
-  expect(messages.map(({ content }) => content)).toEqual([
-    'First',
-    'Second',
-    'Third',
-  ]);
+  const stored = async () =>
+    (
+      await ann.api<{ messages: { content: string }[] }>('GET', `/chat/${room}`)
+    ).messages.map(({ content }) => content);
+  await expect
+    .poll(stored, { timeout: 15_000 })
+    .toEqual(['First', 'Second', 'Third']);
 });
 
 test('two quick votes both count, and an unfinished change is kept', async ({

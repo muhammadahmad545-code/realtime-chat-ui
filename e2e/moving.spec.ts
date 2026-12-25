@@ -323,7 +323,7 @@ test('you can write again as soon as a mute is over', async ({ page }) => {
 test('a person in the search can be pressed anywhere', async ({ page }) => {
   const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
   await openAs(page, ann);
-  await page.getByRole('button', { name: 'New chat' }).click();
+  await page.getByRole('button', { name: 'New chat' }).first().click();
   await page.getByRole('searchbox').fill(bob.username);
   const row = (await page
     .getByRole('list', { name: 'People found' })
