@@ -20,7 +20,7 @@ export const notifyText = (notify: Notify, quietUntil: string | null) =>
       ? `Muted until ${untilTime(quietUntil)}`
       : 'Muted'
     : notify === 'mentions'
-      ? 'Only mentions and answers'
+      ? 'Only mentions and replies'
       : 'Every message';
 
 /** Mutes a chat for a time or for good. In a group, mentions can still come through. */
@@ -50,7 +50,7 @@ export default function MuteDialog({
           className="button mb-4 w-full"
           onClick={() => choose('all', `${title} is not muted any more`)}
         >
-          <Bell size={18} aria-hidden="true" /> Tell me about every message
+          <Bell size={18} aria-hidden="true" /> Notify me about every message
         </button>
       )}
       {!room.person && notify !== 'mentions' && (
@@ -60,7 +60,7 @@ export default function MuteDialog({
             choose('mentions', `${title} only tells you about mentions`)
           }
         >
-          Only mentions and answers
+          Only mentions and replies
         </button>
       )}
       <h3 className="mb-2 font-semibold">Mute for</h3>

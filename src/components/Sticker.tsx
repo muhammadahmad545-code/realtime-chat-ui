@@ -15,7 +15,7 @@ export default function Sticker({
   if (broken) {
     return (
       <span className="text-soft grid place-items-center p-4 text-sm italic">
-        This sticker is not there any more
+        This sticker is no longer available
       </span>
     );
   }

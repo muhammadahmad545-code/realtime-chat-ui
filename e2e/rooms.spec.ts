@@ -60,7 +60,7 @@ test('a private room is hidden until you are invited', async ({ browser }) => {
   ).toBeVisible();
   await bob.page.goto(`/chat/${room}`);
   await expect(
-    bob.page.getByRole('heading', { name: /^There is no such group/ }),
+    bob.page.getByRole('heading', { name: /^Group not found/ }),
   ).toBeVisible();
 
   await enter(ann.page, room);
@@ -171,9 +171,7 @@ test('the owner picks admins, mutes, removes and bans', async ({ browser }) => {
     .getByRole('button', { name: 'Ban' })
     .click();
   await expect(cat.page).toHaveURL('/');
-  await expect(cat.page.getByRole('status').last()).toContainText(
-    'removed for good',
-  );
+  await expect(cat.page.getByRole('status').last()).toContainText('banned');
   await expect(roomLink(cat.page, room)).toHaveCount(0);
   await cat.page.goto(`/chat/${room}`);
   await joinButton(cat.page).click();
@@ -206,7 +204,9 @@ test('a reported message reaches the people who run the room', async ({
   await menu.getByRole('button', { name: 'Report' }).click();
   await bob.page.getByLabel('What is wrong with it?').fill('Advertising');
   await bob.page.getByRole('button', { name: 'Send report' }).click();
-  await expect(bob.page.getByRole('status').last()).toContainText('Reported');
+  await expect(bob.page.getByRole('status').last()).toContainText(
+    'Your report was sent',
+  );
 
   await ann.page.getByRole('link', { name: /Activity/ }).click();
   await expect(ann.page.getByRole('main')).toContainText('reported a message');

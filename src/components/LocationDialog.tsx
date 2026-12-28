@@ -42,8 +42,8 @@ export default function LocationDialog({
   return (
     <Dialog title="Send your location" onClose={onClose}>
       <p>
-        {direct ? title : `Everyone in ${title}`} gets to see where you are at
-        this moment. It is sent once and does not follow you around.
+        {direct ? title : `Everyone in ${title}`} can see where you are right
+        now. It does not change when you move.
       </p>
       {error && (
         <p role="alert" className="text-danger mt-4">
@@ -56,7 +56,7 @@ export default function LocationDialog({
         onClick={() => void send()}
       >
         <MapPin size={18} aria-hidden="true" />
-        {busy ? 'Finding out where you are…' : 'Send where I am now'}
+        {busy ? 'Finding your location…' : 'Send my location'}
       </button>
     </Dialog>
   );

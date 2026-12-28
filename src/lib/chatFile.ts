@@ -30,9 +30,12 @@ function linesOf(message: Message, me: string): string[] {
           ...(event.place ? [`- ${event.place}`] : []),
         ]
       : []),
+    ...(bill
+      ? [bill.payer ? `- ${bill.payer.name} paid the bill` : '- Not paid yet']
+      : []),
     ...(bill?.shares ?? []).map(
       ({ user, amount, paid }) =>
-        `- ${user.name}: ${money(amount, bill!.currency)}${paid ? ', paid' : ''}`,
+        `- ${user.name}: ${money(amount, bill!.currency)}${paid ? ', paid' : ', not paid yet'}`,
     ),
     ...(location
       ? [`- https://www.google.com/maps?q=${location.lat},${location.lng}`]

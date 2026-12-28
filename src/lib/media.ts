@@ -1,4 +1,4 @@
-const CHANGE = 'You can change that next to the address of the page.';
+const CHANGE = 'You can allow it next to the web address at the top.';
 
 /** Opens the microphone or camera, and says in simple words why that did not work. */
 export async function openMedia(

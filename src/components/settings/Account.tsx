@@ -19,25 +19,25 @@ export default function Account() {
     <div className="divide-line divide-y">
       <Section
         title="Password"
-        text="Changing it signs out your other devices."
+        text="If you change it, your other devices are signed out."
       >
         <PasswordForm />
       </Section>
       <Section
         title="Two-step sign-in"
-        text="Asks for a code from your phone as well. A stolen password is then not enough."
+        text="When you sign in, you also enter a code from your phone. Then nobody can get in with only your password."
       >
         <TwoStep />
       </Section>
       <Section
         title="Recovery code"
-        text="It gets you back in if you forget your password."
+        text="Use it to set a new password if you forget the old one."
       >
         <NewRecoveryCode />
       </Section>
       <Section
         title="Where you are signed in"
-        text="Sign out anything you do not know."
+        text="If you see a device you do not know, sign it out."
       >
         <Sessions />
       </Section>
@@ -247,8 +247,8 @@ function DeleteAccount() {
     <>
       <p className="text-soft mb-4">
         Your profile and picture are deleted. Your messages stay in the groups
-        and conversations without your name. Groups you own go to their
-        longest-serving admin or member.
+        and conversations without your name. If you own a group, the admin or
+        member who has been there longest becomes the new owner.
       </p>
       <button
         className="button-quiet text-danger"

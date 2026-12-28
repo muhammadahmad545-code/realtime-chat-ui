@@ -46,8 +46,7 @@ export default function InvitePage() {
               This invitation does not work
             </h1>
             <p role="alert" className="text-soft mt-2">
-              The link may have been replaced by a new one. Ask the person who
-              sent it for another.
+              The link may be old. Ask the person who sent it for a new one.
             </p>
             <Link to="/discover" className="button mt-6">
               Find public groups

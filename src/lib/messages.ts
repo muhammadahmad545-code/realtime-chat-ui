@@ -350,9 +350,7 @@ export function preview(
   if (message.bill) return `Bill: ${text}`;
   if (message.game) return GAMES[message.game.kind].name;
   if (message.once) {
-    return text
-      ? `Picture to look at once: ${text}`
-      : 'Picture to look at once';
+    return text ? `One-time picture: ${text}` : 'One-time picture';
   }
   return message.poll ? `Poll: ${text}` : text || 'Picture';
 }

@@ -37,7 +37,7 @@ export function gameState(game: Game, me: string, other?: string): string {
   }
   if (end) {
     if (!winner) return 'This game was stopped';
-    if (winner === me) return 'You won, the other gave up';
+    if (winner === me) return 'You won. The other player gave up';
     const loser = players.find((one) => one.username !== winner);
     return loser?.username === me
       ? 'You gave up'
@@ -45,11 +45,11 @@ export function gameState(game: Game, me: string, other?: string): string {
   }
   if (!guest) {
     if (host!.username !== me) {
-      return `Make the first move to play against ${host!.name}`;
+      return `Make a move to play with ${host!.name}`;
     }
     return other
-      ? `${other} makes the first move`
-      : 'Whoever makes the first move plays against you';
+      ? `${other} plays first`
+      : 'Waiting for someone to play with you';
   }
   const next = players[turn as Side]!;
   return next.username === me ? 'Your turn' : `${next.name}’s turn`;

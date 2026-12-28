@@ -41,7 +41,7 @@ test('write to someone from a room, without a room', async ({ browser }) => {
   await expect(
     ann.page.getByRole('heading', { name: bob.username }).first(),
   ).toBeVisible();
-  await expect(ann.page.getByText('Only the two of you')).toBeVisible();
+  await expect(ann.page.getByText('Only you two can see')).toBeVisible();
   // Nothing shows for Bob before there is a message.
   await expect(
     bob.page.getByRole('link', { name: /^Chats/ }),

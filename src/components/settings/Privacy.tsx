@@ -11,12 +11,12 @@ const CHOICES: [keyof Choices, string, string][] = [
   [
     'showOnline',
     'Show when you are online',
-    'People you chat with see that you are here or typing, and when you were here last.',
+    'People you chat with can see when you are online or typing, and when you were last online.',
   ],
   [
     'showReading',
     'Show what you have read',
-    'People see “Seen” on their messages, and that you looked at their status.',
+    'People can see when you have read their messages and seen their status.',
   ],
 ];
 
@@ -45,8 +45,7 @@ export default function Privacy() {
         ))}
       </div>
       <p className="text-soft mt-5">
-        It is fair both ways: what you do not show, you do not see of others
-        either.
+        If you turn one of these off, you also cannot see it for other people.
       </p>
     </>
   );

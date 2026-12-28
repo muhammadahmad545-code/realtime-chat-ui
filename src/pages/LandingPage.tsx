@@ -37,13 +37,13 @@ const DETAILS: { Icon: LucideIcon; title: string; text: string }[] = [
   },
   {
     Icon: CheckCheck,
-    title: 'You know it arrived',
+    title: 'Know when it is read',
     text: 'See who is online, who is typing, and who has read your message.',
   },
   {
     Icon: RefreshCw,
-    title: 'A bad connection is fine',
-    text: 'Messages wait until you are back online and never arrive twice.',
+    title: 'Works on slow internet',
+    text: 'If you go offline, your message is sent when you are back online.',
   },
   {
     Icon: Paperclip,
@@ -52,8 +52,8 @@ const DETAILS: { Icon: LucideIcon; title: string; text: string }[] = [
   },
   {
     Icon: Gamepad2,
-    title: 'Play and share costs',
-    text: 'Games right in the chat, and bills divided between everyone.',
+    title: 'Play games and split bills',
+    text: 'Play games in a chat, and split a bill with your friends.',
   },
   {
     Icon: ShieldCheck,
@@ -116,7 +116,7 @@ export default function LandingPage() {
                 ))}
               </div>
               <h2 className="text-4xl font-bold sm:text-5xl">
-                Public groups to walk into
+                Public groups anyone can join
               </h2>
               <p className="text-soft mt-4 max-w-md text-lg">
                 Search what people are talking about and join with one click. If

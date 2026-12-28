@@ -94,7 +94,7 @@ test('the recovery code sets a new password once', async ({ page }) => {
     await page.goto('/login');
     await page.getByRole('link', { name: 'Forgot your password?' }).click();
     // The sign-in page has a username field too.
-    await expect(page.getByRole('heading')).toHaveText('Get back in');
+    await expect(page.getByRole('heading')).toHaveText('Reset your password');
     await page.getByLabel('Username').fill(ann.username);
     await page.getByLabel('Recovery code').fill(code);
     await page.getByLabel('New password').fill(NEW_PASSWORD);

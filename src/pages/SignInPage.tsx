@@ -42,7 +42,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   const check = () => {
     if (!username.trim() || !password)
       return 'Enter your username and password.';
-    if (code === '') return 'Enter the six digits from your app.';
+    if (code === '') return 'Enter the 6-digit code from your app.';
     if (!isNew) return '';
     if (!USERNAME.test(username.trim())) {
       return 'Username must be 3 to 20 characters: letters, numbers, dots, dashes or underscores.';
@@ -101,7 +101,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
           <strong className="block">{invited}</strong>
           {isNew
             ? 'Make a free account first. You need no email address.'
-            : 'Sign in first, and you get there right after.'}
+            : 'Sign in first. Then the page you wanted will open.'}
         </p>
       )}
       <form onSubmit={submit} noValidate className="space-y-5">
@@ -271,7 +271,7 @@ function FreeName({
           underscores. You cannot change it later.
         </p>
       ) : !known ? (
-        <p className="text-soft">Looking if @{username} is free…</p>
+        <p className="text-soft">Checking if @{username} is free…</p>
       ) : known.free ? (
         <p className="flex items-center gap-1.5 font-semibold">
           <CircleCheck size={16} aria-hidden="true" className="text-online" />@

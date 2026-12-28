@@ -92,19 +92,23 @@ export interface Game {
   /** The fields that won. */
   line: number[];
 }
-/** Something the sender paid for several people. What it was is the text of the message. */
+/** Something that several people share the cost of. What it was is the text of the message. */
 export interface Bill {
   /** In hundredths: 1250 is 12.50. */
   amount: number;
   currency: string;
+  /** Who paid all of it. Null when nobody has. */
+  payer: User | null;
   shares: { user: User; amount: number; paid: boolean }[];
 }
 export interface NewBill {
   amount: number;
   currency: string;
+  /** A username, or empty when nobody has paid yet. */
+  paidBy: string;
   people: string[];
 }
-/** What others get to know about you. */
+/** What other people can see about you. */
 export interface Privacy {
   showOnline: boolean;
   showReading: boolean;

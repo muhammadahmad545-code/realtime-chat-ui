@@ -38,13 +38,13 @@ export default function WelcomePage() {
         </h1>
         <p className="text-soft mt-3 mb-6">
           {state?.back
-            ? 'Your new password is set and all other devices are signed out. The old code is used up, so here is a new one.'
-            : 'Keep this recovery code somewhere safe. We never ask for your email address, so it is the only way back in if you forget your password.'}
+            ? 'Your new password is set and all other devices are signed out. Your old code no longer works, so here is a new one.'
+            : 'Keep this recovery code somewhere safe. We never ask for your email address, so this code is the only way to get into your account if you forget your password.'}
         </p>
         <RecoveryCode code={recoveryCode} username={session.user.username} />
         <p className="text-soft mt-4 text-sm">
           You only see it now. If it gets lost while you are signed in, you can
-          make a new one under You.
+          make a new one in Settings, under Account.
         </p>
         <label className="mt-4 flex cursor-pointer items-center gap-3 py-2">
           <input

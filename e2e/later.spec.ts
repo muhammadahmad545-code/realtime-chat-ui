@@ -50,12 +50,12 @@ test('a message is sent later, in a room', async ({ browser }) => {
   await expect(dialog).toHaveCount(0);
   await expect(box(ann.page)).toHaveValue('');
   const waiting = ann.page.getByRole('button', {
-    name: /^One message goes out tomorrow, 9:00/,
+    name: /^One message will be sent tomorrow, 9:00/,
   });
   await expect(waiting).toBeVisible();
 
   // Only the writer knows about it, on all their pages.
-  await expect(bob.page.getByText(/goes out/)).toHaveCount(0);
+  await expect(bob.page.getByText(/will be sent/)).toHaveCount(0);
   const second = await ann.context.newPage();
   await second.goto('/starred');
   const list = second.getByRole('list', { name: 'Messages for later' });
@@ -109,7 +109,7 @@ test('a message for later that cannot be sent says why', async ({
     sendAt: new Date(Date.now() + 1000).toISOString(),
   });
   const failed = ann.page.getByRole('button', {
-    name: 'A message for later was not sent',
+    name: 'A scheduled message was not sent',
   });
   await expect(failed).toBeVisible();
   await failed.click();

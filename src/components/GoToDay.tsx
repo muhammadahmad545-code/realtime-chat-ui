@@ -34,7 +34,7 @@ export default function GoToDay({
     // The hour makes it a day here, not in Greenwich.
     const date = new Date(`${day}T00:00`);
     if (Number.isNaN(date.getTime())) return setError('Choose a day.');
-    if (day > today) return setError('This day is still to come.');
+    if (day > today) return setError('This day is in the future.');
     onClose();
     onGo(date, begin);
   };

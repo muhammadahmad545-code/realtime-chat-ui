@@ -75,9 +75,9 @@ function Notifications() {
       </label>
       <p className="text-soft mt-2 text-sm">
         {always
-          ? 'They also come when Realtime Chat is closed, as long as your browser may run.'
+          ? 'You also get them when Realtime Chat is closed, if your browser is running.'
           : on && always === false
-            ? 'In this browser they only come while Realtime Chat is open in a tab, also when you are looking at something else.'
+            ? 'In this browser you only get them while Realtime Chat is open in a tab.'
             : 'You are told about new messages, also when you are looking at something else.'}
       </p>
       {problem && (
@@ -146,13 +146,13 @@ function Pause() {
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <p className="flex items-center gap-2">
             <BellOff size={18} aria-hidden="true" />
-            Quiet until {untilTime(pausedUntil)}
+            No notifications until {untilTime(pausedUntil)}
           </p>
           <button
             className="button-quiet px-3 text-sm"
-            onClick={() => pause(0, 'Notifications come again')}
+            onClick={() => pause(0, 'Notifications are on again')}
           >
-            End the pause
+            Turn on again
           </button>
         </div>
       ) : (
@@ -163,7 +163,8 @@ function Pause() {
         </div>
       )}
       <p className="text-soft mt-2 text-sm">
-        Your own reminders still come. New messages show in your list as usual.
+        You still get your own reminders. New messages still show in your chat
+        list.
       </p>
     </div>
   );

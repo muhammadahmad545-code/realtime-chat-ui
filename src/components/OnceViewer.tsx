@@ -38,7 +38,8 @@ export default function OnceViewer({
       <div className="flex h-full flex-col">
         <p className="p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pr-16 text-sm">
           <span className="block truncate font-semibold">{name}</span>
-          You see this once. When you close it, it is gone.
+          You can see this picture only one time. When you close it, it is
+          deleted.
         </p>
         <div className="grid min-h-0 flex-1 place-items-center p-2">
           {url ? (

@@ -49,9 +49,9 @@ export default function StatusPage() {
           </button>
         </section>
         {others.length > 0 ? (
-          <section aria-label="From people you write with">
+          <section aria-label="From people you chat with">
             <h2 className="mb-3 text-xl font-bold">
-              From people you write with
+              From people you chat with
             </h2>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
               {others.map((one) => (
@@ -65,9 +65,12 @@ export default function StatusPage() {
             </ul>
           </section>
         ) : (
-          <Empty Icon={CircleDashed} title="Nothing from others right now">
-            When someone who wrote to you shares a status, you find it here for
-            24 hours.
+          <Empty
+            Icon={CircleDashed}
+            title="No statuses from other people right now"
+          >
+            When someone you chat with adds a status, you can see it here for 24
+            hours.
           </Empty>
         )}
         {adding && <StatusDialog onClose={() => setAdding(false)} />}

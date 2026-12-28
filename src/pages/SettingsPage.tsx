@@ -52,7 +52,7 @@ const PARTS: Record<string, [string, string, ReactNode]> = {
   ],
   privacy: [
     'Privacy',
-    'What others get to know about you.',
+    'What other people can see about you.',
     <Privacy key="" />,
   ],
   account: ['Account', '', <Account key="" />],
@@ -178,7 +178,7 @@ function Menu() {
             '/bills',
             ReceiptText,
             'Bills',
-            'What you owe, and what others owe you',
+            'What you have to pay, and what others have to pay you',
           )}
           {page(
             '/starred',
@@ -198,7 +198,7 @@ function Menu() {
             '/settings/privacy',
             Eye,
             'Privacy',
-            'Last seen, online, and what you have read',
+            'Who can see your last seen, online and “Seen”',
           )}
           {page(
             '/settings/blocked',
@@ -214,8 +214,11 @@ function Menu() {
           )}
         </ul>
         <ul aria-label="On this device" className="card-list mt-4">
-          {button(Keyboard, 'Keyboard', 'All keys. Also with Ctrl and /', () =>
-            setShowing('keys'),
+          {button(
+            Keyboard,
+            'Keyboard shortcuts',
+            'See all shortcuts. You can also press Ctrl and /',
+            () => setShowing('keys'),
           )}
           {/* Only where the browser can do it, and not in the installed app itself. */}
           {!isInstalled() &&
@@ -230,7 +233,7 @@ function Menu() {
         </ul>
       </Page>
       {showing === 'keys' && (
-        <Dialog title="Keyboard" onClose={() => setShowing(null)}>
+        <Dialog title="Keyboard shortcuts" onClose={() => setShowing(null)}>
           <Shortcuts />
         </Dialog>
       )}

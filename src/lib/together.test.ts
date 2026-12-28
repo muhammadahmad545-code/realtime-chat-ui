@@ -53,8 +53,8 @@ describe('games', () => {
     expect(gameState(stopped, 'ann')).toBe('You gave up');
     expect(gameState(stopped, 'cat')).toBe('Ann gave up');
     const asked = game({ players: [ann], turn: 1 });
-    expect(gameState(asked, 'ann')).toContain('Whoever');
-    expect(gameState(asked, 'ann', 'Bob')).toBe('Bob makes the first move');
+    expect(gameState(asked, 'ann')).toContain('Waiting');
+    expect(gameState(asked, 'ann', 'Bob')).toBe('Bob plays first');
   });
 });
 
@@ -109,6 +109,7 @@ it('writes a chat as text', () => {
         bill: {
           amount: 1000,
           currency: 'USD',
+          payer: ann,
           shares: [
             { user: ann, amount: 500, paid: true },
             { user: bob, amount: 500, paid: false },
@@ -125,5 +126,7 @@ it('writes a chat as text', () => {
   expect(text).toMatch(/Ann: Hello\r\nyou: two\r\n/);
   expect(text).not.toContain('gone');
   expect(text).toContain('My flat');
-  expect(text).toMatch(/Ann: Bill: Pizza\r\n {4}- Ann: \$5, paid\r\n/);
+  expect(text).toMatch(
+    /Ann: Bill: Pizza\r\n {4}- Ann paid the bill\r\n {4}- Ann: \$5, paid\r\n {4}- Bob: \$5, not paid yet/,
+  );
 });

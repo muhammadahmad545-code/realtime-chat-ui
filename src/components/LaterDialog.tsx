@@ -77,7 +77,10 @@ export default function LaterDialog({
           />
           {note && <p className="text-soft mt-1.5 text-sm">{note}</p>}
         </div>
-        <TimeChoice choice={choice} hint="You do not need to be online then." />
+        <TimeChoice
+          choice={choice}
+          hint="It will be sent even if you are offline."
+        />
         {error && (
           <p role="alert" className="text-danger">
             {error}

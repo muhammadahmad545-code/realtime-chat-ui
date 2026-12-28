@@ -36,7 +36,7 @@ export default function ReportDialog({
           method: 'POST',
           body: { reason },
         }),
-      'Reported to the people who run this group',
+      'Your report was sent to the group admins',
     );
     if (sent) onClose();
     else setBusy(false);

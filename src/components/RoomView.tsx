@@ -372,7 +372,7 @@ export default function RoomView({ name }: { name: string }) {
       if (!first) return toast('Nothing is written here yet');
       if (!begin && dayName(first.createdAt) !== dayName(start)) {
         toast(
-          `Nothing was written that day. This is from ${inSentence(first.createdAt)}.`,
+          `There are no messages from that day. This is from ${inSentence(first.createdAt)}.`,
         );
       }
       await jump(first._id);
@@ -387,10 +387,7 @@ export default function RoomView({ name }: { name: string }) {
     // Another jump, or the way back to the newest, has taken over.
     if (result === 'shown' || result === 'late') return;
     setTarget('');
-    toast(
-      result === 'gone' ? 'This message is not there any more' : NOT_LOADED,
-      true,
-    );
+    toast(result === 'gone' ? 'This message was deleted' : NOT_LOADED, true);
   };
 
   /** The server answers with the new version of the message. */
@@ -597,10 +594,10 @@ export default function RoomView({ name }: { name: string }) {
   const notes = !!known && isOwnNotes(known, me.username);
   const canCall = !!room && canCallIn(room, me.username);
   const saveAll = () => {
-    toast('Collecting the messages…');
+    toast('Saving the chat…');
     return attempt(
       () => saveChat(call, name, title, me.username),
-      'The chat is in your downloads',
+      'The chat is saved in your downloads',
     );
   };
   const startCall = (video: boolean) => {
@@ -814,10 +811,10 @@ export default function RoomView({ name }: { name: string }) {
                       {notes
                         ? 'A place for your notes, links and lists. Nobody else can see it.'
                         : direct
-                          ? 'Only the two of you are in this conversation.'
+                          ? 'Only you two can see this chat.'
                           : messages.length || waiting.length
-                            ? 'This is where the conversation began.'
-                            : 'Nobody has written here yet. Say the first thing.'}
+                            ? 'This is the start of your chat.'
+                            : 'There are no messages yet. Write the first one.'}
                     </p>
                   </div>
                 )}
@@ -1248,7 +1245,7 @@ function NoRoom({
     return (
       <div className="m-auto flex h-full max-w-md flex-col items-start justify-center p-6">
         <h2 className="text-3xl font-bold">
-          {missing ? 'There is no such conversation' : 'This did not work'}
+          {missing ? 'Chat not found' : 'This did not work'}
         </h2>
         <p className="text-soft mt-2" role="alert">
           {missing
@@ -1265,13 +1262,11 @@ function NoRoom({
     <div className="m-auto flex h-full max-w-md flex-col items-start justify-center p-6">
       <RoomTile room={{ name, icon: '' }} size={64} />
       <h2 className="mt-4 text-3xl font-bold">
-        {missing
-          ? 'There is no such group for you to open'
-          : title || 'You are not in this group'}
+        {missing ? 'Group not found' : title || 'You are not in this group'}
       </h2>
       <p className="text-soft mt-2" role="alert">
         {missing
-          ? 'It was deleted, or it is private. To get into a private group, ask someone who runs it for an invitation.'
+          ? 'It was deleted, or it is private. To join a private group, ask an admin for an invitation.'
           : refused
             ? sentence(refused)
             : 'Join the group to read and write here.'}

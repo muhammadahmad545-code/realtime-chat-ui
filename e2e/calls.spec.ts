@@ -98,12 +98,12 @@ test('a video call with everything in it', async ({ browser }) => {
   );
   await press(ann.page, 'Turn camera on').click();
   await moves(bob.page, ann.username);
-  await press(ann.page, 'Show your screen').click();
+  await press(ann.page, 'Share your screen').click();
   await moves(bob.page, `Screen of ${ann.username}`);
   await expect(
     ann.page.getByText(`${bob.username} sees your screen`),
   ).toBeVisible();
-  await press(ann.page, 'Stop showing your screen').click();
+  await press(ann.page, 'Stop sharing your screen').click();
   await moves(bob.page, ann.username);
 
   // The call goes on while she looks at other pages.

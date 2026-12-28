@@ -21,7 +21,7 @@ export default function ContactDialog({
     <Dialog title="Send a contact" onClose={onClose}>
       <div className="min-h-96">
         <PeopleSearch
-          label={`Who should ${title} get to know?`}
+          label={`Whose contact do you want to send to ${title}?`}
           autoFocus
           suggested={known?.filter(({ username }) => username !== except)}
         >

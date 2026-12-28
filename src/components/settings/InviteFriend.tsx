@@ -26,8 +26,8 @@ export default function InviteFriend() {
       <div className="mt-8">
         <QrCode text={link} label="QR code of your link" />
         <p className="text-soft mt-3 text-center">
-          Next to each other? Let them point the camera of their phone at this
-          code.
+          Is your friend with you? Ask them to scan this code with their phone
+          camera.
         </p>
       </div>
     </div>

@@ -262,7 +262,7 @@ export function useSafeClose(typed: boolean, onClose: () => void) {
       !typed ||
       (await confirm({
         title: 'Close without finishing?',
-        text: 'What you typed here is not kept.',
+        text: 'What you typed will be lost.',
         action: 'Close anyway',
         cancel: 'Keep writing',
         danger: true,

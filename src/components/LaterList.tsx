@@ -114,7 +114,7 @@ export default function LaterList({
                   method: 'PATCH',
                   body: { content, sendAt },
                 }),
-              `Goes out ${inSentence(sendAt)}`,
+              `Will be sent ${inSentence(sendAt)}`,
             )
           }
         />

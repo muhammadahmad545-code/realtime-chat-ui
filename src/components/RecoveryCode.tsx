@@ -10,7 +10,7 @@ export default function RecoveryCode({
 }) {
   const copy = useCopy();
   const download = () => {
-    const text = `Realtime Chat\nUsername: ${username}\nRecovery code: ${code}\n\nWith this code you can choose a new password if you forget the old one. It works once.\n`;
+    const text = `Realtime Chat\nUsername: ${username}\nRecovery code: ${code}\n\nWith this code you can choose a new password if you forget the old one. You can use it only one time.\n`;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     link.download = 'realtime-chat-recovery-code.txt';

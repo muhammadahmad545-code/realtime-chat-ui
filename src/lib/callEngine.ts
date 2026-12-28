@@ -88,7 +88,7 @@ const LOST_MS = 30_000;
 const GOODBYE_MS = 2200;
 const NOTHING: Sending = { mic: false, camera: false, screen: false };
 const NO_WAY =
-  'You two could not be connected. One of your networks does not allow such calls. Try another one, such as mobile data.';
+  'The call could not connect. One of you is on a network that blocks calls. Try another network, such as mobile data.';
 
 const lens = (front: boolean): MediaTrackConstraints => ({
   facingMode: front ? 'user' : 'environment',

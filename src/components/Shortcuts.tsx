@@ -5,10 +5,10 @@ const KEYS: [string, string[][]][] = [
     'Anywhere',
     [
       ['Search all your chats', CTRL, 'K'],
-      ['Next chat on the list', ALT, '↓'],
-      ['Chat before it', ALT, '↑'],
+      ['Next chat', ALT, '↓'],
+      ['Previous chat', ALT, '↑'],
       ['Close what is open', 'Esc'],
-      ['Take back, while “Undo” shows', CTRL, 'Z'],
+      ['Undo, while “Undo” is on the screen', CTRL, 'Z'],
       ['Show this list', CTRL, '/'],
     ],
   ],
@@ -26,7 +26,7 @@ const KEYS: [string, string[][]][] = [
     'Looking at a picture',
     [
       ['Next picture', '→'],
-      ['Picture before', '←'],
+      ['Previous picture', '←'],
     ],
   ],
 ];

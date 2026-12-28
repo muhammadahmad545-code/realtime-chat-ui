@@ -142,13 +142,13 @@ test('go to a day of a long conversation', async ({ page }) => {
   await dialog.getByLabel('Another day').fill('2020-05-01');
   await dialog.getByRole('button', { name: 'Show this day' }).click();
   await expect(page.getByRole('status').last()).toContainText(
-    'Nothing was written that day',
+    'There are no messages from that day',
   );
   await open();
   const ahead = `${new Date().getFullYear() + 1}-05-01`;
   await dialog.getByLabel('Another day').fill(ahead);
   await dialog.getByRole('button', { name: 'Show this day' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('still to come');
+  await expect(dialog.getByRole('alert')).toContainText('in the future');
 });
 
 test('take back what you did by accident', async ({ browser }) => {
@@ -166,7 +166,7 @@ test('take back what you did by accident', async ({ browser }) => {
   await undo.click();
   await expect(roomLink(page, room)).toBeVisible();
   // It is at the top again, as before.
-  await expect(list.getByLabel('Kept at the top')).toBeVisible();
+  await expect(list.getByLabel('At the top')).toBeVisible();
 
   // With the keyboard, from wherever you are. In a text field it is for the text.
   const press = () => page.keyboard.press('ControlOrMeta+z');
@@ -254,7 +254,7 @@ test('a pause shows while the page is still loading', async ({ page }) => {
   await openAs(page, await account('ann'), '/settings/notifications');
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'For one hour' }).click();
-  const quiet = page.getByText(/^Quiet until/);
+  const quiet = page.getByText(/^No notifications until/);
   await expect(quiet).toBeVisible();
   await page.waitForTimeout(2000);
   await expect(quiet).toBeVisible();
@@ -370,7 +370,7 @@ test('a file above the window shows where it goes', async ({ browser }) => {
         new DragEvent(type, { bubbles: true, dataTransfer: data }),
       );
     }, type);
-  const place = page.getByText('Let go to add it to your message');
+  const place = page.getByText('Drop it here to add it to your message');
   await drag('dragenter');
   await expect(place).toBeVisible();
   await drag('dragleave');

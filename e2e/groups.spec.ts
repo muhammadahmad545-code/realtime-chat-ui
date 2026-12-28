@@ -223,7 +223,9 @@ test('stickers: ours, your own, and one you got', async ({ browser }) => {
   await stickers(bob.page);
   await bob.page.getByRole('button', { name: 'Remove some' }).click();
   await bob.page.getByRole('button', { name: 'Remove your sticker 1' }).click();
-  await expect(bob.page.getByText('Make one from a picture')).toBeVisible();
+  await expect(
+    bob.page.getByText('Make your own from a picture'),
+  ).toBeVisible();
   // The one in the chat stays.
   await expect(got.locator('img')).toHaveJSProperty('complete', true);
 });

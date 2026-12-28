@@ -42,8 +42,8 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
 - **Events**: plan a dinner or a match with a time, a length and a place. Everyone says if they come, the next event is on top of the chat, and all your events are on one page. One click opens Google Calendar with everything filled in, a file does the same for other calendars, and the place is a button that opens the map or the call. Those who come are reminded half an hour before.
 - **Games**: play tic-tac-toe or four in a row right in the chat. In a group, whoever makes the first move plays against you and the others watch. You are told when it is your turn.
-- **Split a bill**: write what you paid and who shares it, and the app divides it. Everyone ticks off their part, and one page shows what you owe and what others owe you. It only keeps count: no money goes through the app. Where messages disappear, a bill stays until everyone has paid.
-- **Pictures to look at once**: in a direct message, a picture can be opened one time and is then deleted.
+- **Split a bill**: write the amount, who paid it (you, someone else or nobody yet) and who shares it, and the app divides it. Everyone ticks off their part, and one page shows what you have to pay and what others have to pay you. It only keeps count: no money goes through the app. Where messages disappear, a bill stays until everyone has paid.
+- **One-time pictures**: in a direct message, the other person can see the picture only one time. Then it is deleted.
 - **Reminders**: be told about a message again in an hour, tomorrow or at any time.
 - **Pictures and drawings**: send up to ten pictures at once, draw on them or on empty paper, and look through all pictures of a chat on the whole screen.
 - **Forward and star**: send a copy of a message to other chats, or star it to find it again on your private list.
@@ -82,7 +82,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - A call goes straight from one browser to the other, and some mobile and office networks do not allow that. Then the app says so. A relay (TURN server) solves it and can be set on the server, but it costs money to run.
 - A location is one moment, not a live position, and has a button to a map instead of a picture of one, because maps in an app cost money too.
 - Disappearing messages do not stop anyone from making a screenshot or a copy first.
-- A picture to look at once can still be photographed or saved with a screenshot.
+- A one-time picture can still be photographed or saved with a screenshot.
 - No previews of links, because fetching any address a user types is a security risk for the server.
 - On an iPhone, notifications only work after you add the website to the home screen. That is a rule of Apple.
 

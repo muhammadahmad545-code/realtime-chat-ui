@@ -592,7 +592,7 @@ function RoomLink({
             <Pin
               size={13}
               className="text-soft shrink-0"
-              aria-label="Kept at the top"
+              aria-label="At the top"
             />
           )}
           {room.notify === 'off' && (

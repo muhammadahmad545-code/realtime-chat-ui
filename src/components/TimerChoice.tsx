@@ -21,7 +21,7 @@ export default function TimerChoice({ room }: { room: RoomDetails }) {
         call(`/rooms/${room.name}/timer`, { method: 'PUT', body: { hours } }),
       hours
         ? `New messages disappear after ${KEEP_TIMES[hours]}`
-        : 'New messages stay for good',
+        : 'New messages are kept',
     );
     if (saved) setChoice(null);
     setBusy(false);
@@ -57,8 +57,8 @@ export default function TimerChoice({ room }: { room: RoomDetails }) {
         </button>
       )}
       <p className="text-soft mt-1.5 text-sm">
-        They are deleted for everyone, with their pictures and recordings. What
-        was written before stays.
+        After this time, new messages, pictures and recordings are deleted for
+        everyone. Older messages stay.
       </p>
     </section>
   );

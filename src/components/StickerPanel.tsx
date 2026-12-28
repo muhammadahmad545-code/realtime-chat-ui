@@ -50,8 +50,8 @@ export default function StickerPanel({
       {error && <Problem text={error} onRetry={reload} />}
       {data?.length === 0 && (
         <p className="text-soft mb-2 text-sm">
-          Make one from a picture or drawing, or press a sticker you got to keep
-          it here.
+          Make your own from a picture or a drawing. To save a sticker that
+          someone sent you, press it.
         </p>
       )}
       <ul aria-label="Your stickers" className="grid grid-cols-4 gap-1">

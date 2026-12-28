@@ -227,7 +227,9 @@ function CallWindow({ call }: { call: CallView }) {
           <button
             className="grid size-11 shrink-0 place-items-center rounded-full bg-white/12 backdrop-blur-md transition-colors hover:bg-white/22"
             aria-label={over ? 'Close' : 'Make the call small'}
-            data-tip={over ? 'Close' : 'Back to your chats, the call goes on'}
+            data-tip={
+              over ? 'Close' : 'Go back to your chats. The call continues.'
+            }
             onClick={() => setOpen(false)}
           >
             <ChevronDown size={22} />
@@ -262,8 +264,8 @@ function CallWindow({ call }: { call: CallView }) {
               </p>
               {phase === 'calling' && call.id && call.online === false && (
                 <p className="mt-2 max-w-sm text-sm text-white/70">
-                  They do not have the chat open. They only hear it if
-                  notifications are on.
+                  They are not in the app right now. They will hear the call
+                  only if their notifications are on.
                 </p>
               )}
             </div>
@@ -308,7 +310,7 @@ function CallWindow({ call }: { call: CallView }) {
                   Icon={me.screen ? MonitorOff : MonitorUp}
                   look={me.screen ? 'on' : 'plain'}
                   label={
-                    me.screen ? 'Stop showing your screen' : 'Show your screen'
+                    me.screen ? 'Stop sharing your screen' : 'Share your screen'
                   }
                   onClick={engine.toggleScreen}
                 />

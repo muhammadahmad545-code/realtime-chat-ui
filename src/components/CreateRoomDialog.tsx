@@ -144,7 +144,10 @@ export default function CreateRoomDialog({
       {/* Not inside the form: Enter in the search must not make the group. */}
       <div className="mt-5">
         {people.length > 0 && (
-          <ul aria-label="To be invited" className="mb-3 flex flex-wrap gap-2">
+          <ul
+            aria-label="People you will invite"
+            className="mb-3 flex flex-wrap gap-2"
+          >
             {people.map((user) => (
               <li key={user.username}>
                 <button

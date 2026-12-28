@@ -7,6 +7,7 @@ import {
   toHundredths,
   usualCurrency,
 } from '../lib/money';
+import { listNames } from '../lib/messages';
 import type { NewBill, User } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Avatar from './Avatar';
@@ -16,7 +17,7 @@ const MAX_PEOPLE = 50;
 /** In a bigger group most people were not there. */
 const ALL_UP_TO = 8;
 
-/** Divides something you paid. */
+/** Divides a cost between people. */
 export default function BillDialog({
   people,
   me,
@@ -42,6 +43,8 @@ export default function BillDialog({
           .filter((name) => people.length <= ALL_UP_TO || name === me),
       ),
   );
+  /** A username, or empty when nobody has. */
+  const [paidBy, setPaidBy] = useState(me);
   const [error, setError] = useState('');
   const close = useSafeClose(!!what || !!text, onClose);
 
@@ -51,22 +54,29 @@ export default function BillDialog({
   const chosen = listed.filter(({ username }) => shared.has(username));
   const amount = toHundredths(text);
   const [each] = amount && chosen.length ? sharesOf(amount, chosen.length) : [];
+  const payer = people.find(({ username }) => username === paidBy);
+  const others = chosen.filter(({ username }) => username !== paidBy);
+  const part = each && (
+    <strong className="text-ink">{money(each, currency)}</strong>
+  );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!what.trim()) return setError('Write what it was for.');
-    if (!amount) return setError('Write how much it was, such as 1250.50.');
-    if (!chosen.some(({ username }) => username !== me)) {
-      return setError('Choose who shares it with you.');
+    if (!what.trim()) return setError('Write what the bill is for.');
+    if (!amount) return setError('Write the total amount, such as 1250.50.');
+    if (paidBy ? !others.length : chosen.length < 2) {
+      return setError('Choose who else shares the cost.');
     }
     if (chosen.length > MAX_PEOPLE) {
       return setError(`Up to ${MAX_PEOPLE} people can share a bill.`);
     }
-    if (amount < chosen.length) return setError('This is too little to share.');
+    if (amount < chosen.length)
+      return setError('The amount is too small to divide.');
     rememberCurrency(currency);
     onCreate(what.trim(), {
       amount,
       currency,
+      paidBy,
       people: chosen.map(({ username }) => username),
     });
     onClose();
@@ -77,7 +87,7 @@ export default function BillDialog({
       <form onSubmit={submit} noValidate className="space-y-5">
         <div>
           <label className="label" htmlFor={`${id}-what`}>
-            What did you pay for?
+            What is the bill for?
           </label>
           <input
             id={`${id}-what`}
@@ -94,7 +104,7 @@ export default function BillDialog({
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
             <label className="label" htmlFor={`${id}-amount`}>
-              How much in all?
+              Total amount
             </label>
             <input
               id={`${id}-amount`}
@@ -122,8 +132,26 @@ export default function BillDialog({
             </select>
           </div>
         </div>
+        <div>
+          <label className="label" htmlFor={`${id}-payer`}>
+            Who paid the bill?
+          </label>
+          <select
+            id={`${id}-payer`}
+            className="field"
+            value={paidBy}
+            onChange={(event) => setPaidBy(event.target.value)}
+          >
+            {listed.map(({ username, name }) => (
+              <option key={username} value={username}>
+                {username === me ? 'I paid' : `${name} paid`}
+              </option>
+            ))}
+            <option value="">Nobody has paid yet</option>
+          </select>
+        </div>
         <fieldset>
-          <legend className="label">Who shares it?</legend>
+          <legend className="label">Who shares the cost?</legend>
           <ul className="max-h-60 overflow-y-auto">
             {listed.map((user) => (
               <li key={user.username}>
@@ -151,19 +179,25 @@ export default function BillDialog({
           </ul>
         </fieldset>
         <p role="status" className="text-soft text-sm">
-          {each ? (
-            <>
-              Each pays{' '}
-              <strong className="text-ink tabular-nums">
-                {money(each, currency)}
-              </strong>
-              .{' '}
-            </>
-          ) : (
-            ''
-          )}
-          The app only keeps count. You give the money back to each other
-          yourselves.
+          {part &&
+            others.length > 0 &&
+            (!payer ? (
+              <>Each person has to pay {part}. </>
+            ) : (
+              <>
+                {listNames(
+                  others.map(({ username, name }) =>
+                    username === me ? 'You' : name,
+                  ),
+                )}{' '}
+                {others.length > 1 || others[0]!.username === me
+                  ? 'have'
+                  : 'has'}{' '}
+                to give {payer.username === me ? 'you' : payer.name} {part}
+                {others.length > 1 && ' each'}.{' '}
+              </>
+            ))}
+          The app does not send money. It only shows who has paid.
         </p>
         {error && (
           <p role="alert" className="text-danger">

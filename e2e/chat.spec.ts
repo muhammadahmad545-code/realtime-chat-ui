@@ -25,7 +25,7 @@ test('two people talk live, with typing, seen and who is online', async ({
   ]);
   const room = await makeRoom(ann, [bob]);
   await enter(ann.page, room);
-  await expect(ann.page.getByText('Nobody has written here yet')).toBeVisible();
+  await expect(ann.page.getByText('There are no messages yet')).toBeVisible();
   await say(ann.page, 'Hello <b>there</b>');
   const messages = messagesIn(ann.page);
   await expect(messages.getByText('Hello <b>there</b>')).toBeVisible();

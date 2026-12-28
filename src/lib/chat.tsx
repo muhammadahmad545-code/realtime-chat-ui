@@ -140,11 +140,11 @@ const TRY_AGAIN_MS = 5000;
 const RECONNECT_MS = 5000;
 /** Time for another tab, where the message is on screen, to say that it was read. */
 const NOTIFY_AFTER_MS = 700;
-const WAITING = 'It goes out by itself when you are back online.';
+const WAITING = 'It will be sent when you are back online.';
 const REMOVED: Record<RemovedReason, string> = {
   left: '',
   removed: 'You were removed from',
-  banned: 'You were removed for good from',
+  banned: 'You were banned from',
   deleted: 'The owner deleted',
 };
 
@@ -449,7 +449,7 @@ export function ChatProvider({
     });
     socket.on('later', ({ problem }: { problem?: string }) => {
       loadLater();
-      if (problem) toast(`A message for later was not sent. ${problem}`, true);
+      if (problem) toast(`A scheduled message was not sent. ${problem}`, true);
     });
     socket.on('reminders', loadReminders);
     socket.on('statuses', () => void loadStatuses());
@@ -757,6 +757,7 @@ export function ChatProvider({
             billAmount: bill.amount,
             billCurrency: bill.currency,
             billPeople: bill.people,
+            billPaidBy: bill.paidBy,
           }),
           statusId: about?._id,
           ...(poll && {

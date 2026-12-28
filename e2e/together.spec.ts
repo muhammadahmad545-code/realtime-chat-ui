@@ -85,9 +85,9 @@ test('where you are, and someone to get to know', async ({ browser }) => {
   ]);
   await add(ann.page, 'Location');
   await expect(ann.page.getByRole('dialog')).toContainText(
-    'does not follow you around',
+    'does not change when you move',
   );
-  await press(ann.page, 'Send where I am now').click();
+  await press(ann.page, 'Send my location').click();
   await expect(roomLink(bob.page, ann.username)).toContainText('Location');
   await roomLink(bob.page, ann.username).click();
   const place = messageWith(bob.page, '31.5204° north');
@@ -100,7 +100,7 @@ test('where you are, and someone to get to know', async ({ browser }) => {
 
   // He does not allow it: nothing is sent, and he is told why.
   await add(bob.page, 'Location');
-  await press(bob.page, 'Send where I am now').click();
+  await press(bob.page, 'Send my location').click();
   await expect(bob.page.getByRole('alert')).toContainText('does not allow');
   await bob.page.keyboard.press('Escape');
 
@@ -291,7 +291,9 @@ test('a status for the people you write with', async ({ browser }) => {
   await expect(bob.page.getByRole('link', { name: /^Status/ })).toContainText(
     '1',
   );
-  await expect(cat.page.getByText('Nothing from others')).toBeVisible();
+  await expect(
+    cat.page.getByText('No statuses from other people'),
+  ).toBeVisible();
   await hers.click();
   const viewer = bob.page.getByRole('dialog', { name: /^Status of/ });
   await expect(viewer.getByText('At the sea')).toBeVisible();
@@ -299,9 +301,9 @@ test('a status for the people you write with', async ({ browser }) => {
   // What he began to write belongs to this one only.
   const answer = viewer.getByRole('textbox');
   await answer.fill('Is it warm?');
-  await press(bob.page, 'The next one').click();
+  await press(bob.page, 'Next status').click();
   await expect(answer).toHaveValue('');
-  await press(bob.page, 'The one before').click();
+  await press(bob.page, 'Previous status').click();
   await expect(answer).toHaveValue('Is it warm?');
   await answer.fill('');
   await answer.blur();
@@ -328,7 +330,9 @@ test('a status for the people you write with', async ({ browser }) => {
       await expect(page.getByText('Your status is deleted')).toBeVisible();
     } else await expect(page.getByText(left)).toBeVisible();
   }
-  await expect(bob.page.getByText('Nothing from others')).toBeVisible();
+  await expect(
+    bob.page.getByText('No statuses from other people'),
+  ).toBeVisible();
   // His answer says what it is about.
   await page.goto(`/chat/${name}`);
   await expect(messageWith(page, '👏')).toContainText('At the sea');

@@ -62,7 +62,7 @@ export default function ChatMenu({
         Icon={mine.top ? PinOff : Pin}
         onClick={() => keepOnTop(room, !mine.top)}
       >
-        {mine.top ? 'No longer keep at the top' : 'Keep at the top'}
+        {mine.top ? 'Remove from the top' : 'Keep at the top'}
       </MenuItem>
       <MenuItem
         Icon={mine.favourite ? HeartOff : Heart}

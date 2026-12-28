@@ -25,14 +25,14 @@ export default function BillsPage() {
   const { attempt } = useUi();
   const { data, error, reload } = useFromChats('/bills', 'bill');
   const open = (data ?? []).map(({ message, room }) => {
-    const mine = message.sender === me.username;
-    const { shares, currency } = message.bill!;
+    const { shares, currency, payer } = message.bill!;
+    const mine = payer?.username === me.username;
     const unpaid = shares.filter(
       ({ paid, user }) => !paid && (mine || user.username === me.username),
     );
     const amount = unpaid.reduce((sum, share) => sum + share.amount, 0);
     const names = unpaid.map(({ user }) => user.name);
-    return { message, room, mine, currency, amount, names };
+    return { message, room, mine, payer, currency, amount, names };
   });
   const pay = ({ message }: MessageInChat) =>
     attempt(async () => {
@@ -41,7 +41,7 @@ export default function BillsPage() {
         body: { username: me.username, paid: true },
       });
       reload();
-    }, `${message.name} sees that you paid`);
+    }, 'Marked as paid');
   const part = (title: string, mine: boolean) => {
     const bills = open.filter((bill) => bill.mine === mine);
     if (!bills.length) return null;
@@ -54,7 +54,7 @@ export default function BillsPage() {
           </p>
         </div>
         <ul className="card-list">
-          {bills.map(({ message, room, amount, currency, names }) => (
+          {bills.map(({ message, room, payer, amount, currency, names }) => (
             <li
               key={message._id}
               className="relative flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -69,7 +69,11 @@ export default function BillsPage() {
                   {plainText(message.content)}
                 </Link>
                 <p className="text-soft text-sm wrap-anywhere">
-                  {mine ? `From ${listNames(names)}` : `To ${message.name}`}
+                  {mine
+                    ? `From ${listNames(names)}`
+                    : payer
+                      ? `To ${payer.name}`
+                      : 'Your part of the bill'}
                   {!room.person && `, in ${titleOf(room)}`}
                 </p>
               </div>
@@ -82,7 +86,7 @@ export default function BillsPage() {
                   aria-label={`I paid ${money(amount, currency)} for ${message.content}`}
                   onClick={() => void pay({ message, room })}
                 >
-                  I paid
+                  I have paid
                 </button>
               )}
             </li>
@@ -99,14 +103,14 @@ export default function BillsPage() {
         ) : !data ? (
           <LoadingRows />
         ) : !open.length ? (
-          <Empty Icon={ReceiptText} title="Nobody owes anything">
-            Did you pay for others? In a chat, press the plus next to the
+          <Empty Icon={ReceiptText} title="No unpaid bills">
+            To share a cost with others, open a chat, press + next to the
             message box and choose “Split a bill”.
           </Empty>
         ) : (
           <>
-            {part('You owe', false)}
-            {part('You get back', true)}
+            {part('You have to pay', false)}
+            {part('Others have to pay you', true)}
           </>
         )}
       </Page>

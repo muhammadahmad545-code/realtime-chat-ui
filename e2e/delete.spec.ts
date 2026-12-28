@@ -113,9 +113,7 @@ test('the right mouse button opens the actions too', async ({ browser }) => {
   const room = await makeRoom(ann);
   await roomLink(page, room).click({ button: 'right' });
   await page.getByRole('button', { name: 'Keep at the top' }).click();
-  await expect(
-    roomLink(page, room).getByLabel('Kept at the top'),
-  ).toBeVisible();
+  await expect(roomLink(page, room).getByLabel('At the top')).toBeVisible();
   // The next click is an ordinary one.
   await roomLink(page, room).click();
   await expect(page).toHaveURL(`/chat/${room}`);

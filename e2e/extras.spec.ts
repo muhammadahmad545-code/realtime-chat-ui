@@ -112,7 +112,7 @@ test('a recording can be heard first, survives leaving the room, or is thrown aw
   await expect(box(page)).toBeVisible();
 
   await record(page, 1);
-  await page.getByRole('button', { name: 'Stop and listen first' }).click();
+  await page.getByRole('button', { name: 'Stop and listen' }).click();
   await expect(play).toBeVisible();
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(

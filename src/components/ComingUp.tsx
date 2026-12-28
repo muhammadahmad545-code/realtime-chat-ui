@@ -48,7 +48,7 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
           const answer = event.answers.going.includes(me.username)
             ? 'You are coming'
             : event.answers.maybe.includes(me.username)
-              ? 'You may come'
+              ? 'You said maybe'
               : event.answers.no.includes(me.username)
                 ? 'You cannot come'
                 : 'You have not answered yet';

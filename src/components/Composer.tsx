@@ -522,7 +522,7 @@ export default function Composer({
               <FileUp size={26} aria-hidden="true" />
             </span>
             <p className="font-display text-xl font-bold">
-              Let go to add it to your message
+              Drop it here to add it to your message
             </p>
             <p className="text-soft">Pictures and documents, up to 10 MB</p>
           </div>
@@ -544,9 +544,9 @@ export default function Composer({
             <Clock size={16} aria-hidden="true" className="shrink-0" />
             <span className="truncate">
               {waiting.some((item) => item.problem)
-                ? 'A message for later was not sent'
+                ? 'A scheduled message was not sent'
                 : waiting.length === 1
-                  ? `One message goes out ${inSentence(waiting[0]!.sendAt)}`
+                  ? `One message will be sent ${inSentence(waiting[0]!.sendAt)}`
                   : `${waiting.length} messages wait to be sent`}
             </span>
           </button>
@@ -595,7 +595,7 @@ export default function Composer({
                 <span className="font-semibold">Editing your message</span>
               ) : (
                 <>
-                  <span className="sr-only">Answering </span>
+                  <span className="sr-only">Replying to </span>
                   <QuoteText quote={replyTo!} />
                 </>
               )}
@@ -656,11 +656,11 @@ export default function Composer({
               onChange={(on) => attach({ ...files, once: on })}
             />
             <span>
-              <span className="block font-semibold">Can be opened once</span>
+              <span className="block font-semibold">One-time picture</span>
               <span className="text-soft block">
                 {once
-                  ? 'Then it is deleted. They could still take a screenshot.'
-                  : 'The picture stays in the chat.'}
+                  ? `${title} can see it only one time. Then it is deleted. They can still take a screenshot.`
+                  : `Turn on to let ${title} see it only one time.`}
               </span>
             </span>
           </label>
@@ -970,7 +970,7 @@ export default function Composer({
             count
               ? 'Only text can be sent later. Your files stay in the message box.'
               : replyTo
-                ? 'It goes out as a new message, not as an answer.'
+                ? 'It will be sent as a new message, not as a reply.'
                 : undefined
           }
           onClose={() => setTiming(null)}
@@ -981,7 +981,7 @@ export default function Composer({
                   method: 'POST',
                   body: { room, content, sendAt },
                 }),
-              `Goes out ${inSentence(sendAt)}`,
+              `Will be sent ${inSentence(sendAt)}`,
             );
             // The text moved there; files stay for the next message.
             if (saved) {
@@ -993,9 +993,9 @@ export default function Composer({
         />
       )}
       {timing === 'list' && (
-        <Dialog title="To be sent later" onClose={() => setTiming(null)}>
+        <Dialog title="Messages to send later" onClose={() => setTiming(null)}>
           {waiting.length === 0 && (
-            <p className="text-soft">Nothing is waiting any more.</p>
+            <p className="text-soft">There are no messages to send later.</p>
           )}
           <LaterList items={waiting} />
         </Dialog>
@@ -1117,7 +1117,7 @@ function Recording({
           <button
             type="button"
             className="icon-button"
-            aria-label="Stop and listen first"
+            aria-label="Stop and listen"
             // The button that started it is gone.
             autoFocus
             onClick={onStop}

@@ -141,7 +141,7 @@ export default function PictureViewer({
           <>
             <button
               className={`${BUTTON} absolute top-1/2 left-2 -translate-y-1/2`}
-              aria-label="Picture before"
+              aria-label="Previous picture"
               disabled={at === 0}
               onClick={() => go(-1)}
             >

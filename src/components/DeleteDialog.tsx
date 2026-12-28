@@ -37,10 +37,10 @@ export default function DeleteDialog({
           : !forAll
             ? 'It is deleted only for you. The others still see it.'
             : message.event
-              ? 'If you delete it for everyone, whoever wanted to come is told that it is cancelled.'
+              ? 'If you delete it for everyone, people who said they are coming will see that the event is cancelled.'
               : isDirect(message.room)
-                ? 'For everyone means for both of you. This cannot be undone.'
-                : 'For everyone means for the whole group. This cannot be undone.'}
+                ? '“Delete for everyone” deletes it for both of you. This cannot be undone.'
+                : '“Delete for everyone” deletes it for the whole group. This cannot be undone.'}
       </p>
       <div className="mt-5 grid gap-2">
         {forAll &&

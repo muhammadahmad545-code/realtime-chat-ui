@@ -16,7 +16,7 @@ export default function RecoverPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    document.title = 'Get back in · Realtime Chat';
+    document.title = 'Reset your password · Realtime Chat';
   }, []);
   if (session) {
     const from = pageAfter(state, session.user.username, '/')!;
@@ -53,7 +53,7 @@ export default function RecoverPage() {
   };
 
   return (
-    <AuthLayout title="Get back in">
+    <AuthLayout title="Reset your password">
       <p className="text-soft mb-6">
         Use the recovery code you saved when you created your account. If you
         use two-step sign-in, this turns it off.

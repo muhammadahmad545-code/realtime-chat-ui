@@ -186,7 +186,7 @@ export default function Shell({
       </nav>
       <div className="sheet">{children}</div>
       {helping && (
-        <Dialog title="Keyboard" onClose={() => setHelping(false)}>
+        <Dialog title="Keyboard shortcuts" onClose={() => setHelping(false)}>
           <Shortcuts />
         </Dialog>
       )}

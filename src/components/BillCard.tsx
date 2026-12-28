@@ -3,7 +3,7 @@ import { money } from '../lib/money';
 import type { Bill, Message } from '../lib/types';
 import { useLastChoice } from '../lib/useLastChoice';
 
-/** What someone paid for several people, and who has given their part back. */
+/** A shared cost: who paid it, and who still has to pay their part. */
 export default function BillCard({
   message,
   bill,
@@ -15,29 +15,46 @@ export default function BillCard({
   me: string;
   onPaid: (username: string, paid: boolean) => Promise<unknown>;
 }) {
-  const { amount, currency, shares } = bill;
-  const mine = message.sender === me;
+  const { amount, currency, payer, shares } = bill;
+  const nameOf = (user: { username: string; name: string }) =>
+    user.username === me ? 'You' : user.name;
   const open = shares.filter((share) => !share.paid);
-  const owed = open.reduce((sum, share) => sum + share.amount, 0);
+  const left = money(
+    open.reduce((sum, share) => sum + share.amount, 0),
+    currency,
+  );
   const own = open.find((share) => share.user.username === me);
+  /** They get the money, or made a bill that nobody has paid. */
+  const mayTickAll = (payer?.username ?? message.sender) === me;
   return (
     <div className="w-80 max-w-full px-3.5 pb-3">
       <p className="font-display text-3xl leading-tight font-bold tabular-nums wrap-anywhere">
         {money(amount, currency)}
       </p>
-      <p className="mb-2 text-sm">{mine ? 'You' : message.name} paid</p>
+      <p className="mb-2 text-sm wrap-anywhere">
+        {payer ? `${nameOf(payer)} paid the bill` : 'Nobody has paid yet'}
+      </p>
       <ul aria-label={`Who shares ${message.content}`}>
         {shares.map((share, n) => {
           const { username } = share.user;
-          return (
+          const about = {
+            name: nameOf(share.user),
+            amount: money(share.amount, currency),
+          };
+          // Several accounts may be deleted, and then have the same name.
+          return share.paid && username === payer?.username ? (
+            <li key={n} className="flex min-h-11 items-center gap-2.5 py-1">
+              <span className="grid size-5 shrink-0 place-items-center">
+                <Check size={18} strokeWidth={3} aria-hidden="true" />
+              </span>
+              <Part {...about} text="Paid the bill" />
+            </li>
+          ) : (
             <Share
-              // Several accounts may be deleted, and then have the same name.
               key={n}
-              name={username === me ? 'You' : share.user.name}
-              amount={money(share.amount, currency)}
+              {...about}
               paid={share.paid}
-              payer={username === message.sender}
-              disabled={!mine && username !== me}
+              disabled={!mayTickAll && username !== me}
               onPaid={(paid) => onPaid(username, paid)}
             />
           );
@@ -45,14 +62,47 @@ export default function BillCard({
       </ul>
       <p className="mt-2 text-sm font-semibold wrap-anywhere">
         {!open.length
-          ? 'Everyone has paid their part'
-          : mine
-            ? `You get back ${money(owed, currency)}`
+          ? 'Everyone has paid'
+          : payer?.username === me
+            ? `You will get ${left} back`
             : own
-              ? `You owe ${message.name} ${money(own.amount, currency)}`
-              : `${money(owed, currency)} still to be paid back`}
+              ? `You have to ${payer ? `give ${payer.name}` : 'pay'} ${money(own.amount, currency)}`
+              : payer
+                ? `${payer.name} will get ${left} back`
+                : `${left} is not paid yet`}
       </p>
+      {(own || (mayTickAll && open.length > 0)) && (
+        <p className="text-sm wrap-anywhere">
+          {own
+            ? 'Tick your name when you have paid.'
+            : payer
+              ? 'Tick a name when they have paid you.'
+              : 'Tick a name when they have paid.'}
+        </p>
+      )}
     </div>
+  );
+}
+
+function Part({
+  name,
+  amount,
+  text,
+}: {
+  name: string;
+  amount: string;
+  text: string;
+}) {
+  return (
+    <>
+      <span className="min-w-0 flex-1">
+        <span dir="auto" className="block truncate">
+          {name}
+        </span>
+        <span className="block text-xs">{text}</span>
+      </span>
+      <span className="tabular-nums">{amount}</span>
+    </>
   );
 }
 
@@ -60,15 +110,12 @@ function Share({
   name,
   amount,
   paid,
-  payer,
   disabled,
   onPaid,
 }: {
   name: string;
   amount: string;
   paid: boolean;
-  /** Paid the whole bill, so there is nothing to tick. */
-  payer: boolean;
   disabled: boolean;
   onPaid: (paid: boolean) => Promise<unknown>;
 }) {
@@ -79,8 +126,8 @@ function Share({
         role="checkbox"
         aria-checked={on}
         aria-label={`${name} paid ${amount}`}
-        className="flex min-h-9 w-full items-center gap-2.5 rounded-lg py-1.5 text-left enabled:hover:bg-current/8 pointer-coarse:min-h-11"
-        disabled={disabled || payer}
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg py-1 text-left enabled:hover:bg-current/8"
+        disabled={disabled}
         onClick={() => choose(!on)}
       >
         <span
@@ -89,12 +136,7 @@ function Share({
         >
           {on && <Check size={14} strokeWidth={4} className="list-check" />}
         </span>
-        <span dir="auto" className="min-w-0 flex-1 truncate">
-          {name}
-        </span>
-        <span className={`tabular-nums ${on ? 'line-through opacity-75' : ''}`}>
-          {amount}
-        </span>
+        <Part name={name} amount={amount} text={on ? 'Paid' : 'Not paid yet'} />
       </button>
     </li>
   );

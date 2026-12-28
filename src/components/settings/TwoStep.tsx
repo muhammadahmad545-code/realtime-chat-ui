@@ -44,7 +44,7 @@ export default function TwoStep() {
           title={`Turn two-step sign-in ${on ? 'off' : 'on'}`}
           text={
             on
-              ? 'Your password alone is enough again after this.'
+              ? 'After this, you need only your password to sign in.'
               : 'You need an authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator. They are free.'
           }
           action={on ? 'Turn off' : 'Continue'}
@@ -92,7 +92,7 @@ function SetUp({
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!code) return setError('Enter the six digits from the app.');
+    if (!code) return setError('Enter the 6-digit code from the app.');
     setBusy(true);
     try {
       await call('/auth/two-step/confirm', { method: 'POST', body: { code } });
@@ -106,7 +106,7 @@ function SetUp({
     <Dialog title="Connect your authenticator app" onClose={onClose}>
       <form onSubmit={submit} noValidate className="space-y-5">
         <p className="text-soft">
-          In the app, add an account and point the camera at this code.
+          Open the app on your phone, add an account and scan this code.
         </p>
         <QrCode text={address} label="QR code for your authenticator app" />
         <details>
@@ -131,7 +131,7 @@ function SetUp({
           </p>
         </details>
         <CodeField
-          label="Then enter the code that the app shows"
+          label="Enter the 6-digit code from the app"
           value={code}
           onChange={setCode}
         />
@@ -144,7 +144,8 @@ function SetUp({
           Turn on
         </button>
         <p className="text-soft text-sm">
-          If you lose your phone, your recovery code gets you back in.
+          If you lose your phone, you can use your recovery code to get into
+          your account.
         </p>
       </form>
     </Dialog>

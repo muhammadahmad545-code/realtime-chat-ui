@@ -181,7 +181,7 @@ function Manage({
   const handOver = async () => {
     const yes = await confirm({
       title: `Make ${name} the owner?`,
-      text: `They get full control of ${titleOf(room)}. You become an admin and cannot undo this yourself.`,
+      text: `They will control ${titleOf(room)}, and you will be an admin. Only they can make you the owner again.`,
       action: 'Make owner',
       danger: true,
     });

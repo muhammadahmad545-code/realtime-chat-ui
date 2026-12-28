@@ -30,7 +30,7 @@ export function useListActions() {
         choose(room.name, next.archived ? { ...next, top: false } : next);
       },
       done,
-      before && (() => set(room, before, 'Taken back')),
+      before && (() => set(room, before, 'Undone')),
     );
 
   return {

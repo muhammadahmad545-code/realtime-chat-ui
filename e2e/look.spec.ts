@@ -129,7 +129,7 @@ async function pages(page: Page, check: Check) {
   await check('invitation');
   await page.goto('/chat/not-there');
   await expect(
-    page.getByRole('heading', { name: /There is no/ }),
+    page.getByRole('heading', { name: /^Group not found/ }),
   ).toBeVisible();
   await check('no such room');
   await page.goto('/');
@@ -413,7 +413,7 @@ async function extras(page: Page, check: Check) {
   await check('all events');
   await page.goto('/settings/notifications');
   await page.getByRole('button', { name: 'For one hour' }).click();
-  await expect(page.getByText(/^Quiet until/)).toBeVisible();
+  await expect(page.getByText(/^No notifications until/)).toBeVisible();
   await check('pause');
   await page.goto('/settings');
   await page.getByRole('button', { name: /^Keyboard/ }).click();
@@ -475,7 +475,7 @@ async function more(page: Page, check: Check) {
   await check('a list');
 
   await page.goto('/status');
-  await expect(page.getByText('From people you write with')).toBeVisible();
+  await expect(page.getByText('From people you chat with')).toBeVisible();
   await check('status page');
   await page.getByRole('button', { name: 'New status' }).click();
   await check('new status');
@@ -533,7 +533,7 @@ async function more(page: Page, check: Check) {
   }
 }
 
-/** Games, bills, pictures to look at once, and who gets to know what. */
+/** Games, bills, one-time pictures, and what others can see. */
 async function together(page: Page, check: Check) {
   const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
   const { name: direct } = await bob.api<{ name: string }>('POST', '/direct', {
@@ -575,6 +575,13 @@ async function together(page: Page, check: Check) {
         paid: true,
       });
       await send(who, {
+        content: 'Rent',
+        billAmount: 9000,
+        billCurrency: 'EUR',
+        billPeople: people,
+        billPaidBy: '',
+      });
+      await send(who, {
         content: 'Tea',
         billAmount: 550,
         billCurrency: 'EUR',
@@ -590,10 +597,12 @@ async function together(page: Page, check: Check) {
     mimeType: 'image/png',
     buffer: await drawPng(page, 900, 500),
   });
-  await page.getByText('Can be opened once').click();
-  await check('a picture to look at once');
+  await page.getByText('One-time picture').click();
+  await check('a one-time picture');
   await page.getByRole('button', { name: 'Send' }).click();
-  await expect(messagesIn(page).getByText('Not opened yet')).toBeVisible();
+  await expect(
+    messagesIn(page).getByText('has not opened it yet'),
+  ).toBeVisible();
   for (const what of ['Game', 'Split a bill']) {
     await page
       .getByRole('button', {
@@ -616,7 +625,7 @@ async function together(page: Page, check: Check) {
   }
   await page.goto('/bills');
   await expect(
-    page.getByRole('region', { name: 'You get back' }),
+    page.getByRole('region', { name: 'Others have to pay you' }),
   ).toBeVisible();
   await check('all bills');
   await page.goto('/settings/privacy');

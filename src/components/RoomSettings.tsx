@@ -143,7 +143,7 @@ export default function RoomSettings({
       </Rows>
       <p className="text-soft text-sm">
         {owner &&
-          'To leave instead, make someone else the owner first: choose them in the list of members. '}
+          'Do you only want to leave? First choose another member and make them the owner. '}
         Made on {longDate(room.createdAt)}, for up to {room.capacity} people.
       </p>
     </div>

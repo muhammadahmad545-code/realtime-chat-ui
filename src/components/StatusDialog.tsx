@@ -156,7 +156,7 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <p className="text-soft mt-4 text-sm">
-          Everyone you have written to in a private chat sees it for 24 hours.
+          People you have a private chat with can see it for 24 hours.
         </p>
         <button className="button mt-4 w-full" disabled={busy}>
           {busy ? 'Sharing…' : 'Share'}

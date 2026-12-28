@@ -166,7 +166,7 @@ export default function GameCard({
         : playing &&
           !disabled && (
             <button className="card-button mt-2.5" onClick={onGiveUp}>
-              {players[1] ? 'Give up' : 'Do not play after all'}
+              {players[1] ? 'Give up' : 'Cancel game'}
             </button>
           )}
     </div>

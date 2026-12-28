@@ -84,7 +84,7 @@ export default function Home() {
             <CardText
               Icon={Compass}
               title="Find a public group"
-              text="Join people who like the same"
+              text="Meet people who like the same things"
             />
           </Link>
           <Link
@@ -94,8 +94,8 @@ export default function Home() {
           >
             <CardText
               Icon={UserPlus}
-              title="Bring someone along"
-              text="With your own link or QR code"
+              title="Invite a friend"
+              text="Send them your link or QR code"
             />
           </Link>
         </div>

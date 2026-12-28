@@ -2,17 +2,20 @@ import { EyeOff, ImageIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Message } from '../lib/types';
 
-/** A picture that can be looked at one time. */
+/** A picture that the other person can open one time. */
 export default function OnceCard({
   once,
   mine,
   looked,
+  other = 'The other person',
   onOpen,
 }: {
   once: NonNullable<Message['once']>;
   mine: boolean;
   /** It was on this screen. */
   looked: boolean;
+  /** The name of the other person. */
+  other?: string;
   /** Not for whoever sent it. */
   onOpen: () => void;
 }) {
@@ -34,15 +37,15 @@ export default function OnceCard({
         <Icon size={20} aria-hidden="true" />
       </span>
       <span className="min-w-0">
-        <span className="block font-semibold">
-          {opened ? 'Picture was opened' : 'Picture to look at once'}
-        </span>
+        <span className="block font-semibold">One-time picture</span>
         <span className="block text-sm">
           {opened
-            ? 'It is deleted'
+            ? mine
+              ? `${other} has seen it. It is deleted now.`
+              : 'You have seen it. It is deleted now.'
             : mine
-              ? 'Not opened yet'
-              : 'Press to open it'}
+              ? `${other} has not opened it yet`
+              : 'Press to open. You can see it only one time.'}
         </span>
       </span>
     </>

@@ -14,7 +14,7 @@ export const whereAmI = () =>
         reject(
           new Error(
             code === 1
-              ? 'Your browser does not allow this site to know where you are. You can change that next to the address of the page.'
+              ? 'Your browser does not allow this site to know where you are. You can allow it next to the web address at the top.'
               : 'Your device could not find out where you are. Try again in a moment.',
           ),
         ),

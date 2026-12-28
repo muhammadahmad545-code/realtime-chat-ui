@@ -43,7 +43,7 @@ export default function StickerDialog({
       </div>
       <p className="text-soft mt-2 text-center text-sm">
         {ours
-          ? 'Everyone has this sticker. You find it next to the emoji.'
+          ? 'Everyone has this sticker. You can find it next to the emoji.'
           : `Sent by ${message.name}`}
       </p>
       <div className="mt-5 grid gap-2">

@@ -9,7 +9,7 @@ export function useStar() {
     attempt(
       () => call(`/saved/${message._id}`, { method: on ? 'PUT' : 'DELETE' }),
       on
-        ? 'Starred. You find it under Starred messages.'
+        ? 'Starred. You can find it under Starred messages.'
         : 'The star is removed',
       // Pressed by accident, the message would be hard to find again.
       on ? undefined : () => star(message, true),

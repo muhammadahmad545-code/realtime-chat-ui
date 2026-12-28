@@ -105,14 +105,14 @@ function InviteLink({ room, title }: { room: string; title: string }) {
         </button>
       </ShareLink>
       <p className="text-soft mt-1.5 text-sm">
-        Copy it and send it to people however you like. Anyone with an account
-        and this link can join.
+        Copy this link and send it to people. Anyone with an account and this
+        link can join.
       </p>
       {scanning && link && (
         <Dialog title={`Join ${title}`} onClose={() => setScanning(false)}>
           <QrCode text={link} label={`QR code for joining ${title}`} />
           <p className="text-soft mt-4 text-center">
-            Let someone point the camera of their phone at this code.
+            Ask them to scan this code with their phone camera.
           </p>
         </Dialog>
       )}

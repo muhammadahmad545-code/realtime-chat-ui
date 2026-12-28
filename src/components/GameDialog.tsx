@@ -27,8 +27,8 @@ export default function GameDialog({
     <Dialog title="Play a game" onClose={onClose}>
       <p className="text-soft mb-5">
         {direct
-          ? `${title} makes the first move.`
-          : `Whoever in ${title} makes the first move plays against you.`}
+          ? `${title} plays first.`
+          : `The first person in ${title} who makes a move plays with you.`}
       </p>
       <div className="grid grid-cols-2 gap-3">
         {(Object.keys(GAMES) as GameKind[]).map((kind) => (

@@ -55,7 +55,7 @@ test('tic-tac-toe in a group, between two of three people', async ({
 
   // Whoever asked waits for someone else.
   await expect(messageWith(ann.page, 'Tic-tac-toe')).toContainText(
-    'Whoever makes the first move plays against you',
+    'Waiting for someone to play with you',
   );
   await expect(field(ann.page, 2, 2)).toBeDisabled();
   await field(bob.page, 2, 2).click();
@@ -80,9 +80,9 @@ test('tic-tac-toe in a group, between two of three people', async ({
   }
   await press(cat.page, 'Play again').click();
   await expect(messageWith(cat.page, 'Tic-tac-toe')).toContainText(
-    'Whoever makes the first move plays against you',
+    'Waiting for someone to play with you',
   );
-  await press(cat.page, 'Do not play after all').click();
+  await press(cat.page, 'Cancel game').click();
   await expect(messageWith(bob.page, 'Tic-tac-toe')).toContainText(
     'This game was stopped',
   );
@@ -104,7 +104,7 @@ test('four in a row in a conversation, and a move while you are elsewhere', asyn
   await add(ann.page, 'Game');
   await ann.page.getByRole('button', { name: /^Four in a row/ }).click();
   await expect(messageWith(ann.page, 'Four in a row')).toContainText(
-    `${bob.username} makes the first move`,
+    `${bob.username} plays first`,
   );
   await ann.page.getByRole('link', { name: 'Settings' }).click();
   const column = (page: Page, n: number) =>
@@ -125,7 +125,7 @@ test('four in a row in a conversation, and a move while you are elsewhere', asyn
     .getByRole('button', { name: 'Give up' })
     .click();
   await expect(messageWith(ann.page, 'Four in a row')).toContainText(
-    'You won, the other gave up',
+    'You won. The other player gave up',
   );
 });
 
@@ -138,25 +138,25 @@ test('a bill is divided, and paid back', async ({ browser }) => {
   const room = await makeRoom(ann, [bob, cat]);
   await Promise.all([ann, bob].map(({ page }) => enter(page, room)));
   await cat.page.goto('/bills');
-  await expect(cat.page.getByText('Nobody owes anything')).toBeVisible();
+  await expect(cat.page.getByText('No unpaid bills')).toBeVisible();
 
   await add(ann.page, 'Split a bill');
   const form = ann.page.getByRole('dialog', { name: 'Split a bill' });
   await press(ann.page, 'Send bill').click();
-  await expect(form.getByRole('alert')).toContainText('what it was for');
-  await form.getByLabel('What did you pay for?').fill('Dinner');
-  await form.getByLabel('How much in all?').fill('much');
+  await expect(form.getByRole('alert')).toContainText('what the bill is for');
+  await form.getByLabel('What is the bill for?').fill('Dinner');
+  await form.getByLabel('Total amount').fill('much');
   await press(ann.page, 'Send bill').click();
-  await expect(form.getByRole('alert')).toContainText('how much');
-  await form.getByLabel('How much in all?').fill('1,000');
+  await expect(form.getByRole('alert')).toContainText('total amount');
+  await form.getByLabel('Total amount').fill('1,000');
   await form.getByLabel('Currency').selectOption('PKR');
   await expect(form).toContainText('333.34');
   await press(ann.page, 'Send bill').click();
 
   const hers = messageWith(ann.page, 'Dinner');
   const his = messageWith(bob.page, 'Dinner');
-  await expect(hers).toContainText(/You get back PKR\s666\.66/);
-  await expect(his).toContainText(/You owe .* PKR\s333\.33/);
+  await expect(hers).toContainText(/You will get PKR\s666\.66 back/);
+  await expect(his).toContainText(/You have to give .* PKR\s333\.33/);
   // Only your own part, unless you paid the bill.
   await expect(
     his.getByRole('checkbox', { name: new RegExp(`^${cat.username}`) }),
@@ -165,17 +165,17 @@ test('a bill is divided, and paid back', async ({ browser }) => {
   await expect(
     hers.getByRole('checkbox', { name: new RegExp(`^${bob.username}`) }),
   ).toBeChecked();
-  await expect(hers).toContainText(/You get back PKR\s333\.33/);
+  await expect(hers).toContainText(/You will get PKR\s333\.33 back/);
 
   // It came up by itself on the page with all bills.
-  const owed = cat.page.getByRole('region', { name: 'You owe' });
+  const owed = cat.page.getByRole('region', { name: 'You have to pay' });
   await expect(owed).toContainText('Dinner');
   await owed.getByRole('button', { name: /^I paid/ }).click();
-  await expect(cat.page.getByText('Nobody owes anything')).toBeVisible();
-  await expect(hers).toContainText('Everyone has paid their part');
+  await expect(cat.page.getByText('No unpaid bills')).toBeVisible();
+  await expect(hers).toContainText('Everyone has paid');
   // And Ann can say that it was not so.
   await ann.page.goto('/bills');
-  await expect(ann.page.getByText('Nobody owes anything')).toBeVisible();
+  await expect(ann.page.getByText('No unpaid bills')).toBeVisible();
   await ann.page.goBack();
   await hers
     .getByRole('checkbox', { name: new RegExp(`^${cat.username}`) })
@@ -183,7 +183,53 @@ test('a bill is divided, and paid back', async ({ browser }) => {
   await expect(owed).toContainText('Dinner');
 });
 
-test('a picture that can be opened once', async ({ browser }) => {
+test('a bill that someone else paid, and one that nobody paid yet', async ({
+  browser,
+}) => {
+  const [ann, bob] = await Promise.all([
+    person(browser, 'ann'),
+    person(browser, 'bob'),
+  ]);
+  const room = await conversation(ann, bob);
+  await Promise.all([open(ann.page, room), open(bob.page, room)]);
+  const make = async (what: string, payer: string) => {
+    await add(ann.page, 'Split a bill');
+    await ann.page.getByLabel('What is the bill for?').fill(what);
+    await ann.page.getByLabel('Total amount').fill('500');
+    await ann.page.getByLabel('Currency').selectOption('PKR');
+    await ann.page
+      .getByLabel('Who paid the bill?')
+      .selectOption({ label: payer });
+  };
+  await make('Taxi', `${bob.username} paid`);
+  await expect(ann.page.getByRole('dialog')).toContainText(
+    new RegExp(`You have to give ${bob.username} PKR\\s250`),
+  );
+  await press(ann.page, 'Send bill').click();
+  const hers = messageWith(ann.page, 'Taxi');
+  await expect(messageWith(bob.page, 'Taxi')).toContainText(
+    /You will get PKR\s250 back/,
+  );
+  await hers.getByRole('checkbox', { name: /^You paid/ }).click();
+  await expect(messageWith(bob.page, 'Taxi')).toContainText(
+    'Everyone has paid',
+  );
+
+  await make('Rent', 'Nobody has paid yet');
+  await expect(ann.page.getByRole('dialog')).toContainText(
+    /Each person has to pay PKR\s250/,
+  );
+  await press(ann.page, 'Send bill').click();
+  const his = messageWith(bob.page, 'Rent');
+  await expect(his).toContainText('Nobody has paid yet');
+  await expect(his.getByRole('checkbox', { checked: false })).toHaveCount(2);
+  await his.getByRole('checkbox', { name: /^You paid/ }).click();
+  await expect(messageWith(ann.page, 'Rent')).toContainText(
+    /You have to pay PKR\s250/,
+  );
+});
+
+test('a one-time picture', async ({ browser }) => {
   const [ann, bob] = await Promise.all([
     person(browser, 'ann'),
     person(browser, 'bob'),
@@ -200,36 +246,34 @@ test('a picture that can be opened once', async ({ browser }) => {
   await enter(ann.page, group);
   await attach();
   await expect(ann.page.getByAltText('Picture to send')).toBeVisible();
-  await expect(ann.page.getByText('Can be opened once')).toHaveCount(0);
+  await expect(ann.page.getByText('One-time picture')).toHaveCount(0);
 
   await Promise.all([open(ann.page, room), open(bob.page, room)]);
   await attach();
-  await ann.page.getByText('Can be opened once').click();
+  await ann.page.getByText('One-time picture').click();
   await box(ann.page).fill('Just for you');
   await press(ann.page, 'Send').click();
   const hers = messageWith(ann.page, 'Just for you');
-  await expect(hers).toContainText('Not opened yet');
+  await expect(hers).toContainText('has not opened it yet');
   await expect(hers.getByRole('img', { name: /^Picture/ })).toHaveCount(0);
 
-  await bob.page
-    .getByRole('button', { name: /^Picture to look at once/ })
-    .click();
+  await bob.page.getByRole('button', { name: /^One-time picture/ }).click();
   const viewer = bob.page.getByRole('dialog', { name: /^Picture from/ });
   const picture = viewer.getByRole('img');
   await expect(picture).toBeVisible();
   expect(
     await picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
   ).toBe(60);
-  await expect(hers).toContainText('Picture was opened');
+  await expect(hers).toContainText('has seen it');
   // Still there while he looks at it, though the message has changed.
   await expect(picture).toBeVisible();
   await bob.page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
   await expect(messageWith(bob.page, 'Just for you')).toContainText(
-    'Picture was opened',
+    'You have seen it',
   );
   await expect(
-    bob.page.getByRole('button', { name: /^Picture to look at once/ }),
+    bob.page.getByRole('button', { name: /^One-time picture/ }),
   ).toHaveCount(0);
 });
 
@@ -250,10 +294,10 @@ test('a picture that did not arrive can be opened again', async ({
       mimeType: 'image/png',
       buffer: await drawPng(ann.page, 60, 40),
     });
-  await ann.page.getByText('Can be opened once').click();
+  await ann.page.getByText('One-time picture').click();
   await press(ann.page, 'Send').click();
   const card = bob.page.getByRole('button', {
-    name: /^Picture to look at once/,
+    name: /^One-time picture/,
   });
   // The server hears about it, but its answer gets lost.
   await bob.page.route('**/open', async (route) => {
@@ -263,13 +307,13 @@ test('a picture that did not arrive can be opened again', async ({
   await card.click();
   const viewer = bob.page.getByRole('dialog', { name: /^Picture from/ });
   await expect(viewer.getByRole('alert')).toContainText('Cannot reach');
-  await expect(messagesIn(ann.page)).toContainText('Picture was opened');
+  await expect(messagesIn(ann.page)).toContainText('has seen it');
   await bob.page.keyboard.press('Escape');
   await bob.page.unroute('**/open');
   await card.click();
   await expect(viewer.getByRole('img')).toBeVisible();
   await bob.page.keyboard.press('Escape');
-  await expect(messagesIn(bob.page)).toContainText('Picture was opened');
+  await expect(messagesIn(bob.page)).toContainText('You have seen it');
   await expect(card).toHaveCount(0);
 });
 
@@ -352,7 +396,7 @@ test('signing in with a second step', async ({ browser }) => {
   await press(page, 'Copy the key').click();
   await expect(page.getByText('Key copied')).toBeVisible();
   const secret = await page.evaluate(() => navigator.clipboard.readText());
-  const code = setup.getByLabel('Then enter the code that the app shows');
+  const code = setup.getByLabel('Enter the 6-digit code from the app');
   await code.fill('000 000');
   await expect(code).toHaveValue('000000');
   await setup.getByRole('button', { name: 'Turn on' }).click();
@@ -370,7 +414,7 @@ test('signing in with a second step', async ({ browser }) => {
   const second = other.getByLabel('Code from your app');
   await expect(second).toBeFocused();
   await press(other, 'Sign in').click();
-  await expect(other.getByRole('alert')).toContainText('six digits');
+  await expect(other.getByRole('alert')).toContainText('6-digit code');
   await second.fill('111111');
   await press(other, 'Sign in').click();
   await expect(other.getByRole('alert')).toBeVisible();

@@ -27,11 +27,11 @@ export default function StarredPage() {
     <Shell title="Starred messages">
       <Page title="Starred messages">
         <section
-          aria-label="To be sent later"
+          aria-label="Messages to send later"
           className={later.length ? 'mb-8' : ''}
         >
           {later.length > 0 && (
-            <h2 className="mb-3 text-xl font-bold">To be sent later</h2>
+            <h2 className="mb-3 text-xl font-bold">Messages to send later</h2>
           )}
           <LaterList items={later} showRoom />
         </section>

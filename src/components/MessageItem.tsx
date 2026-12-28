@@ -77,7 +77,7 @@ function frame(width = 320, height = 240) {
 export function QuoteText({ quote }: { quote: Quote }) {
   const kinds: [boolean, LucideIcon, string][] = [
     [quote.hasImage, ImageIcon, 'Picture'],
-    [quote.once, ImageIcon, 'Picture to look at once'],
+    [quote.once, ImageIcon, 'One-time picture'],
     [quote.hasGame, Gamepad2, 'Game'],
     [quote.hasBill, ReceiptText, 'Bill'],
     [quote.hasVoice, Mic, 'Voice message'],
@@ -154,7 +154,7 @@ interface Props {
   showSeen: boolean;
   /** Just jumped to. */
   found: boolean;
-  /** A picture to look at once that was on this screen. */
+  /** A one-time picture that was on this screen. */
   looked: boolean;
   /** On your own list of starred messages. */
   saved: boolean;
@@ -350,6 +350,7 @@ export default memo(function MessageItem(props: Props) {
                   once={once}
                   mine={mine}
                   looked={props.looked}
+                  other={other}
                   onOpen={() => actions.once(message)}
                 />
               )}

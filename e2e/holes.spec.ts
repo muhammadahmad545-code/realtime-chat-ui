@@ -49,7 +49,7 @@ test('an address without a group says so, and a new group follows its messages',
   const room = unique('room');
   await openAs(page, ann, `/chat/${room}`);
   await expect(
-    page.getByRole('heading', { name: /^There is no such group/ }),
+    page.getByRole('heading', { name: /^Group not found/ }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'New group' }).click();
   const dialog = page.getByRole('dialog');

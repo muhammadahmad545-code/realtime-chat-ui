@@ -225,9 +225,9 @@ test('notifications can be paused, on all pages at once', async ({
   const second = await context.newPage();
   await second.goto('/settings/notifications');
   await page.getByRole('button', { name: 'For one hour' }).click();
-  await expect(second.getByText(/^Quiet until/)).toBeVisible();
+  await expect(second.getByText(/^No notifications until/)).toBeVisible();
   await second.reload();
-  await second.getByRole('button', { name: 'End the pause' }).click();
+  await second.getByRole('button', { name: 'Turn on again' }).click();
   await expect(
     page.getByRole('button', { name: 'For one hour' }),
   ).toBeVisible();

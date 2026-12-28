@@ -125,7 +125,7 @@ export default function StatusViewer({
     setStopped(true);
     const yes = await confirm({
       title: 'Delete this status?',
-      text: 'It is gone for everyone at once.',
+      text: 'It will be deleted for everyone.',
       action: 'Delete',
       danger: true,
     });
@@ -172,7 +172,7 @@ export default function StatusViewer({
       >
         {!person || !item ? (
           <div className="m-auto p-6 text-center">
-            <p className="text-lg">This status is not there any more.</p>
+            <p className="text-lg">This status is no longer available.</p>
             <button className="button mt-5" onClick={() => go(1)}>
               Go on
             </button>
@@ -249,7 +249,7 @@ export default function StatusViewer({
                   <button
                     key={step}
                     className={`group/step flex items-center p-2 outline-none ${step < 0 ? 'w-1/3' : 'flex-1 justify-end'}`}
-                    aria-label={step < 0 ? 'The one before' : 'The next one'}
+                    aria-label={step < 0 ? 'Previous status' : 'Next status'}
                     onPointerDown={({ timeStamp }) => {
                       heldAt.current = timeStamp;
                       setHeld(true);
@@ -380,7 +380,8 @@ function Viewers({ item, onClose }: { item: Status; onClose: () => void }) {
       </div>
       {!item.seenBy?.length && (
         <p className="text-soft">
-          Nobody yet. Everyone you have written to can see it.
+          Nobody has seen it yet. People you have a private chat with can see
+          it.
         </p>
       )}
       <ul>

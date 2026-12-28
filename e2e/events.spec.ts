@@ -264,7 +264,7 @@ test.describe('pictures', () => {
       viewer.getByRole('button', { name: 'Next picture' }),
     ).toBeHidden();
     await bob.page.keyboard.press('ArrowLeft');
-    await viewer.getByRole('button', { name: 'Picture before' }).click();
+    await viewer.getByRole('button', { name: 'Previous picture' }).click();
     await expect(viewer).toContainText('1 of 3');
     await viewer.getByRole('button', { name: 'Make bigger' }).click();
     await viewer.getByRole('button', { name: 'Make smaller' }).click();
@@ -465,7 +465,7 @@ test('the keyboard goes through the chats and shows what it can do', async ({
   await page.keyboard.press('Alt+ArrowUp');
   await expect(page).toHaveURL(new RegExp(rooms[1]!));
   await page.keyboard.press('ControlOrMeta+/');
-  const help = page.getByRole('dialog', { name: 'Keyboard' });
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(help).toContainText('Search all your chats');
   await page.keyboard.press('Escape');
   await expect(help).toHaveCount(0);

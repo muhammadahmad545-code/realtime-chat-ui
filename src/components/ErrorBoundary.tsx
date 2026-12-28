@@ -53,8 +53,8 @@ export default class ErrorBoundary extends Component<
       <main className="flex min-h-full flex-col items-start justify-center gap-3 p-6 sm:p-10">
         <h1 className="text-3xl font-bold">This page could not be shown</h1>
         <p role="alert" className="text-soft max-w-md">
-          Your connection may have been away for a moment, or there is a new
-          version of the chat. Loading the page again usually helps.
+          Your internet may have stopped for a moment, or there is a new version
+          of the app. Please load the page again.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="button" onClick={() => window.location.reload()}>
