@@ -8,10 +8,16 @@ import Avatar from './Avatar';
 export default function PeopleSearch({
   label,
   autoFocus,
+  suggested = [],
+  nobody,
   children,
 }: {
   label: string;
   autoFocus?: boolean;
+  /** Shown until something is typed. */
+  suggested?: User[];
+  /** What can be done when nobody has that name. */
+  nobody?: ReactNode;
   children: (user: User) => ReactNode;
 }) {
   const id = useId();
@@ -23,6 +29,7 @@ export default function PeopleSearch({
   // Not those of the name before: a quick click would choose the wrong person.
   const typed = text.trim();
   const people = typed.length > 1 && typed === query && current ? data : null;
+  const suggesting = !typed && suggested.length > 0;
   return (
     <>
       <form onSubmit={(event) => event.preventDefault()} role="search">
@@ -46,8 +53,12 @@ export default function PeopleSearch({
           {error}
         </p>
       )}
-      <ul className="mt-2 space-y-1" aria-label="People found">
-        {people?.map((user) => (
+      {suggesting && <h3 className="mt-5 font-bold">People you know</h3>}
+      <ul
+        className="mt-2 space-y-1"
+        aria-label={suggesting ? 'People you know' : 'People found'}
+      >
+        {(suggesting ? suggested : people)?.map((user) => (
           <li
             key={user.username}
             className="relative flex items-center gap-2.5 py-1"
@@ -63,14 +74,14 @@ export default function PeopleSearch({
           </li>
         ))}
       </ul>
-      {typed.length < 2 && (
+      {typed.length < 2 && !suggesting && (
         <p className="text-soft py-1 text-sm">
           Type at least two letters of a name or username.
         </p>
       )}
       {people?.length === 0 && (
         <p role="status" className="text-soft py-1 text-sm">
-          Nobody found with that name. They need an account first.
+          Nobody found with that name. They need an account first. {nobody}
         </p>
       )}
     </>

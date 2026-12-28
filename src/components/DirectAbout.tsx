@@ -1,11 +1,9 @@
-import { Ban, EyeOff, Trash2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Ban, Trash2 } from 'lucide-react';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
 import { useBlock } from '../lib/direct';
-import { GONE } from '../lib/messages';
+import { GONE, isOwnNotes } from '../lib/messages';
 import type { Contact, RoomDetails, User } from '../lib/types';
-import { useUi } from '../lib/ui';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
@@ -24,9 +22,8 @@ export default function DirectAbout({
   person: User;
   onPanel: (panel: PanelName) => void;
 }) {
-  const { call } = useChat();
-  const { attempt } = useUi();
-  const navigate = useNavigate();
+  const { me } = useChat();
+  const mine = isOwnNotes(room, me.username);
   const block = useBlock();
   const { deleteChat } = useListActions();
   const gone = person.username === GONE;
@@ -38,21 +35,13 @@ export default function DirectAbout({
     (m) => m.user.username === person.username && m.online,
   );
 
-  const hide = async () => {
-    const hidden = await attempt(
-      () => call(`/direct/${room.name}/hide`, { method: 'POST' }),
-      'Hidden until one of you writes again',
-    );
-    if (hidden) navigate('/');
-  };
-
   return (
     <div className="space-y-5">
       <section
         aria-label="About"
         className="flex flex-col items-center text-center"
       >
-        <Avatar user={person} size={104} online={online} />
+        <Avatar user={person} size={104} online={mine ? undefined : online} />
         <h3 className="mt-3 text-2xl font-bold wrap-anywhere">{person.name}</h3>
         {!gone && <p className="text-soft wrap-anywhere">@{person.username}</p>}
         {person.status && (
@@ -77,19 +66,13 @@ export default function DirectAbout({
       {!!profile?.groups.length && <GroupsInCommon groups={profile.groups} />}
       <Rows>
         <Row
-          Icon={EyeOff}
-          text="Hide this conversation"
-          leads={false}
-          onClick={() => void hide()}
-        />
-        <Row
           Icon={Trash2}
           text="Delete chat for me"
           danger
           leads={false}
           onClick={() => void deleteChat(room)}
         />
-        {!gone && (
+        {!gone && !mine && (
           <Row
             Icon={Ban}
             text={`${room.blocked ? 'Unblock' : 'Block'} ${person.name}`}

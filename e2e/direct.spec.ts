@@ -76,7 +76,6 @@ test('write to someone from a room, without a room', async ({ browser }) => {
 
   const menu = await actionsFor(bob.page, 'Hi Bob');
   await expect(menu.getByRole('button', { name: 'Report' })).toHaveCount(0);
-  await expect(menu.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   await menu.getByRole('button', { name: 'Pin', exact: true }).click();
   await expect(messagesIn(ann.page).getByText('Pinned')).toBeVisible();
 
@@ -88,7 +87,7 @@ test('write to someone from a room, without a room', async ({ browser }) => {
   await expect(roomLink(ann.page, 'Bobby Tables')).toBeVisible();
 });
 
-test('find someone by name, hide the conversation, get it back', async ({
+test('find someone by name, archive the conversation, get it back', async ({
   browser,
 }) => {
   const [ann, bob] = await Promise.all([
@@ -105,14 +104,21 @@ test('find someone by name, hide the conversation, get it back', async ({
   await expect(roomLink(ann.page, bob.username)).toBeVisible();
 
   await openPanel(ann.page, /^Contact info: /);
-  await ann.page.getByRole('button', { name: 'Hide this' }).click();
-  await expect(ann.page).toHaveURL('/');
+  await ann.page.getByText('Archive', { exact: true }).click();
   await expect(roomLink(ann.page, bob.username)).toHaveCount(0);
   const { name } = await bob.api<{ name: string }>('POST', '/direct', {
     username: ann.username,
   });
   await bob.api('POST', '/chat/send', { room: name, content: 'Now I am' });
+  await ann.page.getByRole('button', { name: /^Archived/ }).click();
   await expect(roomLink(ann.page, bob.username)).toContainText('Now I am');
+  // The click on the list closed the info.
+  await openPanel(ann.page, /^Contact info: /);
+  await ann.page.getByText('Archive', { exact: true }).click();
+  await expect(ann.page.getByRole('button', { name: /^Archived/ })).toHaveCount(
+    0,
+  );
+  await expect(roomLink(ann.page, bob.username)).toBeVisible();
 });
 
 test('block someone, and allow them again', async ({ browser }) => {

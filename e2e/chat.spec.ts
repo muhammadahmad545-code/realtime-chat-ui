@@ -70,7 +70,6 @@ test('answer, react, edit and delete, seen by both', async ({ browser }) => {
   let menu = await actionsFor(bob.page, 'Tea or cofee?');
   // Not his message, and he does not run the room.
   await expect(menu.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-  await expect(menu.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   await expect(menu.getByRole('button', { name: 'Pin' })).toHaveCount(0);
   await menu.getByRole('button', { name: 'React with 👍' }).click();
   const thumbs = annSees.getByRole('button', {
@@ -112,7 +111,7 @@ test('answer, react, edit and delete, seen by both', async ({ browser }) => {
   await menu.getByRole('button', { name: 'Delete' }).click();
   await ann.page
     .getByRole('dialog', { name: 'Delete this message?' })
-    .getByRole('button', { name: 'Delete' })
+    .getByRole('button', { name: 'Delete for everyone' })
     .click();
   await expect(bobSees.getByText('Message deleted')).toBeVisible();
   await expect(bobSees.getByText('Tea or coffee?')).toHaveCount(0);

@@ -14,6 +14,17 @@ export const isDirect = (room: string) => room.startsWith('dm.');
 export const titleOf = (room: ChatName) =>
   room.person?.name ?? (room.title || room.name);
 
+/** Your notes to yourself. */
+export const isOwnNotes = (room: Pick<ChatName, 'person'>, me: string) =>
+  room.person?.username === me;
+
+/** In some groups only the owner and admins write. */
+export const mayWrite = ({
+  adminsOnly,
+  role,
+}: Pick<RoomSummary, 'adminsOnly' | 'role'>) =>
+  !adminsOnly || role !== 'member';
+
 /** The sender of messages whose account is gone. */
 export const GONE = '[deleted]';
 
@@ -296,7 +307,9 @@ export const canEdit = (message: Message) =>
 
 /** An event stays on the lists for three hours after it began, for late people. */
 export const isOver = (event: ChatEvent, now = Date.now()) =>
-  Date.parse(event.startsAt) + 3 * 60 * 60_000 < now;
+  (event.endsAt
+    ? Date.parse(event.endsAt)
+    : Date.parse(event.startsAt) + 3 * 60 * 60_000) < now;
 
 const EMOJI =
   /^(\p{RI}\p{RI}|[#*\d]\uFE0F?\u20E3|\p{Extended_Pictographic}(\uFE0F|\p{EMod}|\u200D\p{Extended_Pictographic}|[\u{E0020}-\u{E007F}])*)$/u;

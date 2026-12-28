@@ -21,14 +21,15 @@ The people and messages in the screenshots are samples. The app itself starts em
 ## What it does
 
 - **Groups**: public groups anyone can find and join, or private groups that only invited people know about. Each has a name, a picture or an emoji, and a description. Invite someone by username, with a link that you can replace, or by showing a QR code.
-- **Direct messages**: search for a username and write to one person. Hide a conversation, or block someone you do not want to hear from.
+- **Direct messages**: search for a username, or choose from the people you know, and write to one person. Block someone you do not want to hear from.
+- **Notes to yourself**: a chat that only you can see, for lists, links and files.
 - **Your chats**: show all, the unread ones, your favourites or only groups. The menu with the three dots leads to a new group, your starred messages, events and the settings.
 - **Messages**: text, pictures, documents, stickers, emoji, answers, reactions, editing, deleting and pins. Languages written from right to left, such as Urdu, are shown correctly.
 - **Documents**: PDF, Word, Excel, PowerPoint, text and zip files up to 10 MB, several at once.
 - **Stickers**: send one from the set that is there, make your own from a picture or a drawing, and keep the ones others send you.
 - **Voice messages**: record up to five minutes, listen before you send, skip through and play faster.
 - **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
-- **Events**: plan a dinner or a match with a time and a place. Everyone says if they come, the next event is on top of the chat, all your events are on one page, and a file puts it into any calendar. Those who come are reminded half an hour before.
+- **Events**: plan a dinner or a match with a time, a length and a place. Everyone says if they come, the next event is on top of the chat, and all your events are on one page. One click opens Google Calendar with everything filled in, a file does the same for other calendars, and an address opens on a map. Those who come are reminded half an hour before.
 - **Reminders**: be told about a message again in an hour, tomorrow or at any time.
 - **Pictures and drawings**: send up to ten pictures at once, draw on them or on empty paper, and look through all pictures of a chat on the whole screen.
 - **Forward and star**: send a copy of a message to other chats, or star it to find it again on your private list.
@@ -38,11 +39,12 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Mute**: silence a chat for eight hours, a week or always, and choose if mentions still reach you.
 - **Disappearing messages**: new messages can be deleted for everyone after a day, a week or 30 days. In a group the admins choose, in a direct conversation either person.
 - **Text styles**: `*bold*`, `_italic_`, `~crossed out~` and `` `code` ``, by typing the signs, with Ctrl+B and Ctrl+I, or with the buttons that appear when you select text.
+- **Delete a message**: for everyone, or any message only for yourself.
 - **Delete a chat**: from your own list, with all its messages, while everyone else keeps theirs. You stay in a group, and a chat comes back with the next message. The owner can also delete a group for everyone.
-- **Your order**: keep the chats you use most at the top, and mark a chat as unread to come back to it.
+- **Your order**: keep the chats you use most at the top, mark a chat as unread to come back to it, and archive those you do not need now. They stay apart and quiet.
 - **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
 - **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. Pause them for an hour, eight hours or until the morning.
-- **Running a group**: call everybody with `@everyone`, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
+- **Running a group**: call everybody with `@everyone`, let only admins write, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
 - **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Every chat has its own queue, so a big file in one does not hold up the others, and a file on its way shows how far it is and can be stopped. Anything you missed is loaded.
 - **Invite a friend**: a link and a QR code that lead to a chat with you, also for someone without an account.
@@ -51,6 +53,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Nothing typed is lost**: half-written messages, profile changes and group settings are kept while you look at something else, and a dialog asks before it throws text away.
 - **Your look**: light or dark, six colours and five backgrounds for your chats.
 - **On your home screen**: it can be installed like an app, on a phone or a computer.
+- **Made for fingers**: on a phone, pull a message to the right to answer it, and hold a message or a chat for its menu.
 - **Comfort**: everything works with a keyboard, with shortcuts for the most used things (Ctrl+/ lists them).
 
 ### What it does not do

@@ -193,3 +193,50 @@ test('holding a finger on a chat opens its actions', async ({ page }) => {
   await link.tap();
   await expect(page).toHaveURL(`/chat/${room}`);
 });
+
+test('a message is pulled to answer it, and held for its menu', async ({
+  page,
+  context,
+}) => {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  const room = await makeRoom(ann, [bob]);
+  await bob.api('POST', '/chat/send', { room, content: 'Pull me' });
+  await openAs(page, ann);
+  await roomLink(page, room).tap();
+  await expect(messagesIn(page).getByText('Pull me')).toBeVisible();
+  const at = (await messagesIn(page).getByText('Pull me').boundingBox())!;
+  const x = at.x + 10;
+  const y = at.y + at.height / 2;
+  const finger = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', to = x) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: to, y }],
+    });
+  const pull = async (far: number) => {
+    await touch('touchStart');
+    for (let step = 1; step <= 8; step++) {
+      await touch('touchMove', x + (far * step) / 8);
+    }
+    await touch('touchEnd');
+  };
+  const answering = page.getByRole('button', { name: 'Do not reply' });
+
+  // A little is not enough.
+  await pull(30);
+  await expect(answering).toHaveCount(0);
+  await pull(110);
+  await expect(answering).toBeVisible();
+  await noSidewaysScroll(page);
+  const after = (await messagesIn(page).getByText('Pull me').boundingBox())!;
+  expect(after.x).toBe(at.x);
+  await answering.tap();
+
+  await touch('touchStart');
+  const menu = page.getByRole('dialog', { name: 'Message actions' });
+  await expect(menu).toBeVisible();
+  await touch('touchEnd');
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: 'Reply' }).tap();
+  await expect(answering).toBeVisible();
+});

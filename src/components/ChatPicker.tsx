@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useChat } from '../lib/chat';
-import { GONE, titleOf } from '../lib/messages';
+import { GONE, mayWrite, titleOf } from '../lib/messages';
 import type { RoomSummary } from '../lib/types';
 import Avatar from './Avatar';
 import RoomTile from './RoomTile';
@@ -72,8 +72,10 @@ export default function ChatPicker({
             >
               {titleOf(room)}
             </span>
-            {room.mutedUntil ? (
-              <span className="text-soft px-3 text-sm">You are muted</span>
+            {room.mutedUntil || !mayWrite(room) ? (
+              <span className="text-soft px-3 text-sm">
+                {room.mutedUntil ? 'You are muted' : 'Only admins write'}
+              </span>
             ) : (
               children(room, titleOf(room))
             )}

@@ -89,7 +89,7 @@ test.describe('events', () => {
 
     const download = ann.page.waitForEvent('download');
     await messagesIn(ann.page)
-      .getByRole('button', { name: 'Add to calendar' })
+      .getByRole('button', { name: /^File for Apple Calendar/ })
       .click();
     const file = await readFile(await (await download).path(), 'utf8');
     expect(file).toContain('SUMMARY:Dinner');
@@ -275,7 +275,7 @@ test.describe('pictures', () => {
     await menu.getByRole('button', { name: 'Delete' }).click();
     await ann.page
       .getByRole('dialog')
-      .getByRole('button', { name: 'Delete' })
+      .getByRole('button', { name: 'Delete for everyone' })
       .click();
     await expect(viewer).toHaveCount(0);
     await expect(pictures).toHaveCount(2);

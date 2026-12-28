@@ -48,8 +48,9 @@ export default function Shell({
     rooms?.reduce(
       (sum, room) =>
         sum +
-        ((room.notify === 'all' ? room.unread : room.mentions) ||
-          Number(room.marked)),
+        ((room.notify === 'all' && !room.archived
+          ? room.unread
+          : room.mentions) || Number(room.marked)),
       0,
     ) ?? 0;
   const notices = inbox?.unread ?? 0;
@@ -66,7 +67,7 @@ export default function Shell({
   // Alt with an arrow goes through your chats, Ctrl with / shows all keys.
   const list = useRef(rooms);
   useEffect(() => {
-    list.current = rooms;
+    list.current = rooms && rooms.filter((room) => !room.archived);
   }, [rooms]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {

@@ -67,6 +67,7 @@ export default function MessageMenu({
   me,
   role,
   muted,
+  silent,
   saved,
   actions,
   anchor,
@@ -76,6 +77,8 @@ export default function MessageMenu({
   me: string;
   role: Role;
   muted: boolean;
+  /** May not write here, but react and vote. */
+  silent: boolean;
   saved: boolean;
   actions: MessageActions;
   anchor: DOMRect;
@@ -156,7 +159,7 @@ export default function MessageMenu({
           </button>
         </div>
       )}
-      {!muted && item(Reply, 'Reply', () => actions.reply(message))}
+      {!muted && !silent && item(Reply, 'Reply', () => actions.reply(message))}
       {message.content &&
         item(Copy, 'Copy text', () => void copy(plainText(message.content)))}
       {!message.poll &&
@@ -171,6 +174,7 @@ export default function MessageMenu({
       {item(Eye, 'Seen and reactions', () => actions.info(message))}
       {mine &&
         !muted &&
+        !silent &&
         canEdit(message) &&
         item(Pencil, 'Edit', () => actions.edit(message))}
       {message.poll &&
@@ -191,8 +195,7 @@ export default function MessageMenu({
         !direct &&
         role !== 'owner' &&
         item(Flag, 'Report', () => actions.report(message))}
-      {(mine || staff) &&
-        item(Trash2, 'Delete', () => actions.remove(message), true)}
+      {item(Trash2, 'Delete', () => actions.remove(message), true)}
     </Dialog>
   );
 }

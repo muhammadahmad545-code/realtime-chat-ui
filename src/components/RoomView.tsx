@@ -26,8 +26,10 @@ import {
   GONE,
   isDirect,
   isGone,
+  isOwnNotes,
   KEEP_TIMES,
   listNames,
+  mayWrite,
   plainText,
   preview,
   seenBy,
@@ -45,6 +47,7 @@ import Celebration from './Celebration';
 import ChatMenu from './ChatMenu';
 import { NextEvent } from './ComingUp';
 import Composer from './Composer';
+import DeleteDialog from './DeleteDialog';
 import ForwardDialog from './ForwardDialog';
 import MessageItem, { OutgoingItem } from './MessageItem';
 import type { MessageActions } from './MessageMenu';
@@ -133,6 +136,7 @@ export default function RoomView({ name }: { name: string }) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [reporting, setReporting] = useState<Message | null>(null);
+  const [deleting, setDeleting] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
   /** The lists of people about one message. */
   const [people, setPeople] = useState<{
@@ -165,6 +169,7 @@ export default function RoomView({ name }: { name: string }) {
   const quote = useMemo(() => replyTo && toQuote(replyTo), [replyTo]);
   const role = room?.role ?? 'member';
   const muted = !!room?.mutedUntil;
+  const silent = !!room && !mayWrite(room);
   const rows = useMemo(() => toRows(messages), [messages]);
   const saved = useMemo(
     () => new Set(messages.map((m) => m.clientId).filter(Boolean)),
@@ -358,22 +363,7 @@ export default function RoomView({ name }: { name: string }) {
       setReplyTo(null);
       setEditing(message);
     },
-    remove: async (message: Message) => {
-      const yes = await confirm({
-        title: 'Delete this message?',
-        text: message.event
-          ? 'Whoever wanted to come is told that it is cancelled. This cannot be undone.'
-          : direct
-            ? 'It disappears for both of you. This cannot be undone.'
-            : 'It disappears for everyone in the group. This cannot be undone.',
-        action: 'Delete',
-        danger: true,
-      });
-      if (!yes) return;
-      await attempt(() =>
-        call(`/chat/messages/${message._id}`, { method: 'DELETE' }),
-      );
-    },
+    remove: setDeleting,
     react: (message: Message, emoji: string, on: boolean) =>
       attempt(() =>
         call(`/chat/messages/${message._id}/reactions`, {
@@ -450,6 +440,14 @@ export default function RoomView({ name }: { name: string }) {
     jump,
     profile: setPerson,
   };
+  const removeMessage = ({ _id }: Message, forAll: boolean) =>
+    attempt(
+      () =>
+        forAll
+          ? call(`/chat/messages/${_id}`, { method: 'DELETE' })
+          : call(`/chat/messages/${_id}/hide`, { method: 'POST' }),
+      forAll ? undefined : 'Deleted for you',
+    );
   const latestActions = useRef(latest);
   useEffect(() => {
     latestActions.current = latest;
@@ -457,7 +455,7 @@ export default function RoomView({ name }: { name: string }) {
   const [actions] = useState<MessageActions>(() => ({
     reply: (message) => latestActions.current.reply(message),
     edit: (message) => latestActions.current.edit(message),
-    remove: (message) => void latestActions.current.remove(message),
+    remove: (message) => latestActions.current.remove(message),
     react: (...args) => void latestActions.current.react(...args),
     pin: (...args) => void latestActions.current.pin(...args),
     report: (message) => latestActions.current.report(message),
@@ -542,6 +540,7 @@ export default function RoomView({ name }: { name: string }) {
   const known = room ?? chat.rooms?.find((one) => one.name === name);
   const title = known ? titleOf(known) : '';
   const other = known?.person ?? null;
+  const notes = !!known && isOwnNotes(known, me.username);
   const picture = (size: number) =>
     !direct ? (
       <RoomTile room={known ?? { name, icon: '' }} size={size} />
@@ -555,20 +554,22 @@ export default function RoomView({ name }: { name: string }) {
     );
   const about = !room
     ? '\u00a0'
-    : other
-      ? [
-          // Before the first message, and after blocking, neither of the two can see it.
-          other.username !== GONE &&
-            messages.length > 0 &&
-            !room.blocked &&
-            (online > 1 ? 'Online' : 'Not online'),
-          other.status,
-        ]
-          .filter(Boolean)
-          .join(', ')
-      : room.members.length === 1
-        ? 'Only you so far'
-        : listFirst(room.members, me.username);
+    : notes
+      ? 'Only you can see this'
+      : other
+        ? [
+            // Before the first message, and after blocking, neither of the two can see it.
+            other.username !== GONE &&
+              messages.length > 0 &&
+              !room.blocked &&
+              (online > 1 ? 'Online' : 'Not online'),
+            other.status,
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : room.members.length === 1
+          ? 'Only you so far'
+          : listFirst(room.members, me.username);
 
   if (r.closed) {
     return (
@@ -687,7 +688,7 @@ export default function RoomView({ name }: { name: string }) {
           <div
             ref={scroller}
             onScroll={onScroll}
-            className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
+            className="h-full overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none]"
             // Lets keyboard users scroll.
             tabIndex={0}
             role="region"
@@ -730,11 +731,13 @@ export default function RoomView({ name }: { name: string }) {
                     {title}
                   </h3>
                   <p className="text-soft mt-1 max-w-md">
-                    {direct
-                      ? 'Only the two of you are in this conversation.'
-                      : messages.length || waiting.length
-                        ? 'This is where the conversation began.'
-                        : 'Nobody has written here yet. Say the first thing.'}
+                    {notes
+                      ? 'A place for your notes, links and lists. Nobody else can see it.'
+                      : direct
+                        ? 'Only the two of you are in this conversation.'
+                        : messages.length || waiting.length
+                          ? 'This is where the conversation began.'
+                          : 'Nobody has written here yet. Say the first thing.'}
                   </p>
                 </div>
               )}
@@ -763,6 +766,7 @@ export default function RoomView({ name }: { name: string }) {
                         me={me.username}
                         role={role}
                         muted={muted}
+                        silent={silent}
                         seenText={
                           seen.length
                             ? direct
@@ -838,6 +842,10 @@ export default function RoomView({ name }: { name: string }) {
             An admin has muted you until {untilTime(room!.mutedUntil!)}. You can
             still read.
           </p>
+        ) : silent ? (
+          <p className="bg-field text-soft m-3 rounded-2xl px-4 py-3 text-center sm:mx-5">
+            Only admins can write in this group. You can react and vote.
+          </p>
         ) : (
           <Composer
             // A fresh box for each message being edited.
@@ -900,6 +908,16 @@ export default function RoomView({ name }: { name: string }) {
           username={person}
           room={room}
           onClose={() => setPerson(null)}
+        />
+      )}
+      {deleting && (
+        <DeleteDialog
+          message={deleting}
+          me={me.username}
+          role={role}
+          alone={notes}
+          onClose={() => setDeleting(null)}
+          onDelete={(message, forAll) => void removeMessage(message, forAll)}
         />
       )}
       {forwarding && (

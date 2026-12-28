@@ -6,6 +6,16 @@ import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 import TimeChoice, { useTime } from './TimeChoice';
 
+const LENGTHS = [
+  [0, 'Not sure yet'],
+  [30, '30 minutes'],
+  [60, '1 hour'],
+  [120, '2 hours'],
+  [180, '3 hours'],
+  [360, '6 hours'],
+  [24 * 60, 'A whole day'],
+] as const;
+
 /** Plans something to meet for. */
 export default function EventDialog({
   title,
@@ -22,6 +32,7 @@ export default function EventDialog({
   const id = useId();
   const [name, setName] = useState('');
   const [place, setPlace] = useState('');
+  const [minutes, setMinutes] = useState(0);
   const [error, setError] = useState('');
   const choice = useTime(() =>
     (
@@ -41,6 +52,9 @@ export default function EventDialog({
     if (problem) return setError(problem);
     onCreate(name.trim(), {
       startsAt: choice.time.toISOString(),
+      endsAt: minutes
+        ? new Date(choice.time.getTime() + minutes * 60_000).toISOString()
+        : null,
       place: place.trim(),
     });
     onClose();
@@ -66,6 +80,23 @@ export default function EventDialog({
         </div>
         <TimeChoice choice={choice} />
         <div>
+          <label className="label" htmlFor={`${id}-length`}>
+            How long does it take?
+          </label>
+          <select
+            id={`${id}-length`}
+            className="field"
+            value={minutes}
+            onChange={(event) => setMinutes(Number(event.target.value))}
+          >
+            {LENGTHS.map(([length, words]) => (
+              <option key={length} value={length}>
+                {words}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
           <label className="label" htmlFor={`${id}-place`}>
             Place or link{' '}
             <span className="text-soft font-normal">(not required)</span>
@@ -76,6 +107,7 @@ export default function EventDialog({
             dir="auto"
             value={place}
             onChange={(event) => setPlace(event.target.value)}
+            placeholder="An address opens on a map"
             maxLength={120}
             autoComplete="off"
           />

@@ -6,7 +6,7 @@ import { useChat } from './chat';
  * kept while someone looks at another page or closes a panel by accident. Fields they did
  * not touch keep following what is saved, for example from another device.
  */
-export function useDraft<T extends Record<string, string>>(
+export function useDraft<T extends Record<string, string | boolean>>(
   key: string,
   saved: T,
 ) {

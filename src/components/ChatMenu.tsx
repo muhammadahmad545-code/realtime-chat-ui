@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArchiveRestore,
   Ban,
   Bell,
   BellOff,
@@ -15,7 +17,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useBlock } from '../lib/direct';
-import { GONE } from '../lib/messages';
+import { useChat } from '../lib/chat';
+import { GONE, isOwnNotes } from '../lib/messages';
 import { placeNextTo } from '../lib/placeNextTo';
 import type { RoomDetails } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
@@ -38,12 +41,13 @@ export default function ChatMenu({
   onPanel: (panel: PanelName) => void;
   onMute: () => void;
 }) {
-  const { favourite, deleteChat } = useListActions();
+  const { favourite, archive, deleteChat } = useListActions();
+  const { me } = useChat();
   const { notify, unmute } = useNotify(room);
   const leave = useLeaveGroup();
   const block = useBlock();
   const { person } = room;
-  const { favourite: loved } = useMine(room);
+  const { favourite: loved, archived } = useMine(room);
   const item = (
     Icon: LucideIcon,
     text: string,
@@ -80,9 +84,15 @@ export default function ChatMenu({
       {loved
         ? item(HeartOff, 'Remove from favourites', () => favourite(room, false))
         : item(Heart, 'Add to favourites', () => favourite(room, true))}
+      {archived
+        ? item(ArchiveRestore, 'Take out of the archive', () =>
+            archive(room, false),
+          )
+        : item(Archive, 'Archive', () => archive(room, true))}
       {item(Trash2, 'Delete chat for me', () => deleteChat(room), true)}
       {person
         ? person.username !== GONE &&
+          !isOwnNotes(room, me.username) &&
           item(
             Ban,
             `${room.blocked ? 'Unblock' : 'Block'} ${person.name}`,

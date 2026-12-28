@@ -217,7 +217,7 @@ test('a reported message reaches the people who run the room', async ({
   await remove.getByRole('button', { name: 'Delete' }).click();
   await ann.page
     .getByRole('dialog')
-    .getByRole('button', { name: 'Delete' })
+    .getByRole('button', { name: 'Delete for everyone' })
     .click();
   await expect(messagesIn(bob.page).getByText('Message deleted')).toBeVisible();
 });

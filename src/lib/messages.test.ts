@@ -372,6 +372,7 @@ describe('emoji and celebrations', () => {
 describe('events', () => {
   const event = (startsAt: string) => ({
     startsAt,
+    endsAt: null as string | null,
     place: '',
     answers: { going: [], maybe: [], no: [] },
     cancelled: false,
@@ -386,9 +387,11 @@ describe('events', () => {
     expect(canEdit(dinner)).toBe(false);
   });
 
-  it('are over three hours after they began', () => {
+  it('are over at the end, or three hours after they began', () => {
     const party = event('2030-01-01T18:00:00.000Z');
     expect(isOver(party, Date.parse('2030-01-01T20:59:00.000Z'))).toBe(false);
     expect(isOver(party, Date.parse('2030-01-01T21:01:00.000Z'))).toBe(true);
+    party.endsAt = '2030-01-01T19:00:00.000Z';
+    expect(isOver(party, Date.parse('2030-01-01T19:01:00.000Z'))).toBe(true);
   });
 });

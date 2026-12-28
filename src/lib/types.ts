@@ -41,6 +41,8 @@ export type Answer = 'going' | 'maybe' | 'no';
 /** Something people meet for. Its name is the text of the message. */
 export interface ChatEvent {
   startsAt: string;
+  /** Not known for every event. */
+  endsAt: string | null;
   place: string;
   answers: Record<Answer, string[]>;
   cancelled: boolean;
@@ -110,6 +112,8 @@ export interface RoomInfo {
   createdAt: string;
   /** New messages disappear after this many hours. 0 keeps them. */
   keepHours: number;
+  /** Only the owner and admins write. */
+  adminsOnly: boolean;
   /** The other person, when this is a direct conversation. */
   person: User | null;
 }
@@ -119,6 +123,8 @@ export interface Membership {
   /** Kept above your other chats. */
   top: boolean;
   favourite: boolean;
+  /** Put aside, apart from your other chats. */
+  archived: boolean;
   /** When a mute you chose ends by itself. */
   quietUntil: string | null;
   mutedUntil: string | null;
@@ -213,6 +219,7 @@ export interface OutgoingMessage {
 
 export interface NewEvent {
   startsAt: string;
+  endsAt: string | null;
   place: string;
 }
 export interface NewPoll {

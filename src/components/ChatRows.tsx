@@ -1,4 +1,5 @@
 import {
+  Archive,
   Bell,
   BellOff,
   ChevronRight,
@@ -71,7 +72,7 @@ export function Row({
   );
 }
 
-function Switch({
+export function Switch({
   Icon,
   text,
   on,
@@ -149,7 +150,7 @@ export function ContentRows({
 
 /** Your own choices for a chat. Nobody else sees them. */
 export function ChoiceRows({ room }: { room: RoomDetails }) {
-  const { favourite, keepOnTop, markUnread } = useListActions();
+  const { favourite, keepOnTop, archive, markUnread } = useListActions();
   const { notify, quietUntil } = useNotify(room);
   const [muting, setMuting] = useState(false);
   const mine = useMine(room);
@@ -172,6 +173,12 @@ export function ChoiceRows({ room }: { room: RoomDetails }) {
         text="Keep at the top of my chats"
         on={mine.top}
         onChange={(on) => void keepOnTop(room, on)}
+      />
+      <Switch
+        Icon={Archive}
+        text="Archive"
+        on={mine.archived}
+        onChange={(on) => void archive(room, on)}
       />
       {mine.listed && (
         <Row

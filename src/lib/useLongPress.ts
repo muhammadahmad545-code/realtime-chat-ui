@@ -11,7 +11,11 @@ const HOLD_MS = 500;
 const SLACK_PX = 10;
 
 /** Opens a menu by holding a finger on something, or with the right mouse button. */
-export function useLongPress<T>(open: (what: T, at: DOMRect) => void) {
+export function useLongPress<T>(
+  open: (what: T, at: DOMRect) => void,
+  /** Without it the right button keeps the menu of the browser. */
+  mouse = true,
+) {
   const held = useRef({ timer: 0, x: 0, y: 0, opened: false });
   const stop = () => {
     clearTimeout(held.current.timer);
@@ -45,8 +49,9 @@ export function useLongPress<T>(open: (what: T, at: DOMRect) => void) {
     onTouchEnd: stop,
     onTouchCancel: stop,
     onContextMenu: (event: MouseEvent) => {
-      event.preventDefault();
       const { timer, opened } = held.current;
+      if (!mouse && !timer && !opened) return;
+      event.preventDefault();
       if (opened) return;
       if (timer) held.current.opened = true;
       stop();

@@ -19,6 +19,8 @@ import { imageUrl } from '../lib/api';
 import { clockTime, inSentence } from '../lib/dates';
 import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
 import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
+import { useLongPress } from '../lib/useLongPress';
+import { useSwipe } from '../lib/useSwipe';
 import Avatar from './Avatar';
 import EventCard, { EventTime } from './EventCard';
 import FileCard, { FileFacts } from './FileCard';
@@ -90,6 +92,8 @@ interface Props {
   me: string;
   role: Role;
   muted: boolean;
+  /** Only admins write here. */
+  silent: boolean;
   /** Who has read it, for your own messages. */
   seenText: string;
   /** Spell out who has seen it (on your newest message). */
@@ -103,12 +107,18 @@ interface Props {
 
 /** Only drawn again when something about this one message changes. */
 export default memo(function MessageItem(props: Props) {
-  const { message, first, last, me, role, muted, actions } = props;
+  const { message, first, last, me, role, muted, silent, actions } = props;
   const { sender, content, image, voice, file, sticker } = message;
   const { poll, event, replyTo, reactions } = message;
   const mine = sender === me;
   const from = mine ? 'you' : message.name;
   const [menu, setMenu] = useState<DOMRect | null>(null);
+  const canReply = !muted && !silent && !message.deleted;
+  const hold = useLongPress(
+    (_: Message, at) => setMenu(message.deleted ? null : at),
+    false,
+  )(message);
+  const swipe = useSwipe(() => actions.reply(message), canReply);
   /** A few emoji and nothing else are shown big, without a bubble. */
   const big =
     !image && !file && !poll && !event && !replyTo && !message.forwarded
@@ -118,8 +128,30 @@ export default memo(function MessageItem(props: Props) {
   return (
     <li
       id={`message-${message._id}`}
-      className={`group relative flex gap-2.5 ${first ? 'mt-4' : 'mt-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
+      {...hold}
+      onTouchStart={(event) => {
+        hold.onTouchStart(event);
+        swipe.onTouchStart(event);
+      }}
+      onTouchMove={(event) => {
+        hold.onTouchMove(event);
+        swipe.onTouchMove(event);
+      }}
+      onTouchEnd={(event) => {
+        hold.onTouchEnd();
+        swipe.onTouchEnd(event);
+      }}
+      onTouchCancel={(event) => {
+        hold.onTouchCancel();
+        swipe.onTouchCancel(event);
+      }}
+      className={`message-row group relative flex gap-2.5 ${first ? 'mt-4' : 'mt-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
     >
+      <Reply
+        size={22}
+        aria-hidden="true"
+        className="message-pull text-soft absolute top-1/2 -left-9"
+      />
       {!mine && (
         <span className="w-9 shrink-0">
           {first && (
@@ -276,7 +308,7 @@ export default memo(function MessageItem(props: Props) {
               >
                 <EllipsisVertical size={18} />
               </button>
-              {!muted && (
+              {canReply && (
                 <button
                   className="hover:bg-field hover:text-ink hidden h-9 w-8 place-items-center rounded-lg pointer-fine:grid"
                   aria-label={`Reply to ${from}`}
@@ -360,6 +392,7 @@ export default memo(function MessageItem(props: Props) {
           me={me}
           role={role}
           muted={muted}
+          silent={silent}
           saved={props.saved}
           actions={actions}
           anchor={menu}

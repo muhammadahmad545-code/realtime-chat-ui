@@ -97,7 +97,7 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
               <p dir="auto" className="mb-2 font-semibold wrap-anywhere">
                 {plainText(message.content)}
               </p>
-              <EventTime startsAt={event.startsAt} place={event.place} />
+              <EventTime {...event} />
               <p className="text-soft mt-2 text-sm">
                 <Link
                   className="text-ink font-semibold after:absolute after:inset-0"
@@ -170,10 +170,7 @@ export function EventList({
           >
             {plainText(message.content)}
           </button>
-          <EventTime
-            startsAt={message.event!.startsAt}
-            place={message.event!.place}
-          />
+          <EventTime {...message.event!} />
         </li>
       ))}
     </ul>

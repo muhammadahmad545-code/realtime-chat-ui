@@ -81,7 +81,10 @@ test('every page leads back to where you were', async ({ page }) => {
     page.getByRole('link', { name, exact: true }).click();
 
   await menu('Discover');
+  // Nobody presses the next one before the page is there.
+  await expect(back(room)).toBeVisible();
   await menu('Settings');
+  await expect(back('Discover')).toBeVisible();
   // Pressing the page you are on does not count as coming from it.
   await menu('Settings');
   await back('Discover').click();

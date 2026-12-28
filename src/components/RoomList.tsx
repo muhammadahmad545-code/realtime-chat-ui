@@ -1,4 +1,7 @@
 import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
   Bell,
   BellOff,
   CalendarDays,
@@ -60,7 +63,7 @@ const FILTERS: [Filter, string, (room: RoomSummary) => boolean, string][] = [
 ];
 interface Kept {
   text: string;
-  filter: Filter;
+  filter: Filter | 'archived';
   /** Opened from the unread ones: it stays there while you read it. */
   reading: string;
 }
@@ -82,7 +85,11 @@ export default function RoomList({ current }: { current?: string }) {
     forms.set(KEPT, { ...kept, ...next });
     setKeptNow({ ...kept, ...next });
   };
-  const { text, filter } = kept;
+  const { text } = kept;
+  const archived = rooms?.filter((room) => room.archived) ?? [];
+  const main = rooms?.filter((room) => !room.archived);
+  const filter =
+    kept.filter === 'archived' && !archived.length ? 'all' : kept.filter;
   const [menu, setMenu] = useState<{
     room: RoomSummary;
     at: DOMRect;
@@ -93,10 +100,15 @@ export default function RoomList({ current }: { current?: string }) {
   const [creating, setCreating] = useState(false);
   const [writing, setWriting] = useState(false);
   const wanted = text.trim().toLowerCase().replace(/^@/, '');
-  const [, , belongs, nothing] = FILTERS.find(([name]) => name === filter)!;
-  const all = wanted ? [...(rooms ?? []), ...offList] : (rooms ?? []);
+  const [, , belongs, nothing] =
+    FILTERS.find(([name]) => name === filter) ?? FILTERS[0]!;
+  // A search looks through all of them.
+  const all = wanted
+    ? [...(rooms ?? []), ...offList]
+    : filter === 'archived'
+      ? archived
+      : (main ?? []);
   const found = all.filter((room) => {
-    // A search looks through all of them.
     if (!wanted) {
       const reading =
         filter === 'unread' &&
@@ -163,7 +175,15 @@ export default function RoomList({ current }: { current?: string }) {
             />
           </div>
         )}
-        {!!rooms?.length && !wanted && (
+        {filter === 'archived' && !wanted && (
+          <button
+            className="button-plain -ml-2 mt-2"
+            onClick={() => keep({ filter: 'all' })}
+          >
+            <ArrowLeft size={19} aria-hidden="true" /> Archived chats
+          </button>
+        )}
+        {!!rooms?.length && !wanted && filter !== 'archived' && (
           <div
             role="group"
             aria-label="Show"
@@ -171,7 +191,7 @@ export default function RoomList({ current }: { current?: string }) {
           >
             {FILTERS.map(([name, words, belongs]) => {
               const count =
-                name === 'unread' ? rooms.filter(belongs).length : 0;
+                name === 'unread' ? main!.filter(belongs).length : 0;
               return (
                 <button
                   key={name}
@@ -229,13 +249,32 @@ export default function RoomList({ current }: { current?: string }) {
         )}
         {rooms && (rooms.length > 0 || wanted) && found.length === 0 && (
           <p className="text-soft px-2">
-            {wanted ? 'None of your chats match.' : nothing}{' '}
+            {wanted
+              ? 'None of your chats match.'
+              : nothing || 'All your chats are archived.'}{' '}
             {(wanted || filter === 'groups') && (
               <Link to="/discover" className="link">
                 Look in all public groups
               </Link>
             )}
           </p>
+        )}
+        {archived.length > 0 && filter === 'all' && !wanted && (
+          <button
+            className="hover:bg-field flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left font-semibold"
+            onClick={() => keep({ filter: 'archived' })}
+          >
+            <span className="grid w-11 place-items-center">
+              <Archive size={19} aria-hidden="true" className="text-soft" />
+            </span>
+            <span className="flex-1">Archived</span>
+            <span className="text-soft text-sm tabular-nums">
+              {archived.length}
+              <span className="sr-only">
+                {archived.length === 1 ? ' chat' : ' chats'}
+              </span>
+            </span>
+          </button>
         )}
         <ul className="space-y-0.5">
           {found.map((room) => (
@@ -293,15 +332,7 @@ export default function RoomList({ current }: { current?: string }) {
         />
       )}
       {creating && <CreateRoomDialog onClose={() => setCreating(false)} />}
-      {writing && (
-        <NewMessageDialog
-          onClose={() => setWriting(false)}
-          onNewGroup={() => {
-            setWriting(false);
-            setCreating(true);
-          }}
-        />
-      )}
+      {writing && <NewMessageDialog onClose={() => setWriting(false)} />}
     </section>
   );
 }
@@ -390,7 +421,7 @@ function MainMenu({
   const navigate = useNavigate();
   const { markRead } = useListActions();
   const signOut = useSignOut();
-  const unread = (rooms ?? []).filter(isNew);
+  const unread = (rooms ?? []).filter((room) => isNew(room) && !room.archived);
   const go = (to: string) => () =>
     navigate(to, { state: { back: 'your chats' } });
   const item = (Icon: LucideIcon, words: string, act: () => unknown) => (
@@ -430,7 +461,7 @@ function ChatMenu({
   onClose: () => void;
   onMute: () => void;
 }) {
-  const { favourite, keepOnTop, markRead, markUnread, deleteChat } =
+  const { favourite, keepOnTop, archive, markRead, markUnread, deleteChat } =
     useListActions();
   const { unmute } = useNotify(room);
   const leave = useLeaveGroup();
@@ -471,6 +502,11 @@ function ChatMenu({
       {isNew(room)
         ? item(MailOpen, 'Mark as read', () => markRead(room))
         : item(Mail, 'Mark as unread', () => markUnread(room))}
+      {room.archived
+        ? item(ArchiveRestore, 'Take out of the archive', () =>
+            archive(room, false),
+          )
+        : item(Archive, 'Archive', () => archive(room, true))}
       {item(Trash2, 'Delete chat for me', () => deleteChat(room), true)}
       {!room.person &&
         (room.role === 'owner'
@@ -505,7 +541,7 @@ function RoomLink({
 }) {
   const { name, person, lastMessage, unread, marked, mentions, online } = room;
   // A quiet chat still counts, but does not shout.
-  const loud = room.notify === 'all' || mentions > 0;
+  const loud = (room.notify === 'all' && !room.archived) || mentions > 0;
   return (
     <NavLink
       to={`/chat/${name}`}

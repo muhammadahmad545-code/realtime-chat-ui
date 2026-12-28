@@ -1,4 +1,11 @@
-import { LogOut, Pencil, Trash2, UserPlus, UsersRound } from 'lucide-react';
+import {
+  LogOut,
+  Megaphone,
+  Pencil,
+  Trash2,
+  UserPlus,
+  UsersRound,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
@@ -9,7 +16,7 @@ import { useUi } from '../lib/ui';
 import { useDraft } from '../lib/useDraft';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
-import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
+import { ChoiceRows, ContentRows, Row, Rows, Switch } from './ChatRows';
 import { CapacityField, MAX_TITLE } from './CreateRoomDialog';
 import GroupPicture from './GroupPicture';
 import { MemberList, mayInvite, type PanelName } from './RoomPanel';
@@ -189,11 +196,12 @@ export function EditGroup({ room }: { room: RoomDetails }) {
       title: titleOf(room),
       description: room.description,
       icon: room.icon,
+      adminsOnly: room.adminsOnly,
       visibility: room.visibility,
       capacity: String(room.capacity),
     },
   );
-  const { title, description, icon, visibility, capacity } = values;
+  const { title, description, icon, adminsOnly, visibility, capacity } = values;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -210,6 +218,7 @@ export function EditGroup({ room }: { room: RoomDetails }) {
             title: title.trim(),
             description,
             icon,
+            adminsOnly,
             // Only the owner may send these.
             ...(owner && { visibility, capacity: Number(capacity) }),
           },
@@ -276,6 +285,14 @@ export function EditGroup({ room }: { room: RoomDetails }) {
             onChange={(event) => change({ description: event.target.value })}
           />
         </div>
+        <Rows>
+          <Switch
+            Icon={Megaphone}
+            text="Only admins can write"
+            on={adminsOnly}
+            onChange={(next) => change({ adminsOnly: next })}
+          />
+        </Rows>
         {owner && (
           <>
             <VisibilityPicker

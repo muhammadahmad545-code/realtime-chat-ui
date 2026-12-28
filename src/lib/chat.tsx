@@ -143,7 +143,16 @@ export const withPerson = <T extends { person: User | null }>(
   room: T,
   user: User,
 ): T =>
-  room.person?.username === user.username ? { ...room, person: user } : room;
+  room.person?.username === user.username
+    ? {
+        ...room,
+        // In your notes to yourself the server adds this to your name.
+        person: room.person.name.endsWith(YOU)
+          ? { ...user, name: user.name + YOU }
+          : user,
+      }
+    : room;
+const YOU = ' (you)';
 
 /** The live connection and everything the pages share. */
 export function ChatProvider({
@@ -431,7 +440,8 @@ export function ChatProvider({
             ...list.filter((r) => r !== old),
           ]);
         });
-        if (isNew && (room?.notify ?? 'all') === 'all') {
+        const quiet = room?.archived || (room?.notify ?? 'all') !== 'all';
+        if (isNew && !quiet) {
           notifySoon(name, () =>
             showNotification(
               isDirect(name)
@@ -682,6 +692,12 @@ export function ChatProvider({
           ...(event && {
             eventAt: event.startsAt,
             eventPlace: event.place,
+            ...(event.endsAt && {
+              eventMinutes: Math.round(
+                (Date.parse(event.endsAt) - Date.parse(event.startsAt)) /
+                  60_000,
+              ),
+            }),
           }),
         },
       });
