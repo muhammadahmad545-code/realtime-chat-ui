@@ -54,13 +54,13 @@ export default function Reports({
             )}
             <div className="mt-2 flex gap-2">
               <button
-                className="button-quiet px-3 text-sm"
+                className="button-quiet button-small"
                 onClick={() => onJump(report.messageId)}
               >
                 Show message
               </button>
               <button
-                className="button-quiet px-3 text-sm"
+                className="button-quiet button-small"
                 onClick={async () => {
                   const done = await attempt(
                     () =>

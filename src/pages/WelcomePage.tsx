@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand';
 import RecoveryCode from '../components/RecoveryCode';
 import { useSession } from '../lib/session';
+import { useWarnBeforeLeaving } from '../lib/useWarnBeforeLeaving';
 
 /** Shown once after signing up or recovering: the only time the code can be seen. */
 export default function WelcomePage() {
@@ -18,12 +19,7 @@ export default function WelcomePage() {
     document.title = 'Your recovery code · Realtime Chat';
   }, []);
   // Closing or reloading the page now would lose the code for good.
-  useEffect(() => {
-    if (!recoveryCode) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [recoveryCode]);
+  useWarnBeforeLeaving(!!recoveryCode);
   if (!session) return <Navigate to="/login" replace />;
   if (!recoveryCode) return <Navigate to={next} replace />;
 

@@ -30,7 +30,7 @@ export default function EventsPage() {
           <ChatPicker>
             {({ name }, title) => (
               <button
-                className="button-quiet whole-row px-3 text-sm"
+                className="button-quiet whole-row button-small"
                 aria-label={`Make an event in ${title}`}
                 onClick={() =>
                   navigate(`/chat/${name}`, {

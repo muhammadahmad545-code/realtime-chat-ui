@@ -1,7 +1,8 @@
-import { Check, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { ListItem, Message } from '../lib/types';
 import { useLastChoice } from '../lib/useLastChoice';
+import TickBox from './TickBox';
 
 const MAX_ITEMS = 50;
 
@@ -124,12 +125,7 @@ function Item({
         data-tip={item.done ? `Done by ${item.done.name}` : undefined}
         onClick={() => choose(!done)}
       >
-        <span
-          aria-hidden="true"
-          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 border-current transition-colors ${done ? 'bg-current' : ''}`}
-        >
-          {done && <Check size={14} strokeWidth={4} className="list-check" />}
-        </span>
+        <TickBox on={done} className="mt-0.5" />
         <span
           dir="auto"
           className={`min-w-0 flex-1 wrap-anywhere ${done ? 'line-through opacity-75' : ''}`}

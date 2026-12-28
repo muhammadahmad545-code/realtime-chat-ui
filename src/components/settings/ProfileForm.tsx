@@ -7,6 +7,8 @@ import { useUi } from '../../lib/ui';
 import { useDraft } from '../../lib/useDraft';
 import Avatar from '../Avatar';
 import SaveBar from '../SaveBar';
+import TextField from '../TextField';
+import { formWith } from '../../lib/api';
 
 export default function ProfileForm() {
   const { me, call } = useChat();
@@ -34,9 +36,10 @@ export default function ProfileForm() {
     run(async () => {
       const picture = await preparePicture(file, { square: 256 });
       URL.revokeObjectURL(picture.preview);
-      const form = new FormData();
-      form.append('image', picture.blob, 'avatar');
-      return call<Profile>('/users/me/avatar', { method: 'PUT', body: form });
+      return call<Profile>('/users/me/avatar', {
+        method: 'PUT',
+        body: formWith('image', picture.blob, 'avatar'),
+      });
     }, 'Picture changed');
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -90,34 +93,21 @@ export default function ProfileForm() {
       <p>
         Your username is <strong>@{me.username}</strong>. It cannot be changed.
       </p>
-      <div>
-        <label className="label" htmlFor="name">
-          Name
-        </label>
-        <input
-          id="name"
-          className="field"
-          value={values.name}
-          onChange={(event) => change({ name: event.target.value })}
-          placeholder={me.username}
-          maxLength={40}
-          autoComplete="nickname"
-        />
-      </div>
-      <div>
-        <label className="label" htmlFor="status">
-          Status
-        </label>
-        <input
-          id="status"
-          className="field"
-          value={values.status}
-          onChange={(event) => change({ status: event.target.value })}
-          placeholder="What are you up to?"
-          maxLength={60}
-          autoComplete="off"
-        />
-      </div>
+      <TextField
+        label="Name"
+        value={values.name}
+        onChange={(name) => change({ name })}
+        placeholder={me.username}
+        maxLength={40}
+        autoComplete="nickname"
+      />
+      <TextField
+        label="Status"
+        value={values.status}
+        onChange={(status) => change({ status })}
+        placeholder="What are you up to?"
+        maxLength={60}
+      />
       <div>
         <label className="label" htmlFor="bio">
           About you

@@ -7,10 +7,10 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { imageUrl } from '../lib/api';
+import { imageUrl, formWith } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
-import { isBlank, titleOf } from '../lib/messages';
+import { isBlank, titleOf, membersText } from '../lib/messages';
 import type { Picture, RoomDetails, RoomSummary, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useDraft } from '../lib/useDraft';
@@ -25,6 +25,8 @@ import RoomTile from './RoomTile';
 import SaveBar from './SaveBar';
 import TimerChoice from './TimerChoice';
 import VisibilityPicker from './VisibilityPicker';
+import FormError from './FormError';
+import TextField from './TextField';
 
 const SHOWN = 6;
 
@@ -60,8 +62,7 @@ export default function RoomSettings({
           {title}
         </h3>
         <p className="text-soft">
-          {kind} group, {room.members.length}{' '}
-          {room.members.length === 1 ? 'member' : 'members'}
+          {kind} group, {membersText(room.members.length)}
         </p>
         {room.description && (
           <p dir="auto" className="mt-2 wrap-anywhere">
@@ -94,10 +95,7 @@ export default function RoomSettings({
       </Rows>
 
       <section aria-label="Members">
-        <h3 className="mb-1.5 font-bold">
-          {room.members.length}{' '}
-          {room.members.length === 1 ? 'member' : 'members'}
-        </h3>
+        <h3 className="mb-1.5 font-bold">{membersText(room.members.length)}</h3>
         <MemberList
           people={room.members}
           me={me}
@@ -235,10 +233,11 @@ export function EditGroup({ room }: { room: RoomDetails }) {
     await attempt(
       async () => {
         if (!picture) return call(path, { method: 'DELETE' });
-        const form = new FormData();
-        form.append('image', picture.blob, 'picture');
         URL.revokeObjectURL(picture.preview);
-        await call(path, { method: 'PUT', body: form });
+        await call(path, {
+          method: 'PUT',
+          body: formWith('image', picture.blob, 'picture'),
+        });
       },
       picture ? 'Picture changed' : 'Picture removed',
     );
@@ -248,20 +247,12 @@ export function EditGroup({ room }: { room: RoomDetails }) {
   return (
     <div className="space-y-7">
       <form onSubmit={save} noValidate className="space-y-5">
-        <div>
-          <label className="label" htmlFor="group-title">
-            Name
-          </label>
-          <input
-            id="group-title"
-            className="field"
-            dir="auto"
-            maxLength={MAX_TITLE}
-            value={title}
-            onChange={(event) => change({ title: event.target.value })}
-            autoComplete="off"
-          />
-        </div>
+        <TextField
+          label="Name"
+          maxLength={MAX_TITLE}
+          value={title}
+          onChange={(title) => change({ title })}
+        />
         <GroupPicture
           name={room.name}
           icon={icon}
@@ -305,11 +296,7 @@ export function EditGroup({ room }: { room: RoomDetails }) {
             />
           </>
         )}
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <SaveBar text="Save" changed={changed} busy={busy} onUndo={reset} />
       </form>
       <Bans room={room.name} />
@@ -335,7 +322,7 @@ function Bans({ room }: { room: string }) {
           >
             <span className="truncate">{user.name}</span>
             <button
-              className="button-quiet px-3 text-sm"
+              className="button-quiet button-small"
               aria-label={`Allow ${user.name} again`}
               onClick={async () => {
                 const done = await attempt(

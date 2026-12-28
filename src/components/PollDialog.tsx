@@ -1,8 +1,10 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { NewPoll } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 import GrowingList from './GrowingList';
+import FormError from './FormError';
+import TextField from './TextField';
 
 const MAX_ANSWERS = 10;
 
@@ -19,7 +21,6 @@ export default function PollDialog({
   onClose: () => void;
   onCreate: (question: string, poll: NewPoll) => void;
 }) {
-  const id = useId();
   const [question, setQuestion] = useState('');
   const [answers, setAnswers] = useState(['', '']);
   const [multiple, setMultiple] = useState(false);
@@ -45,21 +46,13 @@ export default function PollDialog({
   return (
     <Dialog title="New poll" onClose={() => void close()}>
       <form onSubmit={submit} className="space-y-5">
-        <div>
-          <label className="label" htmlFor={`${id}-question`}>
-            Question
-          </label>
-          <input
-            id={`${id}-question`}
-            className="field"
-            dir="auto"
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            maxLength={300}
-            autoComplete="off"
-            autoFocus
-          />
-        </div>
+        <TextField
+          label="Question"
+          value={question}
+          onChange={setQuestion}
+          maxLength={300}
+          autoFocus
+        />
         <GrowingList
           legend="Answers"
           each="Answer"
@@ -83,11 +76,7 @@ export default function PollDialog({
             ? `You and ${title} can both see who voted for what.`
             : `Everyone in ${title} can see who voted for what.`}
         </p>
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full">Send poll</button>
       </form>
     </Dialog>

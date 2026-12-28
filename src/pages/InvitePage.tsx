@@ -1,12 +1,13 @@
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
 import Shell from '../components/Shell';
 import { useChat } from '../lib/chat';
-import { titleOf } from '../lib/messages';
+import { titleOf, membersText } from '../lib/messages';
 import type { RoomInfo } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
+import FormError from '../components/FormError';
+import { useSubmit } from '../lib/useSubmit';
 
 /** Where an invitation link leads. */
 export default function InvitePage() {
@@ -22,19 +23,13 @@ export default function InvitePage() {
   } = useLoad<RoomInfo & { joined: boolean }>(path);
   // Anything else, such as a lost connection, says nothing about the link.
   const broken = status === 404 || status === 400;
-  const [problem, setProblem] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { error: problem, busy, send } = useSubmit();
 
-  const join = async () => {
-    setBusy(true);
-    try {
+  const join = () =>
+    send(async () => {
       const { name } = await call<{ name: string }>(path, { method: 'POST' });
       navigate(`/chat/${name}`, { replace: true });
-    } catch (failed) {
-      setProblem((failed as Error).message);
-      setBusy(false);
-    }
-  };
+    });
 
   return (
     <Shell title="Invitation">
@@ -72,13 +67,9 @@ export default function InvitePage() {
             )}
             <p className="text-soft mt-2">
               {room.visibility === 'private' ? 'Private' : 'Public'} group with{' '}
-              {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}
+              {membersText(room.memberCount)}
             </p>
-            {problem && (
-              <p role="alert" className="text-danger mt-4">
-                {problem}
-              </p>
-            )}
+            <FormError text={problem} className="mt-4" />
             <button
               className="button mt-6 w-full"
               onClick={() => void join()}

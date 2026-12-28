@@ -1,14 +1,13 @@
 import { ReceiptText } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import Problem from '../components/Problem';
 import Shell, { Page } from '../components/Shell';
-import { Empty, LoadingRows } from '../components/States';
+import { Empty, Waiting } from '../components/States';
 import { useChat } from '../lib/chat';
 import { listNames, plainText, titleOf } from '../lib/messages';
 import { money } from '../lib/money';
 import type { MessageInChat } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useFromChats } from '../lib/useFromChats';
+import MessageLink from '../components/MessageLink';
 
 /** One sum for each currency: "PKR 500.00 and $3.00". */
 function total(parts: { amount: number; currency: string }[]): string {
@@ -66,14 +65,13 @@ export default function BillsPage() {
             >
               {/* On a phone the amount goes below. */}
               <div className="min-w-0 flex-1 basis-52">
-                <Link
-                  dir="auto"
-                  className="block font-semibold wrap-anywhere after:absolute after:inset-0"
-                  to={`/chat/${room.name}`}
-                  state={{ came: true, jump: message._id }}
+                <MessageLink
+                  message={message}
+                  room={room}
+                  className="block wrap-anywhere"
                 >
                   {plainText(message.content)}
-                </Link>
+                </MessageLink>
                 <p className="text-soft text-sm wrap-anywhere">
                   {mine
                     ? `From ${listNames(names)}`
@@ -88,7 +86,7 @@ export default function BillsPage() {
               </span>
               {!mine && (
                 <button
-                  className="button-quiet relative z-10 px-3 text-sm"
+                  className="button-quiet relative z-10 button-small"
                   aria-label={`I paid ${money(amount, currency)} for ${message.content}`}
                   onClick={() => void pay({ message, room })}
                 >
@@ -104,10 +102,8 @@ export default function BillsPage() {
   return (
     <Shell title="Bills">
       <Page title="Bills">
-        {error && !data ? (
-          <Problem text={error} onRetry={reload} />
-        ) : !data ? (
-          <LoadingRows />
+        {!data ? (
+          <Waiting error={error} onRetry={reload} />
         ) : !open.length ? (
           <Empty Icon={ReceiptText} title="No unpaid bills">
             To share a cost with others, open a chat, press + next to the

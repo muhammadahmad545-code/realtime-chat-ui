@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useChat } from '../lib/chat';
-import { GONE, mayWrite, titleOf } from '../lib/messages';
+import { GONE, mayWrite, titleOf, matches } from '../lib/messages';
 import type { RoomSummary } from '../lib/types';
 import ChatPicture from './ChatPicture';
 import SearchField from './SearchField';
@@ -17,13 +17,11 @@ export default function ChatPicker({
 }) {
   const { rooms } = useChat();
   const [text, setText] = useState('');
-  const wanted = text.trim().toLowerCase();
+  const wanted = text.trim();
   const others = (rooms ?? []).filter(
     ({ name, person }) => name !== except && person?.username !== GONE,
   );
-  const found = others.filter((room) =>
-    titleOf(room).toLowerCase().includes(wanted),
-  );
+  const found = others.filter((room) => matches(wanted, titleOf(room)));
   if (!others.length) {
     return (
       <p>

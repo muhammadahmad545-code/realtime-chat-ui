@@ -2,14 +2,13 @@ import { Compass, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MAX_TITLE } from '../components/CreateRoomDialog';
-import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
 import SearchField from '../components/SearchField';
 import Shell, { Page } from '../components/Shell';
-import { Empty, LoadingRows } from '../components/States';
+import { Empty, Waiting } from '../components/States';
 import { useStartChat } from '../components/useStartChat';
 import { useChat } from '../lib/chat';
-import { keepPlaces, titleOf } from '../lib/messages';
+import { keepPlaces, titleOf, membersText } from '../lib/messages';
 import { stillAt } from '../lib/stillAt';
 import type { FoundRoom } from '../lib/types';
 import { useUi } from '../lib/ui';
@@ -80,8 +79,9 @@ export default function DiscoverPage() {
           value={text}
           onText={setText}
         />
-        {error && <Problem text={error} onRetry={reload} />}
-        {!data && !error && <LoadingRows what="Loading groups…" />}
+        {!data && (
+          <Waiting error={error} onRetry={reload} what="Loading groups…" />
+        )}
         {data?.length === 0 && (
           <Empty
             Icon={Compass}
@@ -133,7 +133,7 @@ function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
       </div>
       <div className="flex w-full items-center justify-between gap-3 self-end">
         <p className="text-soft text-sm">
-          {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}
+          {membersText(room.memberCount)}
           {room.online > 0 && (
             <span className="text-online font-semibold">
               , {room.online} online

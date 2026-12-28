@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Picture } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
+import FormError from './FormError';
 
 const COLOURS = {
   Black: '#111827',
@@ -148,11 +149,7 @@ export default function DrawDialog({
           onPointerCancel={stop}
         />
       </div>
-      {problem && (
-        <p role="alert" className="text-danger mt-3">
-          {problem}
-        </p>
-      )}
+      <FormError text={problem} className="mt-3" />
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Colour</legend>

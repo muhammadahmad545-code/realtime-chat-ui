@@ -7,11 +7,12 @@ import { useUi } from '../../lib/ui';
 import { useLoad } from '../../lib/useLoad';
 import Dialog from '../Dialog';
 import PasswordField from '../PasswordField';
-import Problem from '../Problem';
 import RecoveryCode from '../RecoveryCode';
 import ConfirmPassword from './ConfirmPassword';
 import TwoStep from './TwoStep';
-import { LoadingRows } from '../States';
+import { Waiting } from '../States';
+import FormError from '../FormError';
+import { useSubmit } from '../../lib/useSubmit';
 
 /** Everything about getting into your account, and out of it. */
 export default function Account() {
@@ -76,8 +77,7 @@ function PasswordForm() {
   const { toast } = useUi();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { error, setError, busy, send } = useSubmit();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -87,9 +87,7 @@ function PasswordForm() {
       );
       return;
     }
-    setBusy(true);
-    setError('');
-    try {
+    await send(async () => {
       await call('/auth/password', {
         method: 'POST',
         body: { password: current, newPassword: next },
@@ -97,10 +95,7 @@ function PasswordForm() {
       setCurrent('');
       setNext('');
       toast('Password changed. Your other devices are signed out.');
-    } catch (problem) {
-      setError((problem as Error).message);
-    }
-    setBusy(false);
+    });
   };
   return (
     <form onSubmit={submit} noValidate className="max-w-sm space-y-5">
@@ -115,11 +110,7 @@ function PasswordForm() {
         onChange={setNext}
         isNew
       />
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      )}
+      <FormError text={error} />
       <button className="button" disabled={busy}>
         Change password
       </button>
@@ -188,8 +179,7 @@ function Sessions() {
     await attempt(() => call(path, { method: 'DELETE' }), done);
     reload();
   };
-  if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <LoadingRows />;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   return (
     <>
       <ul className="space-y-3">
@@ -213,7 +203,7 @@ function Sessions() {
             </span>
             {!session.current && (
               <button
-                className="button-quiet px-3 text-sm"
+                className="button-quiet button-small"
                 aria-label={`Sign out ${session.device}`}
                 onClick={() =>
                   void end(`/auth/sessions/${session.id}`, 'Signed out there')

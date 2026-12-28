@@ -2,8 +2,7 @@ import { useBlock } from '../../lib/direct';
 import type { User } from '../../lib/types';
 import { useLoad } from '../../lib/useLoad';
 import Avatar from '../Avatar';
-import Problem from '../Problem';
-import { LoadingRows } from '../States';
+import { Waiting } from '../States';
 
 /** They cannot write to you or invite you. */
 export default function Blocked() {
@@ -11,8 +10,7 @@ export default function Blocked() {
   const { data, error, reload } = useLoad<User[]>('/users/me/blocked', {
     events: ['blocked'],
   });
-  if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <LoadingRows />;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   if (!data.length) {
     return (
       <p className="text-soft">
@@ -33,7 +31,7 @@ export default function Blocked() {
             </span>
           </span>
           <button
-            className="button-quiet px-3 text-sm"
+            className="button-quiet button-small"
             aria-label={`Unblock ${user.name}`}
             onClick={() => void block(user, false)}
           >

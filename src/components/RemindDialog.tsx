@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useChat } from '../lib/chat';
-import { atNine, inOneHour, inSentence, timeProblem } from '../lib/dates';
+import { inSentence, timeProblem, usualTimes } from '../lib/dates';
 import { preview } from '../lib/messages';
 import type { Message } from '../lib/types';
 import { useUi } from '../lib/ui';
 import Dialog from './Dialog';
 import TimeChoice, { useTime } from './TimeChoice';
+import FormError from './FormError';
 
 /** Asks when to come back to a message. */
 export default function RemindDialog({
@@ -18,14 +19,7 @@ export default function RemindDialog({
   const { call, reminders } = useChat();
   const { attempt } = useUi();
   const now = reminders.find((r) => r.message._id === message._id);
-  const choice = useTime(
-    () => [
-      ['In one hour', inOneHour()],
-      ['Tomorrow morning', atNine('tomorrow')],
-      ['Next Monday', atNine('monday')],
-    ],
-    now?.at,
-  );
+  const choice = useTime(usualTimes, now?.at);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<unknown>, done: string) => {
@@ -58,11 +52,7 @@ export default function RemindDialog({
           </span>
         </blockquote>
         <TimeChoice choice={choice} hint="Nobody else can see this." />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full" disabled={busy}>
           {now ? 'Save' : 'Remind me'}
         </button>

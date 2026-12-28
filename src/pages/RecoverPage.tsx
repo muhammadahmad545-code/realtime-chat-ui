@@ -4,6 +4,9 @@ import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
 import { request } from '../lib/api';
 import { pageAfter, useSession, type SignInReply } from '../lib/session';
+import FormError from '../components/FormError';
+import TextField from '../components/TextField';
+import { useSubmit } from '../lib/useSubmit';
 
 /** Choose a new password with the recovery code. */
 export default function RecoverPage() {
@@ -12,8 +15,7 @@ export default function RecoverPage() {
   const [username, setUsername] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { error, setError, busy, send } = useSubmit();
 
   useEffect(() => {
     document.title = 'Reset your password · Realtime Chat';
@@ -37,19 +39,14 @@ export default function RecoverPage() {
       );
       return;
     }
-    setBusy(true);
-    setError('');
-    try {
+    await send(async () =>
       signIn(
         await request<SignInReply>('/auth/recover', {
           method: 'POST',
           body: { username: username.trim(), code: code.trim(), password },
         }),
-      );
-    } catch (problem) {
-      setError((problem as Error).message);
-      setBusy(false);
-    }
+      ),
+    );
   };
 
   return (
@@ -59,46 +56,30 @@ export default function RecoverPage() {
         use two-step sign-in, this turns it off.
       </p>
       <form onSubmit={submit} noValidate className="space-y-5">
-        <div>
-          <label className="label" htmlFor="username">
-            Username
-          </label>
-          <input
-            id="username"
-            className="field"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="code">
-            Recovery code
-          </label>
-          <input
-            id="code"
-            className="field font-mono uppercase placeholder:normal-case"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={60}
-          />
-        </div>
+        <TextField
+          label="Username"
+          value={username}
+          onChange={setUsername}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <TextField
+          label="Recovery code"
+          className="font-mono uppercase placeholder:normal-case"
+          value={code}
+          onChange={setCode}
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={60}
+        />
         <PasswordField
           label="New password"
           value={password}
           onChange={setPassword}
           isNew
         />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full" disabled={busy}>
           {busy ? 'One moment…' : 'Set new password'}
         </button>

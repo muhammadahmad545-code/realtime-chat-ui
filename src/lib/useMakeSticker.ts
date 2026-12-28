@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useChat } from './chat';
 import { preparePicture } from './picture';
 import { useUi } from './ui';
+import { formWith } from './api';
 
 const SIDE = 400;
 /** What the server takes. */
@@ -22,9 +23,10 @@ export function useMakeSticker() {
           most: MAX_BYTES,
         });
         URL.revokeObjectURL(picture.preview);
-        const form = new FormData();
-        form.append('image', picture.blob, 'sticker');
-        await call('/stickers', { method: 'POST', body: form });
+        await call('/stickers', {
+          method: 'POST',
+          body: formWith('image', picture.blob, 'sticker'),
+        });
       }, 'Your sticker is ready');
       setBusy(false);
     },

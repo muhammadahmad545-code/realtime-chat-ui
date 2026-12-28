@@ -77,20 +77,20 @@ export default function LaterList({
             )}
             <div className="mt-2 flex flex-wrap gap-2">
               <button
-                className="button-quiet px-3 text-sm"
+                className="button-quiet button-small"
                 disabled={busy === item._id}
                 onClick={() => void sendNow(item)}
               >
                 Send now
               </button>
               <button
-                className="button-quiet px-3 text-sm"
+                className="button-quiet button-small"
                 onClick={() => setEditing(item)}
               >
                 Change
               </button>
               <button
-                className="button-quiet text-danger px-3 text-sm"
+                className="button-quiet text-danger button-small"
                 disabled={busy === item._id}
                 onClick={() => void remove(item)}
               >

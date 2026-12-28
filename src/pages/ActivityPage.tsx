@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import ComingUp from '../components/ComingUp';
-import Problem from '../components/Problem';
 import Shell, { Page } from '../components/Shell';
-import { Empty, LoadingRows } from '../components/States';
+import { Empty, Waiting } from '../components/States';
 import { useChat } from '../lib/chat';
 import { timeAgo } from '../lib/dates';
 import { GONE, isDirect, plainText, titleOf } from '../lib/messages';
@@ -66,10 +65,7 @@ export default function ActivityPage() {
   return (
     <Shell title="Activity">
       <Page title="Activity">
-        {!activity && activityError && (
-          <Problem text={activityError} onRetry={loadActivity} />
-        )}
-        {!activity && !activityError && <LoadingRows />}
+        {!activity && <Waiting error={activityError} onRetry={loadActivity} />}
         <ComingUp />
         {activity?.items.length === 0 && (
           <Empty Icon={Bell} title="Nothing here yet">
@@ -97,7 +93,7 @@ export default function ActivityPage() {
                     <strong>{notice.title}</strong>
                   ) : (
                     <Link
-                      className="font-semibold after:absolute after:inset-0"
+                      className="whole-row font-semibold"
                       to={`/chat/${notice.room}`}
                       state={
                         notice.type === 'report'

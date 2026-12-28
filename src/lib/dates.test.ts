@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  atNine,
   clockTime,
   greeting,
   idAt,
-  inOneHour,
+  usualTimes,
   timeSpan,
   toLocalInput,
 } from './dates';
+
+const usual = (name: string, now: Date) =>
+  usualTimes(now).find(([words]) => words === name)![1];
 
 describe('times for messages that are sent later', () => {
   it('are written the way the field wants them, and read back the same', () => {
@@ -19,11 +21,13 @@ describe('times for messages that are sent later', () => {
   it('suggest the next hour, the next morning and the next Monday', () => {
     const sunday = new Date(2026, 0, 31 + 1, 23, 30); // 1 February 2026
     expect(sunday.getDay()).toBe(0);
-    expect(toLocalInput(inOneHour(sunday))).toBe('2026-02-02T00:30');
-    expect(toLocalInput(atNine('tomorrow', sunday))).toBe('2026-02-02T09:00');
-    expect(toLocalInput(atNine('monday', sunday))).toBe('2026-02-02T09:00');
+    expect(toLocalInput(usual('In one hour', sunday))).toBe('2026-02-02T00:30');
+    expect(toLocalInput(usual('Tomorrow morning', sunday))).toBe(
+      '2026-02-02T09:00',
+    );
+    expect(toLocalInput(usual('Next Monday', sunday))).toBe('2026-02-02T09:00');
     const monday = new Date(2026, 1, 2, 8, 0);
-    expect(toLocalInput(atNine('monday', monday))).toBe('2026-02-09T09:00');
+    expect(toLocalInput(usual('Next Monday', monday))).toBe('2026-02-09T09:00');
   });
 });
 

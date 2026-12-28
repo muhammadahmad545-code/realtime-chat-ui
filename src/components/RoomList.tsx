@@ -32,11 +32,10 @@ import {
   preview,
   snippet,
   titleOf,
+  matches,
 } from '../lib/messages';
 import type { MessageInChat, RoomSummary } from '../lib/types';
-import { useDebounced } from '../lib/useDebounced';
 import { useListActions } from '../lib/useListActions';
-import { useLoad } from '../lib/useLoad';
 import { useLongPress } from '../lib/useLongPress';
 import { useMinute } from '../lib/useMinute';
 import { useSignOut } from '../lib/useSignOut';
@@ -51,6 +50,7 @@ import { LoadingRows } from './States';
 import StatusStrip from './StatusStrip';
 import { useStartChat } from './useStartChat';
 import { useStatusViewer } from './useStatusViewer';
+import { useSearch } from '../lib/useSearch';
 
 export const SEARCH_ID = 'search-chats';
 const KEPT = 'chats';
@@ -137,7 +137,7 @@ export default function RoomList({ current }: { current?: string }) {
   const [statusStrip] = useChoice('statusStrip');
   const [more, setMore] = useState<DOMRect | null>(null);
   const start = useStartChat();
-  const wanted = text.trim().toLowerCase().replace(/^@/, '');
+  const wanted = text.trim().replace(/^@/, '');
   const [, , belongs, nothing] =
     filters.find(([name]) => name === filter) ?? FILTERS[0]!;
   // A search looks through all of them.
@@ -156,9 +156,9 @@ export default function RoomList({ current }: { current?: string }) {
       return belongs(room) || reading;
     }
     const { title, description, person } = room;
-    return (
-      person ? [person.name, person.username] : [title, description]
-    ).some((words) => (words ?? '').toLowerCase().includes(wanted));
+    return person
+      ? matches(wanted, person.name, person.username)
+      : matches(wanted, title, description);
   });
 
   return (
@@ -403,11 +403,10 @@ export default function RoomList({ current }: { current?: string }) {
 /** Messages with this text, from all your chats. */
 function FoundMessages({ text }: { text: string }) {
   const { me } = useChat();
-  const query = useDebounced(text);
-  const { data, error, current, reload } = useLoad<MessageInChat[]>(
-    query.length > 1 ? `/search?q=${encodeURIComponent(query)}` : null,
+  const { found, query, error, reload } = useSearch<MessageInChat>(
+    text,
+    (query) => `/search?q=${query}`,
   );
-  const found = text === query && current ? data : null;
   return (
     <section aria-label="Messages found" className="mt-4">
       <h2 className="px-2 font-bold">Messages</h2>

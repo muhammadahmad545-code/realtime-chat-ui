@@ -1,9 +1,9 @@
 import { BellOff } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { momentName } from '../lib/dates';
 import { preview, titleOf } from '../lib/messages';
 import { useUi } from '../lib/ui';
+import MessageLink from './MessageLink';
 
 /** Messages you want to be told about again. */
 export default function ReminderList() {
@@ -15,13 +15,9 @@ export default function ReminderList() {
         <li key={message._id} className="relative flex items-start gap-3.5">
           <div className="min-w-0 flex-1">
             <p className="text-soft text-sm">
-              <Link
-                className="text-ink font-semibold after:absolute after:inset-0"
-                to={`/chat/${room.name}`}
-                state={{ came: true, jump: message._id }}
-              >
+              <MessageLink message={message} room={room} className="text-ink">
                 {titleOf(room)}
-              </Link>
+              </MessageLink>
               , {momentName(at)}
             </p>
             <p dir="auto" className="line-clamp-2 wrap-anywhere">

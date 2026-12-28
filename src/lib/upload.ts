@@ -1,4 +1,4 @@
-import { API_URL, ApiError, problem } from './api';
+import { API_URL, ApiError, problem, UNREACHABLE } from './api';
 
 /** Without any progress for this long, the connection is too bad for a file. */
 const STUCK_MS = 60_000;
@@ -40,8 +40,7 @@ export function upload<T>(
       alive();
       if (total) onProgress(loaded / total);
     };
-    request.onerror = () =>
-      fail(new ApiError('Cannot reach the server. Check your connection.', 0));
+    request.onerror = () => fail(new ApiError(UNREACHABLE, 0));
     request.onload = () => {
       let data: unknown = null;
       try {

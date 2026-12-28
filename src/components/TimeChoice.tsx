@@ -32,7 +32,7 @@ export default function TimeChoice({
           <button
             key={name}
             type="button"
-            className={`button-quiet px-3 text-sm ${toLocalInput(date) === text ? 'bg-tint' : ''}`}
+            className={`button-quiet button-small ${toLocalInput(date) === text ? 'bg-tint' : ''}`}
             aria-pressed={toLocalInput(date) === text}
             onClick={() => setText(toLocalInput(date))}
           >

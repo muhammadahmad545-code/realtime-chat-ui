@@ -27,7 +27,7 @@ export default function ContactDialog({
         >
           {(user) => (
             <button
-              className="button-quiet px-3 text-sm whole-row"
+              className="button-quiet button-small whole-row"
               aria-label={`Send ${user.name}`}
               onClick={() => {
                 onSend(user);

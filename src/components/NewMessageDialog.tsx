@@ -31,7 +31,7 @@ export default function NewMessageDialog({ onClose }: { onClose: () => void }) {
             return (
               <button
                 // The whole row can be pressed.
-                className="button-quiet px-3 text-sm whole-row"
+                className="button-quiet button-small whole-row"
                 aria-label={
                   mine ? 'Write notes to yourself' : `Message ${user.name}`
                 }

@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { User } from '../lib/types';
-import { useDebounced } from '../lib/useDebounced';
-import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
+import FormError from './FormError';
+import { useSearch } from '../lib/useSearch';
 
 /** Finds people by name. What can be done with each of them is up to the caller. */
 export default function PeopleSearch({
@@ -22,14 +22,12 @@ export default function PeopleSearch({
 }) {
   const id = useId();
   const [text, setText] = useState('');
-  const query = useDebounced(text.trim());
-  const { data, error, current } = useLoad<User[]>(
-    query.length > 1 ? `/users?q=${encodeURIComponent(query)}` : null,
-  );
-  // Not those of the name before: a quick click would choose the wrong person.
-  const typed = text.trim();
-  const people = typed.length > 1 && typed === query && current ? data : null;
-  const suggesting = !typed && suggested.length > 0;
+  const {
+    found: people,
+    tooShort,
+    error,
+  } = useSearch<User>(text, (query) => `/users?q=${query}`);
+  const suggesting = !text.trim() && suggested.length > 0;
   return (
     <>
       <form onSubmit={(event) => event.preventDefault()} role="search">
@@ -48,11 +46,7 @@ export default function PeopleSearch({
           autoFocus={autoFocus}
         />
       </form>
-      {error && (
-        <p role="alert" className="text-danger py-1 text-sm">
-          {error}
-        </p>
-      )}
+      <FormError text={error} className="py-1 text-sm" />
       {suggesting && <h3 className="mt-5 font-bold">People you know</h3>}
       <ul
         className="mt-2 space-y-1"
@@ -74,7 +68,7 @@ export default function PeopleSearch({
           </li>
         ))}
       </ul>
-      {typed.length < 2 && !suggesting && (
+      {tooShort && !suggesting && (
         <p className="text-soft py-1 text-sm">
           Type at least two letters of a name or username.
         </p>

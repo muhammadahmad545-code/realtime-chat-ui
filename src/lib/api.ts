@@ -5,6 +5,8 @@ export const API_URL = (
 /** Pictures and recordings. */
 export const imageUrl = (id: string) => `${API_URL}/images/${id}`;
 
+export const UNREACHABLE = 'Cannot reach the server. Check your connection.';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -12,6 +14,19 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** For sending a file, with what else belongs to it. */
+export function formWith(
+  field: string,
+  file: Blob,
+  name: string,
+  more: Record<string, string> = {},
+) {
+  const form = new FormData();
+  Object.entries(more).forEach(([key, text]) => form.append(key, text));
+  form.append(field, file, name);
+  return form;
 }
 
 interface Options {
@@ -44,7 +59,7 @@ export async function request<T>(path: string, options: Options = {}) {
     text = await response.text();
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new ApiError('Cannot reach the server. Check your connection.', 0);
+    throw new ApiError(UNREACHABLE, 0);
   }
 
   const data = parse(text);
@@ -52,7 +67,7 @@ export async function request<T>(path: string, options: Options = {}) {
     throw new ApiError(problem(response.status, data), response.status);
   if (data === undefined) {
     // From something in between, such as the sign-in page of a hotel network.
-    throw new ApiError('Cannot reach the server. Check your connection.', 0);
+    throw new ApiError(UNREACHABLE, 0);
   }
   return data as T;
 }
@@ -72,7 +87,7 @@ export async function requestFile(
     throw new ApiError(problem(response.status, data), response.status);
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError('Cannot reach the server. Check your connection.', 0);
+    throw new ApiError(UNREACHABLE, 0);
   }
 }
 

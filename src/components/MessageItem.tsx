@@ -26,7 +26,13 @@ import { memo, useRef, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { useChoice } from '../lib/choices';
 import { clockTime, inSentence } from '../lib/dates';
-import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
+import {
+  EVERYONE,
+  listNames,
+  onlyEmoji,
+  plainText,
+  GONE,
+} from '../lib/messages';
 import type {
   AboutStatus,
   Message,
@@ -236,7 +242,7 @@ export default memo(function MessageItem(props: Props) {
               className="rounded-full"
               onClick={() => actions.profile(sender)}
               aria-label={`About ${message.name}`}
-              disabled={sender === '[deleted]'}
+              disabled={sender === GONE}
             >
               <Avatar
                 user={{
@@ -257,7 +263,7 @@ export default memo(function MessageItem(props: Props) {
           <button
             className="on-backdrop mb-1 max-w-full truncate text-sm font-semibold enabled:hover:underline"
             onClick={() => actions.profile(sender)}
-            disabled={sender === '[deleted]'}
+            disabled={sender === GONE}
           >
             {message.name}
           </button>

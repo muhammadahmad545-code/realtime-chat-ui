@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { isWide } from './useMedia';
 
 const GAP = 4;
 const EDGE = 8;
@@ -9,7 +10,7 @@ export function placeNextTo(
   /** How far the menu starts to the left of the button. */
   shift = 110,
 ): CSSProperties | undefined {
-  if (!matchMedia('(min-width: 48rem)').matches) return undefined;
+  if (!isWide()) return undefined;
   const above = button.top > innerHeight / 2;
   const space = above ? button.top : innerHeight - button.bottom;
   return {

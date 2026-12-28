@@ -39,7 +39,7 @@ export default function InviteSection({ room }: { room: RoomDetails }) {
             <span className="text-soft text-sm">Invited</span>
           ) : (
             <button
-              className="button-quiet px-3 text-sm"
+              className="button-quiet button-small"
               onClick={() => void invite(user)}
               aria-label={`Invite ${user.name}`}
             >

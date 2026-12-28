@@ -8,6 +8,8 @@ import Dialog from '../Dialog';
 import Problem from '../Problem';
 import QrCode from '../QrCode';
 import ConfirmPassword from './ConfirmPassword';
+import FormError from '../FormError';
+import { useSubmit } from '../../lib/useSubmit';
 
 interface Setup {
   secret: string;
@@ -88,19 +90,14 @@ function SetUp({
   const { call } = useChat();
   const copy = useCopy();
   const [code, setCode] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { error, setError, busy, send } = useSubmit();
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!code) return setError('Enter the 6-digit code from the app.');
-    setBusy(true);
-    try {
+    await send(async () => {
       await call('/auth/two-step/confirm', { method: 'POST', body: { code } });
       onDone();
-    } catch (problem) {
-      setError((problem as Error).message);
-      setBusy(false);
-    }
+    });
   };
   return (
     <Dialog title="Connect your authenticator app" onClose={onClose}>
@@ -135,11 +132,7 @@ function SetUp({
           value={code}
           onChange={setCode}
         />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full" disabled={busy}>
           Turn on
         </button>

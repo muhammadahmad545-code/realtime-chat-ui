@@ -1,9 +1,8 @@
 import { ArrowLeft, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import { clockTime, dayName, untilTime } from '../lib/dates';
-import { isDirect, preview, RANK, titleOf } from '../lib/messages';
+import { isDirect, preview, RANK, titleOf, matches } from '../lib/messages';
 import type { Member, Message, MessageInChat, RoomDetails } from '../lib/types';
-import { useDebounced } from '../lib/useDebounced';
 import { useLoad } from '../lib/useLoad';
 import Avatar from './Avatar';
 import DirectAbout from './DirectAbout';
@@ -12,7 +11,8 @@ import Problem from './Problem';
 import RoomSettings, { EditGroup } from './RoomSettings';
 import SearchField from './SearchField';
 import SharedThings from './SharedThings';
-import { LoadingRows } from './States';
+import { Waiting } from './States';
+import { useSearch } from '../lib/useSearch';
 
 export type PanelName =
   'about' | 'people' | 'pins' | 'starred' | 'shared' | 'search' | 'edit';
@@ -77,7 +77,7 @@ export default function RoomPanel({
       ref={ref}
       tabIndex={-1}
       aria-label={room.person ? 'Contact info' : 'Group info'}
-      className="bg-canvas border-line panel absolute inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-[352px] sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
+      className="bg-canvas border-line absolute inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-[352px] sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
       <div className="border-line bg-raised flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,var(--safe-top))] pb-2 xl:min-h-[4.05rem]">
         {part !== 'about' && (
@@ -211,11 +211,9 @@ function People({
   onPerson: (username: string) => void;
 }) {
   const [text, setText] = useState('');
-  const wanted = text.trim().toLowerCase().replace(/^@/, '');
+  const wanted = text.trim().replace(/^@/, '');
   const found = room.members.filter(({ user }) =>
-    [user.name, user.username].some((name) =>
-      name.toLowerCase().includes(wanted),
-    ),
+    matches(wanted, user.name, user.username),
   );
   const group = (title: string, people: Member[]) =>
     people.length > 0 && (
@@ -299,8 +297,7 @@ function Pins({
     events: ['message:update', 'messages:gone'],
   });
 
-  if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <LoadingRows />;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   if (!data.length) {
     return (
       <p className="text-soft">
@@ -331,8 +328,7 @@ function Starred({
   const { data, error, reload } = useLoad<MessageInChat[]>('/saved', {
     events: ['saved', 'message:update', 'messages:gone'],
   });
-  if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <LoadingRows />;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   const here = data.filter((item) => item.room.name === room);
   if (!here.length) {
     return (
@@ -364,15 +360,12 @@ function SearchMessages({
   onText: (text: string) => void;
   onJump: (id: string) => void;
 }) {
-  const query = useDebounced(text.trim());
-  const { data, error, current, reload } = useLoad<Message[]>(
-    query.length > 1
-      ? `/rooms/${room}/search?q=${encodeURIComponent(query)}`
-      : null,
-  );
-  // Not those of the word before.
-  const typed = text.trim();
-  const results = typed.length > 1 && typed === query && current ? data : null;
+  const {
+    found: results,
+    tooShort,
+    error,
+    reload,
+  } = useSearch<Message>(text, (query) => `/rooms/${room}/search?q=${query}`);
   return (
     <>
       <SearchField
@@ -384,7 +377,7 @@ function SearchMessages({
       {error && <Problem text={error} onRetry={reload} />}
       <p role="status" className="text-soft mt-3 text-sm">
         {!results
-          ? typed.length < 2
+          ? tooShort
             ? 'Type at least two letters.'
             : error
               ? ''

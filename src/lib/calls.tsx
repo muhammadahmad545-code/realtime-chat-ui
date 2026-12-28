@@ -15,6 +15,7 @@ import { isPaused } from './quiet';
 import { clearNotifications, pushWorks, tagOf } from './push';
 import { startRinging } from './sound';
 import { useUi } from './ui';
+import { useWarnBeforeLeaving } from './useWarnBeforeLeaving';
 
 interface CallsContext {
   /** The call that is going on, or null. */
@@ -77,12 +78,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   // Closing the page ends the call, so the browser asks first.
   const busy = !!call && phase !== 'incoming' && phase !== 'over';
-  useEffect(() => {
-    if (!busy) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [busy]);
+  useWarnBeforeLeaving(busy);
 
   const value = useMemo(
     () => ({

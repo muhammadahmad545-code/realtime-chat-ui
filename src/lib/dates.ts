@@ -107,8 +107,7 @@ export function toLocalInput(date: Date): string {
   return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
-export const inOneHour = (now = new Date()) =>
-  new Date(now.getTime() + 60 * 60_000);
+const inOneHour = (now = new Date()) => new Date(now.getTime() + 60 * 60_000);
 
 /**
  * The smallest id a message of this moment can have: ids begin with the second they were
@@ -119,12 +118,6 @@ export const idAt = (date: Date) =>
     .toString(16)
     .padStart(8, '0')
     .padEnd(24, '0');
-
-/** Nine in the morning, on the next day or the next Monday. */
-export function atNine(day: 'tomorrow' | 'monday', now = new Date()): Date {
-  const ahead = day === 'tomorrow' ? 1 : (8 - now.getDay()) % 7 || 7;
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, 9);
-}
 
 export const isAhead = (date: Date) => date.getTime() > Date.now();
 
@@ -137,6 +130,13 @@ export function greeting(now = new Date()): string {
 /** A full hour, some days from today. */
 export const atHour = (hour: number, ahead: number, now = new Date()) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, hour);
+
+/** Times that people often choose for something that is not today. */
+export const usualTimes = (now = new Date()): [string, Date][] => [
+  ['In one hour', inOneHour(now)],
+  ['Tomorrow morning', atHour(9, 1, now)],
+  ['Next Monday', atHour(9, (8 - now.getDay()) % 7 || 7, now)],
+];
 
 const YEAR_MS = 365 * 24 * 60 * 60_000;
 /** Why the server would not take this time, or an empty text. */

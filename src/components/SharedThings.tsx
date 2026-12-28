@@ -9,9 +9,8 @@ import { useLoad } from '../lib/useLoad';
 import { EventList } from './ComingUp';
 import FileCard from './FileCard';
 import PictureViewer from './PictureViewer';
-import Problem from './Problem';
 import VoicePlayer from './VoicePlayer';
-import { LoadingRows } from './States';
+import { Waiting } from './States';
 
 type Kind = 'pictures' | 'files' | 'links' | 'recordings' | 'events';
 interface SharedPage {
@@ -105,8 +104,7 @@ function Things({
     };
   }, [socket]);
 
-  if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <LoadingRows />;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   const first = new Set(data.messages.map((m) => m._id));
   const messages = [
     ...data.messages,

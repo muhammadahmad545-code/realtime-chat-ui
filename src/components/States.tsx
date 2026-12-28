@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import Problem from './Problem';
 
 /** There is nothing here yet: why, and what can be done about it. */
 export function Empty({
@@ -50,5 +51,24 @@ export function LoadingRows({
         </div>
       ))}
     </div>
+  );
+}
+
+/** Instead of a list that is not there yet: it is on its way, or something went wrong. */
+export function Waiting({
+  error,
+  onRetry,
+  what,
+  rows,
+}: {
+  error: string;
+  onRetry: () => void;
+  what?: string;
+  rows?: number;
+}) {
+  return error ? (
+    <Problem text={error} onRetry={onRetry} />
+  ) : (
+    <LoadingRows what={what} rows={rows} />
   );
 }

@@ -7,6 +7,8 @@ import { COLOURS, type Colour } from '../lib/theme';
 import { usePicture } from '../lib/usePicture';
 import { useSafeClose, useUi } from '../lib/ui';
 import Dialog from './Dialog';
+import FormError from './FormError';
+import { formWith } from '../lib/api';
 
 const MAX_LENGTH = 300;
 
@@ -39,11 +41,9 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
     const done = await attempt(async () => {
       let image = {};
       if (picture) {
-        const form = new FormData();
-        form.append('image', picture.blob, 'status');
         const { id } = await call<{ id: string }>('/chat/images', {
           method: 'POST',
-          body: form,
+          body: formWith('image', picture.blob, 'status'),
         });
         image = {
           imageId: id,
@@ -144,11 +144,7 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
             }}
           />
         </div>
-        {error && (
-          <p role="alert" className="text-danger mt-3">
-            {error}
-          </p>
-        )}
+        <FormError text={error} className="mt-3" />
         <p className="text-soft mt-4 text-sm">
           People you wrote to in a private chat can see it for 24 hours.
         </p>

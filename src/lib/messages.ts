@@ -354,7 +354,6 @@ export function callText({ video, result }: CallRecord, mine = false) {
   return `${name}, ${how}`;
 }
 
-/** Only a call you missed is something new to you. */
 /** How much of what is new here should catch your eye. None in a muted chat. */
 export const loudCount = ({
   notify,
@@ -364,6 +363,7 @@ export const loudCount = ({
 }: Pick<RoomSummary, 'notify' | 'archived' | 'unread' | 'mentions'>) =>
   notify === 'off' ? 0 : notify === 'all' && !archived ? unread : mentions;
 
+/** Only a call you missed is something new to you. */
 export const isNews = ({ call }: Pick<Message, 'call'>) =>
   !call || call.result === 'missed';
 
@@ -504,6 +504,14 @@ function isAddress(text: string): boolean {
 const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Z}\u2800]/gu;
 
 /** Is there nothing to see in it? The server does not accept such a message. */
+/** "1 member", "12 members" */
+export const membersText = (count: number) =>
+  `${count} ${count === 1 ? 'member' : 'members'}`;
+
+/** Whether what someone looks for is in one of these. */
+export const matches = (wanted: string, ...texts: (string | undefined)[]) =>
+  texts.some((text) => text?.toLowerCase().includes(wanted.toLowerCase()));
+
 export const isBlank = (text: string) => !text.replace(INVISIBLE, '');
 
 /** With a full stop, unless there is something like it already. */

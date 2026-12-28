@@ -11,6 +11,9 @@ import Dialog from './Dialog';
 import GroupPicture from './GroupPicture';
 import PeopleSearch from './PeopleSearch';
 import VisibilityPicker from './VisibilityPicker';
+import FormError from './FormError';
+import TextField from './TextField';
+import { formWith } from '../lib/api';
 
 export const MAX_MEMBERS = 500;
 export const MAX_TITLE = 50;
@@ -76,11 +79,9 @@ export default function CreateRoomDialog({
     // The group is there now. What does not work can be done again in its info.
     const failed: string[] = [];
     if (picture) {
-      const form = new FormData();
-      form.append('image', picture.blob, 'picture');
       await call(`/rooms/${group.name}/picture`, {
         method: 'PUT',
-        body: form,
+        body: formWith('image', picture.blob, 'picture'),
       }).catch(() => failed.push('its picture'));
     }
     for (const { username, name } of people) {
@@ -104,26 +105,20 @@ export default function CreateRoomDialog({
   return (
     <Dialog title="New group" onClose={() => void close()}>
       <form id={id} onSubmit={submit} noValidate className="space-y-5">
-        <div>
-          <label className="label" htmlFor={`${id}-title`}>
-            Name
-          </label>
-          <input
-            id={`${id}-title`}
-            className="field"
-            dir="auto"
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setNameless(false);
-            }}
-            aria-invalid={nameless}
-            aria-describedby={nameless ? `${id}-nameless` : undefined}
-            placeholder="Weekend cricket"
-            maxLength={MAX_TITLE}
-            autoComplete="off"
-            autoFocus
-          />
+        <TextField
+          id={`${id}-title`}
+          label="Name"
+          value={title}
+          onChange={(text) => {
+            setTitle(text);
+            setNameless(false);
+          }}
+          aria-invalid={nameless}
+          aria-describedby={nameless ? `${id}-nameless` : undefined}
+          placeholder="Weekend cricket"
+          maxLength={MAX_TITLE}
+          autoFocus
+        >
           {nameless && (
             <p
               id={`${id}-nameless`}
@@ -133,7 +128,7 @@ export default function CreateRoomDialog({
               Give the group a name.
             </p>
           )}
-        </div>
+        </TextField>
         <GroupPicture
           name={title || 'group'}
           icon={icon}
@@ -143,21 +138,13 @@ export default function CreateRoomDialog({
           onProblem={setError}
         />
         <VisibilityPicker value={visibility} onChange={setVisibility} />
-        <div>
-          <label className="label" htmlFor={`${id}-about`}>
-            What is it about?{' '}
-            <span className="text-soft font-normal">Optional</span>
-          </label>
-          <input
-            id={`${id}-about`}
-            className="field"
-            dir="auto"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            maxLength={200}
-            autoComplete="off"
-          />
-        </div>
+        <TextField
+          label="What is it about?"
+          optional
+          value={description}
+          onChange={setDescription}
+          maxLength={200}
+        />
       </form>
       {/* Not inside the form: Enter in the search must not make the group. */}
       <div className="mt-5">
@@ -191,7 +178,7 @@ export default function CreateRoomDialog({
               <span className="text-soft text-sm">Added</span>
             ) : (
               <button
-                className="button-quiet whole-row px-3 text-sm"
+                className="button-quiet whole-row button-small"
                 aria-label={`Add ${user.name}`}
                 onClick={() => setPeople((old) => [...old, user])}
               >
@@ -201,11 +188,7 @@ export default function CreateRoomDialog({
           }
         </PeopleSearch>
       </div>
-      {error && (
-        <p role="alert" className="text-danger mt-4">
-          {error}
-        </p>
-      )}
+      <FormError text={error} className="mt-4" />
       <button form={id} className="button mt-5 w-full" disabled={busy}>
         {busy ? 'One moment…' : 'Create group'}
       </button>
@@ -220,22 +203,16 @@ export function CapacityField({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const id = useId();
   return (
-    <div>
-      <label className="label" htmlFor={id}>
-        Most people allowed
-      </label>
-      <input
-        id={id}
-        className="field w-28"
-        type="number"
-        inputMode="numeric"
-        min={2}
-        max={MAX_MEMBERS}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
+    <TextField
+      label="Most people allowed"
+      className="w-28"
+      type="number"
+      inputMode="numeric"
+      min={2}
+      max={MAX_MEMBERS}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

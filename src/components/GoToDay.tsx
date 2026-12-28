@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { atHour, dayName, toLocalInput } from '../lib/dates';
 import Dialog from './Dialog';
+import FormError from './FormError';
 
 const BEGINNING = 'The beginning';
 const dayOf = (date: Date) => toLocalInput(date).slice(0, 10);
@@ -52,7 +53,7 @@ export default function GoToDay({
             <button
               key={name}
               type="button"
-              className="button-quiet px-3.5 text-sm"
+              className="button-quiet button-small"
               onClick={() => go(day, name === BEGINNING)}
             >
               {name}
@@ -75,11 +76,7 @@ export default function GoToDay({
           The chat began{' '}
           {dayName(since).replace(/^(To|Yes)/, (w) => w.toLowerCase())}.
         </p>
-        {error && (
-          <p role="alert" className="text-danger mt-2">
-            {error}
-          </p>
-        )}
+        <FormError text={error} className="mt-2" />
         <button className="button mt-5 w-full">Show this day</button>
       </form>
     </Dialog>

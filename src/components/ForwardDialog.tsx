@@ -54,7 +54,7 @@ export default function ForwardDialog({
             </span>
           ) : (
             <button
-              className="button-quiet px-3 text-sm"
+              className="button-quiet button-small"
               aria-label={`Send to ${title}`}
               disabled={sent[room.name] === 'busy'}
               onClick={() => void send(room)}

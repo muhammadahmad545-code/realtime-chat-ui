@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
-import { API_URL, ApiError, request } from './api';
+import { API_URL, ApiError, request, formWith } from './api';
 import { showNotification } from './desktop-notifications';
 import { keepOutbox, keptFor } from './kept';
 import {
@@ -50,6 +50,7 @@ import type {
 import { withProfile } from './statuses';
 import { useUi } from './ui';
 import { TOO_SLOW, upload } from './upload';
+import { useWarnBeforeLeaving } from './useWarnBeforeLeaving';
 
 export type RemovedReason = 'left' | 'removed' | 'banned' | 'deleted';
 
@@ -720,8 +721,7 @@ export function ChatProvider({
           : voice
             ? ['/chat/voice', 'voice']
             : ['/chat/files', 'file'];
-        const form = new FormData();
-        form.append(field!, file, document?.name ?? 'file');
+        const form = formWith(field!, file, document?.name ?? 'file');
         const stop = new AbortController();
         uploads.current.set(clientId, stop);
         let progress = 0;
@@ -889,12 +889,7 @@ export function ChatProvider({
 
   // Closing the page would lose what has not been sent, so the browser asks first.
   const unsent = outbox.some((item) => !item.sent);
-  useEffect(() => {
-    if (!unsent) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [unsent]);
+  useWarnBeforeLeaving(unsent);
 
   // Send what could not leave while there was no connection.
   useEffect(() => {

@@ -1,12 +1,10 @@
 import { Star, StarOff } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import LaterList from '../components/LaterList';
-import Problem from '../components/Problem';
 import ReminderList from '../components/ReminderList';
 import Sticker from '../components/Sticker';
 import Shell, { Page } from '../components/Shell';
-import { Empty, LoadingRows } from '../components/States';
+import { Empty, Waiting } from '../components/States';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
@@ -14,6 +12,7 @@ import { preview, titleOf } from '../lib/messages';
 import type { MessageInChat } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 import { useStar } from '../lib/useStar';
+import MessageLink from '../components/MessageLink';
 
 /** Messages you starred, from all your chats. Only you see this list. */
 export default function StarredPage() {
@@ -44,8 +43,7 @@ export default function StarredPage() {
         {later.length + reminders.length > 0 && !!data?.length && (
           <h2 className="mb-3 text-xl font-bold">Starred</h2>
         )}
-        {error && <Problem text={error} onRetry={reload} />}
-        {!data && !error && <LoadingRows />}
+        {!data && <Waiting error={error} onRetry={reload} />}
         {data?.length === 0 && (
           <Empty Icon={Star} title="Nothing starred yet">
             Open the menu next to any message and choose “Star”. You find it
@@ -67,13 +65,9 @@ export default function StarredPage() {
                 <p className="wrap-anywhere">
                   <strong>{message.name}</strong>{' '}
                   {room.person ? 'in your conversation with' : 'in'}{' '}
-                  <Link
-                    className="font-semibold after:absolute after:inset-0"
-                    to={`/chat/${room.name}`}
-                    state={{ came: true, jump: message._id }}
-                  >
+                  <MessageLink message={message} room={room}>
                     {titleOf(room)}
-                  </Link>
+                  </MessageLink>
                 </p>
                 {message.sticker ? (
                   <Sticker sticker={message.sticker} size={96} />

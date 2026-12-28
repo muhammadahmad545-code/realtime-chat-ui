@@ -1,9 +1,10 @@
 import { useId, useState, type FormEvent } from 'react';
-import { atNine, inOneHour, timeProblem } from '../lib/dates';
+import { timeProblem, usualTimes } from '../lib/dates';
 import { isBlank } from '../lib/messages';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 import TimeChoice, { useTime } from './TimeChoice';
+import FormError from './FormError';
 
 /** Writes a message for a later time, or changes one that waits. */
 export default function LaterDialog({
@@ -28,14 +29,7 @@ export default function LaterDialog({
 }) {
   const id = useId();
   const [text, setText] = useState(before);
-  const choice = useTime(
-    () => [
-      ['In one hour', inOneHour()],
-      ['Tomorrow morning', atNine('tomorrow')],
-      ['Next Monday', atNine('monday')],
-    ],
-    sendAt,
-  );
+  const choice = useTime(usualTimes, sendAt);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const close = useSafeClose(text !== before, onClose);
@@ -81,11 +75,7 @@ export default function LaterDialog({
           choice={choice}
           hint="It will be sent even if you are offline."
         />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full" disabled={busy}>
           {action}
         </button>

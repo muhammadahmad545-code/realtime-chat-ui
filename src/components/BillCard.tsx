@@ -3,6 +3,7 @@ import { GONE } from '../lib/messages';
 import { money } from '../lib/money';
 import type { Bill, Message } from '../lib/types';
 import { useLastChoice } from '../lib/useLastChoice';
+import TickBox from './TickBox';
 
 /** A shared cost: who paid it, and who still has to pay their part. */
 export default function BillCard({
@@ -141,12 +142,7 @@ function Share({
         disabled={disabled}
         onClick={() => choose(!on)}
       >
-        <span
-          aria-hidden="true"
-          className={`grid size-5 shrink-0 place-items-center rounded-md border-2 border-current transition-colors ${on ? 'bg-current' : ''}`}
-        >
-          {on && <Check size={14} strokeWidth={4} className="list-check" />}
-        </span>
+        <TickBox on={on} />
         <Part name={name} amount={amount} text={on ? 'Paid' : 'Not paid yet'} />
       </button>
     </li>

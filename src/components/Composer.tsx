@@ -40,7 +40,7 @@ import { useChat, type Attachment, type NewMessage } from '../lib/chat';
 import { useChoice } from '../lib/choices';
 import { duration, inSentence } from '../lib/dates';
 import { documentProblem, DOCUMENTS, fileSize } from '../lib/files';
-import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
+import { EVERYONE, isBlank, mentionAt, matches } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import type {
   Member,
@@ -72,6 +72,7 @@ import { QuoteText } from './MessageItem';
 import PollDialog from './PollDialog';
 import SwitchInput from './SwitchInput';
 import VoicePlayer from './VoicePlayer';
+import FormError from './FormError';
 
 const StickerPanel = lazy(PARTS.stickers);
 const MAX_LENGTH = 2000;
@@ -196,16 +197,14 @@ export default function Composer({
   const panel = useRef<HTMLDivElement>(null);
   const typingSent = useRef(-Infinity);
 
-  const wanted = query?.toLowerCase();
   const suggestions =
-    wanted === undefined
+    query === null
       ? []
       : [...members.map(({ user }) => user), ...(mayCallAll ? [ALL] : [])]
           .filter(
             (user) =>
               user.username !== me.username &&
-              (user.username.toLowerCase().includes(wanted) ||
-                user.name.toLowerCase().includes(wanted)),
+              matches(query, user.username, user.name),
           )
           .slice(0, 6);
   const suggestion = suggestions[Math.min(chosen, suggestions.length - 1)];
@@ -551,11 +550,7 @@ export default function Composer({
             </span>
           </button>
         )}
-        {error && (
-          <p role="alert" className="text-danger pb-2 text-sm">
-            {error}
-          </p>
-        )}
+        <FormError text={error} className="pb-2 text-sm" />
         {suggestions.length > 0 && (
           <ul
             id={listId}

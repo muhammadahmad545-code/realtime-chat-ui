@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Location } from '../lib/types';
 import { whereAmI } from '../lib/whereAmI';
 import Dialog from './Dialog';
+import FormError from './FormError';
 
 /** Says who gets it before the browser is asked where this device is. */
 export default function LocationDialog({
@@ -45,11 +46,7 @@ export default function LocationDialog({
         {direct ? title : `Everyone in ${title}`} can see where you are right
         now. It does not change when you move.
       </p>
-      {error && (
-        <p role="alert" className="text-danger mt-4">
-          {error}
-        </p>
-      )}
+      <FormError text={error} className="mt-4" />
       <button
         className="button mt-6 w-full"
         disabled={busy}

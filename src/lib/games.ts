@@ -12,7 +12,11 @@ export const COLUMNS: Record<GameKind, number> = { three: 3, four: 7 };
 /** The field a piece ends up in, or null when there is no room. The server checks it too. */
 export function landing({ kind, board }: Game, place: number): number | null {
   if (kind === 'three') return board[place] === null ? place : null;
-  for (let at = board.length - 7 + place; at >= 0; at -= 7) {
+  for (
+    let at = board.length - COLUMNS.four + place;
+    at >= 0;
+    at -= COLUMNS.four
+  ) {
     if (board[at] === null) return at;
   }
   return null;

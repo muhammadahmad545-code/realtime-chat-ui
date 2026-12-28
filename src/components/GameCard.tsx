@@ -104,7 +104,7 @@ export default function GameCard({
       return `Row ${row}, column ${(place % 3) + 1}: ${whose(shown[place]!)}`;
     }
     const pieces = shown
-      .filter((side, at) => at % 7 === place && side !== null)
+      .filter((side, at) => at % COLUMNS.four === place && side !== null)
       .reverse();
     return `Column ${place + 1}: ${pieces.map(whose).join(', ') || 'empty'}`;
   };
@@ -124,15 +124,18 @@ export default function GameCard({
             className="absolute inset-1.5 grid gap-1"
             style={{ gridTemplateColumns: `repeat(${COLUMNS[kind]}, 1fr)` }}
           >
-            {Array.from({ length: kind === 'three' ? 9 : 7 }, (_, place) => (
-              <button
-                key={place}
-                className="enabled:hover:bg-brand/18 rounded-lg transition-colors"
-                aria-label={labelOf(place)}
-                disabled={!active || landing(game, place) === null}
-                onClick={() => void move(place)}
-              />
-            ))}
+            {Array.from(
+              { length: kind === 'three' ? 9 : COLUMNS.four },
+              (_, place) => (
+                <button
+                  key={place}
+                  className="enabled:hover:bg-brand/18 rounded-lg transition-colors"
+                  aria-label={labelOf(place)}
+                  disabled={!active || landing(game, place) === null}
+                  onClick={() => void move(place)}
+                />
+              ),
+            )}
           </span>
         </Board>
       </div>

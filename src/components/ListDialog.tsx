@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useChat } from '../lib/chat';
 import { findName, listNamesOf, MAX_NAME } from '../lib/chatLists';
 import { titleOf } from '../lib/messages';
@@ -6,6 +6,8 @@ import type { RoomSummary } from '../lib/types';
 import { useSafeClose, useUi } from '../lib/ui';
 import ChatPicture from './ChatPicture';
 import Dialog from './Dialog';
+import FormError from './FormError';
+import TextField from './TextField';
 
 /** Makes a list of your chats, or changes one: its name and what is on it. */
 export default function ListDialog({
@@ -19,7 +21,6 @@ export default function ListDialog({
   /** With its name now. Empty when it is gone. */
   onSaved: (name: string) => void;
 }) {
-  const id = useId();
   const { rooms, offList, call, choose, loadRooms } = useChat();
   const { attempt } = useUi();
   const all = rooms ?? [];
@@ -77,18 +78,12 @@ export default function ListDialog({
       onClose={() => void close()}
     >
       <form onSubmit={submit}>
-        <label className="label" htmlFor={id}>
-          Name
-        </label>
-        <input
-          id={id}
-          className="field"
-          dir="auto"
+        <TextField
+          label="Name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={setName}
           placeholder="Family"
           maxLength={MAX_NAME}
-          autoComplete="off"
           autoFocus
         />
         <fieldset className="mt-5">
@@ -118,11 +113,7 @@ export default function ListDialog({
             ))}
           </div>
         </fieldset>
-        {error && (
-          <p role="alert" className="text-danger mt-4">
-            {error}
-          </p>
-        )}
+        <FormError text={error} className="mt-4" />
         <div className="mt-5 flex gap-2">
           {list && (
             <button

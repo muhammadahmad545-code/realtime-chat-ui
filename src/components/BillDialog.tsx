@@ -12,6 +12,8 @@ import type { NewBill, User } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import FormError from './FormError';
+import TextField from './TextField';
 
 const MAX_PEOPLE = 50;
 /** In a bigger group most people were not there. */
@@ -97,35 +99,23 @@ export default function BillDialog({
         noValidate
         className="space-y-5"
       >
-        <div>
-          <label className="label" htmlFor={`${id}-what`}>
-            What is the bill for?
-          </label>
-          <input
-            id={`${id}-what`}
-            className="field"
-            dir="auto"
-            value={what}
-            onChange={(event) => setWhat(event.target.value)}
-            placeholder="Dinner on Friday"
-            maxLength={120}
-            autoComplete="off"
-            autoFocus
-          />
-        </div>
+        <TextField
+          label="What is the bill for?"
+          value={what}
+          onChange={setWhat}
+          placeholder="Dinner on Friday"
+          maxLength={120}
+          autoFocus
+        />
         <div className="flex gap-2">
           <div className="min-w-0 flex-1">
-            <label className="label" htmlFor={`${id}-amount`}>
-              Total amount
-            </label>
-            <input
-              id={`${id}-amount`}
-              className="field tabular-nums"
+            <TextField
+              label="Total amount"
+              className="tabular-nums"
               inputMode="decimal"
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={setText}
               maxLength={20}
-              autoComplete="off"
             />
           </div>
           <div className="w-28 shrink-0">
@@ -211,11 +201,7 @@ export default function BillDialog({
             ))}
           The app does not send money. It only shows who has paid.
         </p>
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full">Send bill</button>
       </form>
     </Dialog>

@@ -1,7 +1,9 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 import GrowingList from './GrowingList';
+import FormError from './FormError';
+import TextField from './TextField';
 
 const MAX_ITEMS = 50;
 const HINTS = ['Milk', 'Bread'];
@@ -18,7 +20,6 @@ export default function ChecklistDialog({
   onClose: () => void;
   onCreate: (name: string, items: string[]) => void;
 }) {
-  const id = useId();
   const [name, setName] = useState('');
   const [lines, setLines] = useState(['', '']);
   const [error, setError] = useState('');
@@ -36,22 +37,14 @@ export default function ChecklistDialog({
   return (
     <Dialog title="New checklist" onClose={() => void close()}>
       <form onSubmit={submit} className="space-y-5">
-        <div>
-          <label className="label" htmlFor={id}>
-            Name
-          </label>
-          <input
-            id={id}
-            className="field"
-            dir="auto"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Shopping for Saturday"
-            maxLength={120}
-            autoComplete="off"
-            autoFocus
-          />
-        </div>
+        <TextField
+          label="Name"
+          value={name}
+          onChange={setName}
+          placeholder="Shopping for Saturday"
+          maxLength={120}
+          autoFocus
+        />
         <GrowingList
           legend="What is on it"
           each="Thing"
@@ -66,11 +59,7 @@ export default function ChecklistDialog({
             ? `You and ${title} can both tick things off and add more.`
             : `Everyone in ${title} can tick things off and add more.`}
         </p>
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full">Send checklist</button>
       </form>
     </Dialog>

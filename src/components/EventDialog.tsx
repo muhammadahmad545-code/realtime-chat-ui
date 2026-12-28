@@ -5,6 +5,8 @@ import type { NewEvent } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
 import TimeChoice, { useTime } from './TimeChoice';
+import FormError from './FormError';
+import TextField from './TextField';
 
 const LENGTHS = [
   [0, 'Not sure yet'],
@@ -62,22 +64,14 @@ export default function EventDialog({
   return (
     <Dialog title="New event" onClose={() => void close()}>
       <form onSubmit={submit} noValidate className="space-y-5">
-        <div>
-          <label className="label" htmlFor={`${id}-name`}>
-            What is it?
-          </label>
-          <input
-            id={`${id}-name`}
-            className="field"
-            dir="auto"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Dinner, match, study group…"
-            maxLength={120}
-            autoComplete="off"
-            autoFocus
-          />
-        </div>
+        <TextField
+          label="What is it?"
+          value={name}
+          onChange={setName}
+          placeholder="Dinner, match, study group…"
+          maxLength={120}
+          autoFocus
+        />
         <TimeChoice choice={choice} />
         <div>
           <label className="label" htmlFor={`${id}-length`}>
@@ -96,31 +90,19 @@ export default function EventDialog({
             ))}
           </select>
         </div>
-        <div>
-          <label className="label" htmlFor={`${id}-place`}>
-            Place or link{' '}
-            <span className="text-soft font-normal">Optional</span>
-          </label>
-          <input
-            id={`${id}-place`}
-            className="field"
-            dir="auto"
-            value={place}
-            onChange={(event) => setPlace(event.target.value)}
-            placeholder="Address, map link or call link"
-            maxLength={500}
-            autoComplete="off"
-          />
-        </div>
+        <TextField
+          label="Place or link"
+          optional
+          value={place}
+          onChange={setPlace}
+          placeholder="Address, map link or call link"
+          maxLength={500}
+        />
         <p className="text-soft text-sm">
           {direct ? `You and ${title}` : `Everyone in ${title}`} can answer and
           see who comes. Those who come are reminded half an hour before.
         </p>
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full">Send event</button>
       </form>
     </Dialog>

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import Dialog from '../Dialog';
 import PasswordField from '../PasswordField';
+import FormError from '../FormError';
+import { useSubmit } from '../../lib/useSubmit';
 
 /** Asks for the password before something that could lock you out. */
 export default function ConfirmPassword({
@@ -19,21 +21,14 @@ export default function ConfirmPassword({
   onClose: () => void;
 }) {
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { error, setError, busy, send } = useSubmit();
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!password) {
       setError('Enter your password.');
       return;
     }
-    setBusy(true);
-    try {
-      await onConfirm(password);
-    } catch (problem) {
-      setError((problem as Error).message);
-      setBusy(false);
-    }
+    await send(() => onConfirm(password));
   };
   return (
     <Dialog title={title} onClose={onClose}>
@@ -44,11 +39,7 @@ export default function ConfirmPassword({
           value={password}
           onChange={setPassword}
         />
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button
           className={`button w-full ${danger ? 'button-danger' : ''}`}
           disabled={busy}

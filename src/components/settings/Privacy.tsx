@@ -3,8 +3,7 @@ import type { Privacy as Choices } from '../../lib/types';
 import { useUi } from '../../lib/ui';
 import { useLastChoice } from '../../lib/useLastChoice';
 import { useLoad } from '../../lib/useLoad';
-import Problem from '../Problem';
-import { LoadingRows } from '../States';
+import { Waiting } from '../States';
 import { SwitchRow } from './Parts';
 
 const CHOICES: [keyof Choices, string, string][] = [
@@ -24,13 +23,7 @@ const CHOICES: [keyof Choices, string, string][] = [
 export default function Privacy() {
   const { data, error, reload, setData } =
     useLoad<Choices>('/users/me/privacy');
-  if (!data) {
-    return error ? (
-      <Problem text={error} onRetry={reload} />
-    ) : (
-      <LoadingRows rows={2} />
-    );
-  }
+  if (!data) return <Waiting error={error} onRetry={reload} rows={2} />;
   return (
     <>
       <div className="divide-line divide-y">

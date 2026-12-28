@@ -1,13 +1,12 @@
 import { CalendarDays } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { momentName } from '../lib/dates';
 import { isOver, plainText, titleOf } from '../lib/messages';
 import { useFromChats } from '../lib/useFromChats';
 import { useMinute } from '../lib/useMinute';
 import { EventTime } from './EventCard';
-import Problem from './Problem';
-import { Empty, LoadingRows } from './States';
+import { Empty, Waiting } from './States';
+import MessageLink from './MessageLink';
 
 /** Events that are still to come, soonest first: in one chat, or in all of them. */
 export function useEvents(room?: string) {
@@ -28,10 +27,7 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
   const { coming, error, reload } = useEvents();
   if (!coming?.length) {
     if (!alone) return null;
-    if (error) return <Problem text={error} onRetry={reload} />;
-    if (!coming) {
-      return <LoadingRows />;
-    }
+    if (!coming) return <Waiting error={error} onRetry={reload} />;
     return (
       <Empty Icon={CalendarDays} title="Nothing is planned">
         Make an event for one of your chats. Everyone there can say if they
@@ -59,13 +55,9 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
               </p>
               <EventTime {...event} />
               <p className="text-soft mt-2 text-sm">
-                <Link
-                  className="text-ink font-semibold after:absolute after:inset-0"
-                  to={`/chat/${room.name}`}
-                  state={{ came: true, jump: message._id }}
-                >
+                <MessageLink message={message} room={room} className="text-ink">
                   {titleOf(room)}
-                </Link>
+                </MessageLink>
                 . {answer}
               </p>
             </li>
@@ -110,8 +102,7 @@ export function EventList({
   onJump: (id: string) => void;
 }) {
   const { coming, error, reload } = useEvents(room);
-  if (error) return <Problem text={error} onRetry={reload} />;
-  if (!coming) return <LoadingRows />;
+  if (!coming) return <Waiting error={error} onRetry={reload} />;
   if (!coming.length) {
     return (
       <p className="text-soft">

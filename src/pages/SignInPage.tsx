@@ -4,12 +4,15 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import CodeField from '../components/CodeField';
 import PasswordField from '../components/PasswordField';
-import { request } from '../lib/api';
+import { request, formWith } from '../lib/api';
 import { invitedBy } from '../lib/invited';
 import { preparePicture } from '../lib/picture';
 import { pageAfter, useSession, type SignInReply } from '../lib/session';
 import { usePicture } from '../lib/usePicture';
 import { useDebounced } from '../lib/useDebounced';
+import FormError from '../components/FormError';
+import TextField from '../components/TextField';
+import { useSubmit } from '../lib/useSubmit';
 
 export const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
 
@@ -22,8 +25,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   /** Only for accounts with a second step. Null until the server asks for it. */
   const [code, setCode] = useState<string | null>(null);
   const [picture, setPicture] = usePicture();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { error, setError, busy, send } = useSubmit();
   const invited = invitedBy((location.state as { from?: unknown })?.from);
 
   useEffect(() => {
@@ -57,32 +59,23 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
     setError(problem);
     if (problem) return;
 
-    setBusy(true);
-    try {
-      let body: object = {
+    await send(async () => {
+      const fields = {
         username: username.trim(),
         password,
         ...(code && { code }),
       };
-      if (isNew && picture) {
-        const form = new FormData();
-        form.append('username', username.trim());
-        form.append('password', password);
-        form.append('avatar', picture.blob, 'avatar');
-        body = form;
-      }
+      const body =
+        isNew && picture
+          ? formWith('avatar', picture.blob, 'avatar', fields)
+          : fields;
       const reply = await request<SignInReply | { needsCode: true }>(
         isNew ? '/auth/register' : '/auth/login',
         { method: 'POST', body },
       );
-      if ('needsCode' in reply) {
-        setCode('');
-        setBusy(false);
-      } else signIn(reply);
-    } catch (problem) {
-      setError((problem as Error).message);
-      setBusy(false);
-    }
+      if ('needsCode' in reply) setCode('');
+      else signIn(reply);
+    });
   };
 
   const choose = async (file: File) => {
@@ -156,20 +149,16 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
             />
           </>
         )}
-        <div hidden={code !== null}>
-          <label className="label" htmlFor="username">
-            Username
-          </label>
-          <input
-            id="username"
-            className="field"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-describedby={isNew ? 'username-help' : undefined}
-          />
+        <TextField
+          hidden={code !== null}
+          label="Username"
+          value={username}
+          onChange={setUsername}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby={isNew ? 'username-help' : undefined}
+        >
           {isNew && (
             <FreeName
               username={username.trim()}
@@ -179,7 +168,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
               }}
             />
           )}
-        </div>
+        </TextField>
         {code === null && (
           <PasswordField
             value={password}
@@ -187,11 +176,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
             isNew={isNew}
           />
         )}
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
+        <FormError text={error} />
         <button className="button w-full" disabled={busy}>
           {busy ? 'One moment…' : isNew ? 'Create account' : 'Sign in'}
         </button>

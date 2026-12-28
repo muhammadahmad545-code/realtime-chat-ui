@@ -17,6 +17,7 @@ import { useMinute } from '../../lib/useMinute';
 import DailyHours from './DailyHours';
 import { Section, SwitchRow } from './Parts';
 import Sounds from './Sounds';
+import FormError from '../FormError';
 
 export default function NotificationSettings() {
   return (
@@ -95,11 +96,7 @@ function Notifications() {
           on={on}
           onChange={() => void toggle()}
         />
-        {problem && (
-          <p role="alert" className="text-danger mt-2">
-            {problem}
-          </p>
-        )}
+        <FormError text={problem} className="mt-2" />
       </div>
       <SwitchRow
         title="Hide what messages say"
@@ -136,7 +133,7 @@ function Pause() {
     }, done);
   const button = (text: string, minutes: () => number) => (
     <button
-      className="button-quiet px-3 text-sm"
+      className="button-quiet button-small"
       onClick={() => pause(minutes(), 'Notifications are paused')}
     >
       {text}
@@ -152,7 +149,7 @@ function Pause() {
             No notifications until {untilTime(pausedUntil)}
           </p>
           <button
-            className="button-quiet px-3 text-sm"
+            className="button-quiet button-small"
             onClick={() => pause(0, 'Notifications are on again')}
           >
             Turn on again
