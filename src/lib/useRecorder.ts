@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { openMedia } from './media';
 import type { Voice } from './types';
 
 /** Five minutes, the same as on the server. */
@@ -12,18 +13,10 @@ const BITS_PER_SECOND = 48_000;
 export type After = 'keep' | 'send' | 'drop';
 
 async function openMicrophone(): Promise<MediaStream> {
-  if (!navigator.mediaDevices || !('MediaRecorder' in window)) {
+  if (!('MediaRecorder' in window)) {
     throw new Error('This browser cannot record sound here.');
   }
-  try {
-    return await navigator.mediaDevices.getUserMedia({ audio: true });
-  } catch (error) {
-    throw new Error(
-      (error as Error).name === 'NotAllowedError'
-        ? 'Your browser does not allow this site to use the microphone. You can change that next to the address of the page.'
-        : 'No microphone was found.',
-    );
-  }
+  return openMedia({ audio: true });
 }
 
 /**

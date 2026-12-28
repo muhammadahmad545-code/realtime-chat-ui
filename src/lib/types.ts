@@ -48,6 +48,31 @@ export interface ChatEvent {
   cancelled: boolean;
 }
 
+export interface ListItem {
+  id: string;
+  text: string;
+  /** Who put it on the list. */
+  by: string;
+  done: Pick<User, 'username' | 'name'> | null;
+}
+/** Where someone was when they sent it. */
+export interface Location {
+  lat: number;
+  lng: number;
+}
+/** Written down when a call is over. Its sender is who called. */
+export interface CallRecord {
+  video: boolean;
+  /** How long they talked. */
+  seconds: number;
+  result: 'answered' | 'declined' | 'missed';
+}
+/** The beginning of the status that a message answers. */
+export interface AboutStatus {
+  text: string;
+  hasImage: boolean;
+}
+
 export interface Quote {
   _id: string;
   sender: string;
@@ -58,6 +83,10 @@ export interface Quote {
   hasPoll: boolean;
   hasEvent: boolean;
   hasSticker: boolean;
+  hasList: boolean;
+  hasLocation: boolean;
+  hasContact: boolean;
+  hasCall: boolean;
   /** The name of the document. */
   file: string | null;
   deleted: boolean;
@@ -78,6 +107,13 @@ export interface Message {
   /** The question is the text of the message. */
   poll: Poll | null;
   event: ChatEvent | null;
+  /** Things to tick off together. Its name is the text of the message. */
+  list: { items: ListItem[] } | null;
+  location: Location | null;
+  /** Somebody to write to. */
+  contact: User | null;
+  call: CallRecord | null;
+  about: AboutStatus | null;
   forwarded: boolean;
   replyTo: Quote | null;
   mentions: string[];
@@ -128,6 +164,11 @@ export interface Membership {
   /** When a mute you chose ends by itself. */
   quietUntil: string | null;
   mutedUntil: string | null;
+  /** The names of your own lists that this chat is on. */
+  lists: string[];
+  /** How it looks to you. Empty: like all the others. */
+  colour: string;
+  backdrop: string;
 }
 /** A chat in your list. */
 export interface RoomSummary extends RoomInfo, Membership {
@@ -172,6 +213,26 @@ export interface MessageInChat {
   message: Message;
   room: ChatName;
 }
+/** Shown to the people you write with for a day. */
+export interface Status {
+  _id: string;
+  text: string;
+  /** Behind a text. One of the colours of the app. */
+  colour: string;
+  image: MessageImage | null;
+  createdAt: string;
+  expiresAt: string;
+  /** By you. */
+  seen: boolean;
+  /** Only of your own: who has looked at it, the last one first. */
+  seenBy: { user: User; at: string }[] | null;
+}
+export interface PersonStatuses {
+  user: User;
+  mine: boolean;
+  /** The oldest first. */
+  items: Status[];
+}
 /** You want to be told about this message again. */
 export interface Reminder extends MessageInChat {
   at: string;
@@ -211,6 +272,12 @@ export interface OutgoingMessage {
   sticker?: string;
   poll?: NewPoll;
   event?: NewEvent;
+  /** What is on a new checklist. */
+  list?: string[];
+  location?: Location;
+  contact?: User;
+  /** The status it answers. */
+  about?: AboutStatus & { _id: string };
   /** Set once the picture, recording or document is uploaded, so it is not uploaded twice. */
   uploadId?: string;
   /** How much of the file has left, in percent. */

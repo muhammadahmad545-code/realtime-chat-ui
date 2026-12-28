@@ -1,9 +1,13 @@
 import { duration } from './dates';
 import type {
+  CallRecord,
   ChatEvent,
   ChatName,
   FoundRoom,
   Message,
+  Quote,
+  Role,
+  RoomDetails,
   RoomSummary,
 } from './types';
 
@@ -17,6 +21,15 @@ export const titleOf = (room: ChatName) =>
 /** Your notes to yourself. */
 export const isOwnNotes = (room: Pick<ChatName, 'person'>, me: string) =>
   room.person?.username === me;
+
+export const RANK: Record<Role, number> = { member: 0, admin: 1, owner: 2 };
+
+/** Those with a higher role may take away what someone wrote. */
+export function runsOver(room: RoomDetails | null, username: string): boolean {
+  if (!room) return false;
+  const theirs = room.members.find(({ user }) => user.username === username);
+  return RANK[room.role] > RANK[theirs?.role ?? 'member'];
+}
 
 /** In some groups only the owner and admins write. */
 export const mayWrite = ({
@@ -62,27 +75,34 @@ export function catchUp(
     : { messages: latest, replaced: true };
 }
 
+/** What an answer shows of the message it answers. */
+export const toQuote = (message: Message): Quote => ({
+  _id: message._id,
+  sender: message.sender,
+  name: message.name,
+  content: message.content,
+  hasImage: !!message.image,
+  hasVoice: !!message.voice,
+  hasPoll: !!message.poll,
+  hasEvent: !!message.event,
+  hasSticker: !!message.sticker,
+  hasList: !!message.list,
+  hasLocation: !!message.location,
+  hasContact: !!message.contact,
+  hasCall: !!message.call,
+  file: message.file?.name ?? null,
+  deleted: message.deleted,
+});
+
 /** Puts in the new version of a message, also where other messages quote it. */
-export function applyUpdate(list: Message[], changed: Message): Message[] {
-  return list.map((message) => {
-    if (message._id === changed._id) return changed;
-    if (message.replyTo?._id !== changed._id) return message;
-    return {
-      ...message,
-      replyTo: {
-        ...message.replyTo,
-        content: changed.content,
-        hasImage: !!changed.image,
-        hasVoice: !!changed.voice,
-        hasPoll: !!changed.poll,
-        hasEvent: !!changed.event,
-        hasSticker: !!changed.sticker,
-        file: changed.file?.name ?? null,
-        deleted: changed.deleted,
-      },
-    };
-  });
-}
+export const applyUpdate = (list: Message[], changed: Message): Message[] =>
+  list.map((message) =>
+    message._id === changed._id
+      ? changed
+      : message.replyTo?._id === changed._id
+        ? { ...message, replyTo: toQuote(changed) }
+        : message,
+  );
 
 /** Messages that disappeared: these, or all up to one after someone deleted the chat. */
 export interface Gone {
@@ -283,30 +303,59 @@ export const plainText = (text: string) =>
     .map((part) => part.text)
     .join('');
 
+/** How a call went, for the one who called or for the other. */
+export function callText({ video, result }: CallRecord, mine = false) {
+  const kind = video ? 'video call' : 'voice call';
+  if (result === 'missed' && !mine) return `Missed ${kind}`;
+  const name = video ? 'Video call' : 'Voice call';
+  if (result === 'answered') return name;
+  return `${name}, ${result === 'missed' ? 'no answer' : 'declined'}`;
+}
+
+/** Only a call you missed is something new to you. */
+export const isNews = ({ call }: Pick<Message, 'call'>) =>
+  !call || call.result === 'missed';
+
+type Parts = 'voice' | 'poll' | 'event' | 'file' | 'sticker';
+type NewParts = 'list' | 'location' | 'contact' | 'call' | 'sender';
+
 /** A message in one line, for lists and notifications. */
 export function preview(
-  message: Pick<Message, 'content' | 'voice' | 'poll' | 'event'> &
-    Partial<Pick<Message, 'file' | 'sticker'>>,
+  message: Pick<Message, 'content'> & Partial<Pick<Message, Parts | NewParts>>,
+  /** Whoever reads it, if that makes a difference. */
+  me?: string,
 ) {
   const text = plainText(message.content);
   if (message.voice) {
     return `Voice message (${duration(message.voice.seconds)})`;
   }
   if (message.sticker) return 'Sticker';
+  if (message.location) return 'Location';
+  if (message.contact) return `Contact: ${message.contact.name}`;
+  if (message.call) {
+    const { call, sender } = message;
+    return callText(call, !!me && sender === me);
+  }
   if (message.file) {
     return text ? `${message.file.name}: ${text}` : message.file.name;
   }
   if (message.event) return `Event: ${text}`;
+  if (message.list) return `Checklist: ${text}`;
   return message.poll ? `Poll: ${text}` : text || 'Picture';
 }
 
+/** What others work with, or what only belongs to this chat, stays in it. */
+export const canForward = (message: Message) =>
+  !message.poll && !message.event && !message.list && !message.call;
+
 /** People already answered a question, and a forwarded text is not your own. */
 export const canEdit = (message: Message) =>
+  canForward(message) &&
   !message.deleted &&
   !message.voice &&
   !message.sticker &&
-  !message.poll &&
-  !message.event &&
+  !message.location &&
+  !message.contact &&
   !message.forwarded;
 
 /** An event stays on the lists for three hours after it began, for late people. */

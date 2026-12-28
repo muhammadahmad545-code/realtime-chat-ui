@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { useCalls } from './calls';
 import { useChat } from './chat';
 import { useSession } from './session';
 import { useUi } from './ui';
@@ -6,6 +7,7 @@ import { useUi } from './ui';
 /** Signs out, but asks first when a message would be lost. */
 export function useSignOut() {
   const { outbox } = useChat();
+  const { engine } = useCalls();
   const { signOut } = useSession();
   const { confirm } = useUi();
   const waiting = outbox.filter((item) => !item.sent).length;
@@ -18,6 +20,8 @@ export function useSignOut() {
         action: 'Sign out',
         danger: true,
       }));
-    if (yes) signOut();
-  }, [waiting, confirm, signOut]);
+    if (!yes) return;
+    engine.hangUp();
+    signOut();
+  }, [waiting, confirm, engine, signOut]);
 }

@@ -29,10 +29,6 @@ const LEADS_TO: Record<PlaceLink['kind'], [string, LucideIcon]> = {
   call: ['Join the call', Video],
   link: ['Open link', ExternalLink],
 };
-/** On a bubble of any colour. */
-const BUTTON =
-  '[&>svg]:shrink-0 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-current/10 px-2.5 py-1 text-sm font-semibold transition-colors hover:bg-current/18 pointer-coarse:min-h-11';
-
 /** Where it is, with a button instead of the address of a website. */
 function EventPlace({ place }: { place: string }) {
   const { name, links } = readPlace(place);
@@ -58,7 +54,7 @@ function EventPlace({ place }: { place: string }) {
               data-tip={`Opens ${host} in a new tab`}
               aria-label={`${text}: ${name === host || named ? name : `${name}, ${host}`}`}
               // Also where the whole row leads somewhere else.
-              className={`${BUTTON} relative z-10`}
+              className="card-button relative z-10"
             >
               <Icon size={16} aria-hidden="true" />
               <span className="wrap-anywhere">{text}</span>
@@ -193,13 +189,13 @@ export default function EventCard({
               target="_blank"
               rel="noopener noreferrer"
               data-tip="Opens Google Calendar with everything filled in"
-              className={BUTTON}
+              className="card-button"
             >
               <CalendarPlus size={16} aria-hidden="true" /> Google
             </a>
             <button
               data-tip="Saves a small file. Open it to add the event to Apple Calendar, Outlook or another app"
-              className={BUTTON}
+              className="card-button"
               onClick={save}
             >
               <Download size={16} aria-hidden="true" /> Apple, Outlook

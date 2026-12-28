@@ -1,4 +1,6 @@
 import { Ban, Trash2 } from 'lucide-react';
+import { CALL_KINDS, canCallIn } from '../lib/callKinds';
+import { useCalls } from '../lib/calls';
 import { useChat } from '../lib/chat';
 import { longDate } from '../lib/dates';
 import { useBlock } from '../lib/direct';
@@ -6,9 +8,9 @@ import { GONE, isOwnNotes } from '../lib/messages';
 import type { Contact, RoomDetails, User } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
-import Avatar from './Avatar';
 import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
 import GroupsInCommon from './GroupsInCommon';
+import PersonPicture from './PersonPicture';
 import type { PanelName } from './RoomPanel';
 import TimerChoice from './TimerChoice';
 
@@ -24,6 +26,7 @@ export default function DirectAbout({
 }) {
   const { me } = useChat();
   const mine = isOwnNotes(room, me.username);
+  const { engine } = useCalls();
   const block = useBlock();
   const { deleteChat } = useListActions();
   const gone = person.username === GONE;
@@ -41,7 +44,11 @@ export default function DirectAbout({
         aria-label="About"
         className="flex flex-col items-center text-center"
       >
-        <Avatar user={person} size={104} online={mine ? undefined : online} />
+        <PersonPicture
+          user={person}
+          size={104}
+          online={mine ? undefined : online}
+        />
         <h3 className="mt-3 text-2xl font-bold wrap-anywhere">{person.name}</h3>
         {!gone && <p className="text-soft wrap-anywhere">@{person.username}</p>}
         {person.status && (
@@ -58,6 +65,20 @@ export default function DirectAbout({
           <p className="text-soft mt-2 text-sm">
             Here since {longDate(profile.since)}
           </p>
+        )}
+        {canCallIn(room, me.username) && (
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {CALL_KINDS.map(([Icon, text, video]) => (
+              <button
+                key={text}
+                className="button-quiet"
+                onClick={() => void engine.start(room.name, person, video)}
+              >
+                <Icon size={18} aria-hidden="true" />
+                {text}
+              </button>
+            ))}
+          </div>
         )}
       </section>
       <ContentRows room={room} onPanel={onPanel} />

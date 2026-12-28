@@ -432,8 +432,8 @@ test('your own colour and background stay after a reload', async ({ page }) => {
     .evaluateAll((all) =>
       all.map((sample) => getComputedStyle(sample).backgroundImage),
     );
-  expect(samples).toHaveLength(5);
-  expect(new Set(samples).size).toBe(5);
+  expect(samples).toHaveLength(8);
+  expect(new Set(samples).size).toBe(8);
   await page.getByText('Violet', { exact: true }).click();
   await page.getByText('Dots', { exact: true }).click();
   await expect(page.getByRole('radio', { name: 'Violet' })).toBeChecked();

@@ -51,19 +51,21 @@ export default function Home() {
   return (
     <div className="bg-canvas home h-full overflow-y-auto">
       <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center px-6 py-10 lg:px-10">
-        <h2 className="text-4xl font-bold wrap-anywhere">
-          {greeting()}, {me.name.split(' ')[0]}
-        </h2>
-        <p className="text-soft mt-2 text-lg">
-          {!rooms
-            ? '\u00a0'
-            : !rooms.length
-              ? 'Write to someone by their username, or start a group.'
-              : waiting
-                ? `${waiting} ${waiting === 1 ? 'chat has' : 'chats have'} something new for you.`
-                : 'You have read everything.'}
-        </p>
-        <div className="mt-7 mb-9 grid gap-3 lg:grid-cols-2">
+        <div className="hero px-7 py-8 sm:px-9 sm:py-10">
+          <h2 className="text-4xl font-bold wrap-anywhere lg:text-5xl">
+            {greeting()}, {me.name.split(' ')[0]}
+          </h2>
+          <p className="mt-2.5 text-lg text-white/90">
+            {!rooms
+              ? '\u00a0'
+              : !rooms.length
+                ? 'Write to someone by their username, or start a group.'
+                : waiting
+                  ? `${waiting} ${waiting === 1 ? 'chat has' : 'chats have'} something new for you.`
+                  : 'You have read everything.'}
+          </p>
+        </div>
+        <div className="mt-4 mb-9 grid gap-3 lg:grid-cols-2">
           <button className={CARD} onClick={start.newChat}>
             <CardText
               Icon={SquarePen}

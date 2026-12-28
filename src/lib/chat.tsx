@@ -15,6 +15,7 @@ import { showNotification } from './desktop-notifications';
 import { keepOutbox, keptFor } from './kept';
 import {
   isDirect,
+  isNews,
   keptFirst,
   plainText,
   preview,
@@ -34,25 +35,24 @@ import type {
   LaterMessage,
   Membership,
   Message,
-  NewEvent,
-  NewPoll,
   Notice,
   OutgoingMessage,
+  PersonStatuses,
   Picture,
   Profile,
-  Quote,
   Reminder,
   RoomInfo,
   RoomSummary,
   User,
   Voice,
 } from './types';
+import { withProfile } from './statuses';
 import { useUi } from './ui';
 import { TOO_SLOW, upload } from './upload';
 
 export type RemovedReason = 'left' | 'removed' | 'banned' | 'deleted';
 
-interface ChatContext {
+export interface ChatContext {
   me: Profile;
   socket: Socket;
   connected: boolean;
@@ -79,6 +79,9 @@ interface ChatContext {
   later: LaterMessage[];
   /** Messages you want to be told about again, soonest first. */
   reminders: Reminder[];
+  /** What you and the people you write with show for a day. Your own come first. */
+  statuses: PersonStatuses[];
+  loadStatuses: () => Promise<void>;
   /** No notifications until then. */
   pausedUntil: string | null;
   setPausedUntil: (until: string | null) => void;
@@ -112,17 +115,17 @@ export interface Attachment {
   voice?: Voice;
   documents?: File[];
 }
-export interface NewMessage {
-  room: string;
-  content: string;
-  picture?: Picture;
-  voice?: Voice;
-  document?: File;
-  sticker?: string;
-  poll?: NewPoll;
-  event?: NewEvent;
-  replyTo?: Quote;
-}
+/** Without what is only known once it is on its way. */
+export type NewMessage = Omit<
+  OutgoingMessage,
+  | 'clientId'
+  | 'createdAt'
+  | 'uploadId'
+  | 'progress'
+  | 'error'
+  | 'offline'
+  | 'sent'
+>;
 
 const Context = createContext<ChatContext | null>(null);
 const SEND_TIMEOUT_MS = 30_000;
@@ -211,6 +214,7 @@ export function ChatProvider({
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [later, setLater] = useState<LaterMessage[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [statuses, setStatuses] = useState<PersonStatuses[]>([]);
   const [pausedUntil, showPause] = useState<string | null>(null);
   /** Goes up with each change, so an answer from before it does not undo it. */
   const pauses = useRef(0);
@@ -294,6 +298,14 @@ export function ChatProvider({
     call<Reminder[]>('/reminders')
       .then(setReminders)
       .catch(() => {});
+  }, [call]);
+
+  const statusAsked = useRef(0);
+  const loadStatuses = useCallback(async () => {
+    const mine = ++statusAsked.current;
+    const next = await call<PersonStatuses[]>('/statuses').catch(() => null);
+    // Looking at several makes several requests, and only the last one is right.
+    if (next && mine === statusAsked.current) setStatuses(next);
   }, [call]);
 
   const markRead = useCallback((name: string) => {
@@ -383,6 +395,7 @@ export function ChatProvider({
       loadInbox();
       loadLater();
       loadReminders();
+      void loadStatuses();
       const before = pauses.current;
       call<PushSettings>('/push')
         .then((settings) => {
@@ -437,6 +450,7 @@ export function ChatProvider({
       if (problem) toast(`A message for later was not sent. ${problem}`, true);
     });
     socket.on('reminders', loadReminders);
+    socket.on('statuses', () => void loadStatuses());
     socket.on('pause', (now: Pick<PushSettings, 'pausedUntil'>) =>
       setPausedUntil(now.pausedUntil),
     );
@@ -449,7 +463,10 @@ export function ChatProvider({
         const room = roomsNow.current?.find((r) => r.name === name);
         // The first message of a conversation, or the first since it left the list.
         if (!room || !isListed.current(name)) loadSoon();
-        const isNew = lastMessage.sender !== me && reading.current !== name;
+        const isNew =
+          lastMessage.sender !== me &&
+          reading.current !== name &&
+          isNews(lastMessage);
         setRooms((list) => {
           const old = list?.find((r) => r.name === name);
           if (!list || !old) return list;
@@ -585,6 +602,7 @@ export function ChatProvider({
       // Also reaches your own other tabs and devices.
       if (user.username === me) setUser(user, token);
       setRooms((list) => list?.map((room) => withPerson(room, user)) ?? null);
+      setStatuses((all) => withProfile(all, user));
     });
     // Someone pressed a notification that came while the site was closed or hidden.
     const pressed = ({ data }: MessageEvent<{ open?: unknown }>) => {
@@ -613,6 +631,7 @@ export function ChatProvider({
     loadInbox,
     loadLater,
     loadReminders,
+    loadStatuses,
     markRead,
     patchRoom,
     dropOutbox,
@@ -651,7 +670,7 @@ export function ChatProvider({
     async (item: OutgoingMessage) => {
       const { clientId, room, content, replyTo } = item;
       const { picture, voice, poll, event } = item;
-      const { document, sticker } = item;
+      const { document, sticker, list, location, contact, about } = item;
       const file = picture?.blob ?? voice?.blob ?? document;
       if (file && !item.uploadId) {
         const [path, field] = picture
@@ -711,6 +730,10 @@ export function ChatProvider({
           ...(voice && { voiceId: item.uploadId, voiceSeconds: voice.seconds }),
           ...(document && { fileId: item.uploadId }),
           sticker,
+          listItems: list,
+          ...location,
+          contact: contact?.username,
+          statusId: about?._id,
           ...(poll && {
             pollOptions: poll.options,
             pollMultiple: poll.multiple,
@@ -898,6 +921,8 @@ export function ChatProvider({
       saved,
       later,
       reminders,
+      statuses,
+      loadStatuses,
       pausedUntil,
       setPausedUntil,
       forms,
@@ -933,6 +958,8 @@ export function ChatProvider({
       saved,
       later,
       reminders,
+      statuses,
+      loadStatuses,
       pausedUntil,
       setPausedUntil,
       forms,

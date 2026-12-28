@@ -1,25 +1,23 @@
 import { isDirect } from '../lib/messages';
-import type { Message, Role } from '../lib/types';
+import type { Message } from '../lib/types';
 import Dialog from './Dialog';
 
 /** Only for yourself, or for everyone if you may. */
 export default function DeleteDialog({
   message,
-  me,
-  role,
+  forAll,
   alone,
   onClose,
   onDelete,
 }: {
   message: Message;
-  me: string;
-  role: Role;
+  /** You may take it away from the others as well. */
+  forAll: boolean;
   /** Your notes to yourself, which nobody else has. */
   alone: boolean;
   onClose: () => void;
   onDelete: (message: Message, forAll: boolean) => void;
 }) {
-  const forAll = message.sender === me || role !== 'member';
   const button = (text: string, all: boolean, look: string) => (
     <button
       className={`${look} w-full`}

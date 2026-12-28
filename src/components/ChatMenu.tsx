@@ -6,7 +6,9 @@ import {
   BellOff,
   Heart,
   HeartOff,
+  ListPlus,
   LogOut,
+  Palette,
   Pin,
   PinOff,
   Trash2,
@@ -19,6 +21,7 @@ import { GONE, isOwnNotes, titleOf } from '../lib/messages';
 import type { RoomDetails, RoomSummary } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useMine, useNotify } from '../lib/useNotify';
+import type { ChatDialog } from './ChatDialogs';
 import Menu, { MenuItem, MenuLine } from './Menu';
 import { useLeaveGroup } from './RoomSettings';
 
@@ -29,7 +32,7 @@ export default function ChatMenu({
   at,
   shift,
   onClose,
-  onMute,
+  onOpen,
   children,
 }: {
   room: RoomSummary | RoomDetails;
@@ -37,7 +40,8 @@ export default function ChatMenu({
   at: DOMRect;
   shift?: number;
   onClose: () => void;
-  onMute: () => void;
+  /** Some of it needs a dialog, see ChatDialogs. */
+  onOpen: (dialog: ChatDialog) => void;
   /** What is only possible here comes first. */
   children?: ReactNode;
 }) {
@@ -66,12 +70,18 @@ export default function ChatMenu({
       >
         {mine.favourite ? 'Remove from favourites' : 'Add to favourites'}
       </MenuItem>
+      <MenuItem Icon={ListPlus} onClick={() => onOpen('lists')}>
+        Put on a list
+      </MenuItem>
+      <MenuItem Icon={Palette} onClick={() => onOpen('look')}>
+        Colour and background
+      </MenuItem>
       {notify === 'off' ? (
         <MenuItem Icon={Bell} onClick={unmute}>
           Unmute
         </MenuItem>
       ) : (
-        <MenuItem Icon={BellOff} onClick={onMute}>
+        <MenuItem Icon={BellOff} onClick={() => onOpen('mute')}>
           Mute
         </MenuItem>
       )}

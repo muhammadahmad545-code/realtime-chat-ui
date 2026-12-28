@@ -81,7 +81,12 @@ export function useListActions() {
       if (!yes) return;
       await act(async () => {
         await call(`/rooms/${room.name}/clear`, { method: 'POST' });
-        choose(room.name, { favourite: false, top: false, archived: false });
+        choose(room.name, {
+          favourite: false,
+          top: false,
+          archived: false,
+          lists: [],
+        });
         if (pathname === `/chat/${room.name}`) navigate('/');
       }, 'The chat is deleted for you');
     },

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import CallLayer, { CallBar } from './components/CallLayer';
 import ErrorBoundary from './components/ErrorBoundary';
+import { CallProvider } from './lib/calls';
 import { ChatProvider } from './lib/chat';
 import { invitedBy } from './lib/invited';
 import { loadAllParts, PARTS } from './lib/lazy';
@@ -19,6 +21,7 @@ const InvitePage = lazy(PARTS.invite);
 const PersonPage = lazy(PARTS.person);
 const SettingsPage = lazy(PARTS.settings);
 const StarredPage = lazy(PARTS.starred);
+const StatusPage = lazy(PARTS.status);
 
 export default function App() {
   const { pathname } = useLocation();
@@ -43,6 +46,7 @@ function Pages() {
           <Route path="/discover" element={<DiscoverPage />} />
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/starred" element={<StarredPage />} />
+          <Route path="/status" element={<StatusPage />} />
           <Route path="/saved" element={<Navigate to="/starred" replace />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/settings/:part?" element={<SettingsPage />} />
@@ -86,10 +90,18 @@ function SignedIn() {
   // The key gives a different person a completely fresh start.
   return (
     <ChatProvider key={session.token} session={session}>
-      {/* Inside, so that the connection and what you typed outlive a problem. */}
-      <ErrorBoundary at={pathname}>
-        <Outlet />
-      </ErrorBoundary>
+      <CallProvider>
+        <div className="flex h-dvh flex-col">
+          <CallBar />
+          <div className="min-h-0 flex-1">
+            {/* Inside, so that the connection and what you typed outlive a problem. */}
+            <ErrorBoundary at={pathname}>
+              <Outlet />
+            </ErrorBoundary>
+          </div>
+        </div>
+        <CallLayer />
+      </CallProvider>
     </ChatProvider>
   );
 }

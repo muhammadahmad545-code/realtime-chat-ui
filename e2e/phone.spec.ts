@@ -149,7 +149,9 @@ test('voice, polls and saving on a phone', async ({ page }) => {
   await expect(menu).toBeInViewport({ ratio: 1 });
   await menu.getByRole('button', { name: 'Star', exact: true }).tap();
   await page.getByRole('link', { name: 'Back', exact: true }).tap();
-  await page.getByRole('link', { name: 'Starred' }).tap();
+  // There are five places at the bottom; this one is in the menu above the chats.
+  await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+  await page.getByRole('button', { name: 'Starred messages' }).tap();
   await expect(
     page.getByRole('list', { name: 'Starred messages' }),
   ).toContainText('Poll: Tea?');

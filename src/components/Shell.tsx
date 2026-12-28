@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Bell,
+  CircleDashed,
   Compass,
   MessagesSquare,
   Star,
@@ -10,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { titleOf } from '../lib/messages';
+import { isUnseen } from '../lib/statuses';
 import { useSideBySide } from '../lib/useMedia';
 import { SEARCH_ID } from './RoomList';
 import Avatar from './Avatar';
@@ -27,7 +29,7 @@ function useChatsPath() {
   return sideBySide && known ? `/chat/${lastChat}` : '/';
 }
 
-/** The five parts of the app: on the left, or on a phone along the bottom. */
+/** The parts of the app: on the left, or on a phone along the bottom. */
 export default function Shell({
   title,
   children,
@@ -38,7 +40,7 @@ export default function Shell({
   /** In an open chat a phone needs all its height. */
   hideNavOnPhone?: boolean;
 }) {
-  const { me, rooms, inbox } = useChat();
+  const { me, rooms, inbox, statuses } = useChat();
   const { pathname, state } = useLocation() as {
     pathname: string;
     state: CameFrom | null;
@@ -55,6 +57,8 @@ export default function Shell({
       0,
     ) ?? 0;
   const notices = inbox?.unread ?? 0;
+  /** People with something you have not seen. */
+  const news = statuses.filter((one) => !one.mine && isUnseen(one)).length;
 
   useEffect(() => {
     const count = unread > 99 ? '99+' : unread;
@@ -114,6 +118,7 @@ export default function Shell({
       '/discover': 'Discover',
       '/inbox': 'Inbox',
       '/starred': 'starred messages',
+      '/status': 'Status',
       '/events': 'events',
       '/settings': 'settings',
     }[pathname] ??
@@ -155,7 +160,7 @@ export default function Shell({
   );
 
   return (
-    <div className="flex h-dvh flex-col-reverse md:flex-row">
+    <div className="frame flex h-full flex-col-reverse md:flex-row">
       <nav
         aria-label="Main"
         className={`nav flex shrink-0 gap-1 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-[88px] md:flex-col md:px-2 md:py-4 ${hideNavOnPhone ? 'max-md:hidden' : ''}`}
@@ -168,13 +173,17 @@ export default function Shell({
           <img src="/icon.svg" alt="" className="size-10" />
         </Link>
         {item(chats, icon(MessagesSquare), 'Chats', unread, inChats)}
+        {item('/status', icon(CircleDashed), 'Status', news)}
         {item('/discover', icon(Compass), 'Discover')}
         {item('/inbox', icon(Bell), 'Inbox', notices)}
-        {item('/starred', icon(Star), 'Starred')}
+        {/* A phone has room for five. There it is in the menu above your chats. */}
+        <span className="contents max-md:hidden">
+          {item('/starred', icon(Star), 'Starred')}
+        </span>
         <span className="grow max-md:hidden" />
         {item('/settings', <Avatar user={me} size={24} />, 'Settings')}
       </nav>
-      <div className="min-h-0 min-w-0 flex-1">{children}</div>
+      <div className="sheet">{children}</div>
       {helping && (
         <Dialog title="Keyboard" onClose={() => setHelping(false)}>
           <Shortcuts />
@@ -216,7 +225,7 @@ export function Page({
   const look = 'button-plain -ml-3 mb-3 max-w-full';
   return (
     <main className="bg-canvas h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12 sm:px-8 sm:pt-10">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-[max(1.25rem,var(--safe-top))] pb-12 sm:px-8 sm:pt-10">
         {state?.back ? (
           <button className={look} onClick={() => navigate(-1)}>
             {back}

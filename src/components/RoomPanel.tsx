@@ -1,7 +1,7 @@
 import { ArrowLeft, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import { clockTime, dayName, untilTime } from '../lib/dates';
-import { isDirect, preview, titleOf } from '../lib/messages';
+import { isDirect, preview, RANK, titleOf } from '../lib/messages';
 import type { Member, Message, MessageInChat, RoomDetails } from '../lib/types';
 import { useDebounced } from '../lib/useDebounced';
 import { useLoad } from '../lib/useLoad';
@@ -25,7 +25,6 @@ const TITLES: Record<Exclude<PanelName, 'about'>, string> = {
   search: 'Search messages',
   edit: 'Group settings',
 };
-const RANK = { owner: 0, admin: 1, member: 2 };
 /** With more people than this there is a box to search them. */
 const MANY = 10;
 
@@ -78,9 +77,9 @@ export default function RoomPanel({
       ref={ref}
       tabIndex={-1}
       aria-label={room.person ? 'Contact info' : 'Group info'}
-      className="bg-canvas border-line panel fixed inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-[352px] sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
+      className="bg-canvas border-line panel absolute inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-[352px] sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
-      <div className="border-line bg-raised flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 xl:min-h-[4.05rem]">
+      <div className="border-line bg-raised flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,var(--safe-top))] pb-2 xl:min-h-[4.05rem]">
         {part !== 'about' && (
           <button
             className="icon-button"
@@ -162,7 +161,7 @@ export function MemberList({
 }) {
   const sorted = people.toSorted(
     (a, b) =>
-      RANK[a.role] - RANK[b.role] ||
+      RANK[b.role] - RANK[a.role] ||
       a.user.name.localeCompare(b.user.name, undefined, {
         sensitivity: 'base',
       }),

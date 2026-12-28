@@ -9,6 +9,7 @@ export const COLOURS = {
   rose: 'Rose',
   green: 'Green',
   clay: 'Clay',
+  graphite: 'Graphite',
 };
 export type Colour = keyof typeof COLOURS;
 export const BACKDROPS = {
@@ -16,7 +17,10 @@ export const BACKDROPS = {
   dots: 'Dots',
   squares: 'Squares',
   stripes: 'Stripes',
+  waves: 'Waves',
   glow: 'Glow',
+  aurora: 'Northern lights',
+  sunrise: 'Sunrise',
 };
 export type Backdrop = keyof typeof BACKDROPS;
 export const SIZES = {
@@ -37,7 +41,7 @@ export interface Look {
 const USUAL: Look = {
   theme: 'system',
   colour: 'petrol',
-  backdrop: 'plain',
+  backdrop: 'glow',
   size: 'normal',
 };
 const PARTS = Object.keys(USUAL) as (keyof Look)[];
@@ -55,6 +59,9 @@ const saved = <Part extends keyof Look>(part: Part): Look[Part] => {
     ? (value as Look[Part])
     : USUAL[part];
 };
+
+/** What the messages stand on, where a chat has nothing of its own. */
+export const usualBackdrop = () => saved('backdrop');
 
 /** The choices in the settings. public/theme.js applies them, before the page shows. */
 export function useLook() {

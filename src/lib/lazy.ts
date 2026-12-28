@@ -50,6 +50,7 @@ const files = {
   person: () => import('../pages/PersonPage'),
   settings: () => import('../pages/SettingsPage'),
   starred: () => import('../pages/StarredPage'),
+  status: () => import('../pages/StatusPage'),
   emoji: () => import('../components/EmojiPanel'),
   stickers: () => import('../components/StickerPanel'),
 };
@@ -64,6 +65,7 @@ export const PARTS = {
   person: part(files.person),
   settings: part(files.settings),
   starred: part(files.starred),
+  status: part(files.status),
   emoji: part(files.emoji),
   stickers: part(files.stickers),
 };

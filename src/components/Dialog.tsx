@@ -6,6 +6,16 @@ import {
   type ReactNode,
 } from 'react';
 
+const FULL =
+  'm-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[rgb(3_18_20)] p-0 text-white';
+const LOOKS = {
+  box: 'dialog',
+  menu: 'menu',
+  call: 'call-card',
+  full: FULL,
+  stage: FULL,
+};
+
 /** The browser's own dialog: it keeps focus inside and closes with Escape. */
 export default function Dialog({
   title,
@@ -17,8 +27,11 @@ export default function Dialog({
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** `full` is the whole screen, for looking at a picture. `menu` is a list of actions. */
-  look?: 'box' | 'full' | 'menu';
+  /**
+   * `full` is the whole screen, for looking at a picture; `stage` is the same with its own
+   * buttons. `menu` is a list of actions, `call` a small card for an incoming call.
+   */
+  look?: keyof typeof LOOKS;
   style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -60,15 +73,9 @@ export default function Dialog({
         if (pressedOutside.current) onClose();
         pressedOutside.current = false;
       }}
-      className={
-        look === 'full'
-          ? 'm-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[rgb(3_18_20)] p-0 text-white'
-          : look === 'menu'
-            ? 'menu'
-            : 'dialog'
-      }
+      className={LOOKS[look]}
     >
-      {look === 'box' && (
+      {look === 'box' ? (
         <div className="p-5 sm:p-6">
           <div className="mb-4 flex items-start justify-between gap-3">
             <h2 className="pt-1.5 text-2xl leading-tight font-bold">{title}</h2>
@@ -82,18 +89,18 @@ export default function Dialog({
           </div>
           {children}
         </div>
-      )}
-      {look === 'menu' && children}
-      {look === 'full' && (
+      ) : (
         <>
           {children}
-          <button
-            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 grid size-11 place-items-center rounded-full bg-black/70 text-white"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X size={22} />
-          </button>
+          {look === 'full' && (
+            <button
+              className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 grid size-11 place-items-center rounded-full bg-black/70 text-white"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              <X size={22} />
+            </button>
+          )}
         </>
       )}
     </dialog>

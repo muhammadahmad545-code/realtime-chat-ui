@@ -5,10 +5,13 @@ import {
   ChartBarBig,
   Clock,
   Code,
+  Contact,
   FileText,
   FileUp,
   ImagePlus,
   Italic,
+  ListChecks,
+  MapPin,
   Mic,
   Pencil,
   Plus,
@@ -31,7 +34,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { PARTS } from '../lib/lazy';
-import { useChat, type Attachment } from '../lib/chat';
+import { useChat, type Attachment, type NewMessage } from '../lib/chat';
 import { duration, inSentence } from '../lib/dates';
 import { documentProblem, DOCUMENTS, fileSize } from '../lib/files';
 import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
@@ -49,13 +52,16 @@ import { useFileDrag } from '../lib/useFileDrag';
 import { useMakeSticker } from '../lib/useMakeSticker';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
+import ChecklistDialog from './ChecklistDialog';
+import ContactDialog from './ContactDialog';
 import Dialog from './Dialog';
 import DrawDialog from './DrawDialog';
 import EventDialog from './EventDialog';
 import ErrorBoundary from './ErrorBoundary';
 import LaterDialog from './LaterDialog';
 import LaterList from './LaterList';
-import Menu, { MenuItem } from './Menu';
+import LocationDialog from './LocationDialog';
+import Menu, { MenuItem, MenuLine } from './Menu';
 import { QuoteText } from './MessageItem';
 import { NO_EMOJI } from './MessageMenu';
 import PollDialog from './PollDialog';
@@ -94,6 +100,7 @@ export default function Composer({
   room,
   title,
   direct,
+  other,
   members,
   mayCallAll,
   replyTo,
@@ -112,6 +119,8 @@ export default function Composer({
   title: string;
   /** Is this a conversation with one person? */
   direct: boolean;
+  /** Their username then. */
+  other?: string;
   /** People who can be mentioned. */
   members: Member[];
   /** May they write @everyone? */
@@ -148,7 +157,10 @@ export default function Composer({
   const { make: makeSticker } = useMakeSticker();
   /** Where the button is that opened the list of things to add. */
   const [adding, setAdding] = useState<DOMRect | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [making, setMaking] = useState<
+    'poll' | 'list' | 'location' | 'contact' | null
+  >(null);
+  const stopMaking = () => setMaking(null);
   const [planning, setPlanning] = useState(plan);
   /** Drawing something new, on this picture, or a sticker. */
   const [drawing, setDrawing] = useState<{
@@ -304,17 +316,19 @@ export default function Composer({
     area.setSelectionRange(start, start + styled.length);
   };
 
-  const sendSticker = (sticker: string) => {
-    send({ room, content: '', sticker, replyTo: replyTo ?? undefined });
-    setEmoji(false);
+  /** Sends something of its own kind. The text in the box stays for later. */
+  const sendThis = (parts: Partial<NewMessage>) => {
+    send({ room, content: '', replyTo: replyTo ?? undefined, ...parts });
     onCancel();
     onSent();
   };
-  const sendVoice = (recorded: Voice) => {
-    send({ room, content: '', voice: recorded, replyTo: replyTo ?? undefined });
+  const sendSticker = (sticker: string) => {
+    sendThis({ sticker });
+    setEmoji(false);
+  };
+  const sendVoice = (voice: Voice) => {
+    sendThis({ voice });
     attach({});
-    onCancel();
-    onSent();
   };
   const recorder = useRecorder((recorded: Voice, after: After) => {
     if (after === 'send') sendVoice(recorded);
@@ -884,12 +898,23 @@ export default function Composer({
             <MenuItem Icon={Brush} onClick={() => setDrawing({})}>
               Drawing
             </MenuItem>
-            <MenuItem Icon={ChartBarBig} onClick={() => setAsking(true)}>
+            <MenuLine />
+            <MenuItem Icon={ListChecks} onClick={() => setMaking('list')}>
+              Checklist
+            </MenuItem>
+            <MenuItem Icon={ChartBarBig} onClick={() => setMaking('poll')}>
               Poll
             </MenuItem>
             <MenuItem Icon={CalendarDays} onClick={() => setPlanning(true)}>
               Event
             </MenuItem>
+            <MenuItem Icon={MapPin} onClick={() => setMaking('location')}>
+              Location
+            </MenuItem>
+            <MenuItem Icon={Contact} onClick={() => setMaking('contact')}>
+              Contact
+            </MenuItem>
+            <MenuLine />
             <MenuItem Icon={Clock} onClick={() => setTiming('new')}>
               Send later
             </MenuItem>
@@ -956,33 +981,39 @@ export default function Composer({
             setPlanning(false);
             if (plan) onPlanned();
           }}
-          onCreate={(name, event) => {
-            send({
-              room,
-              content: name,
-              event,
-              replyTo: replyTo ?? undefined,
-            });
-            onCancel();
-            onSent();
-          }}
+          onCreate={(content, event) => sendThis({ content, event })}
         />
       )}
-      {asking && (
+      {making === 'poll' && (
         <PollDialog
           title={title}
           direct={direct}
-          onClose={() => setAsking(false)}
-          onCreate={(question, poll) => {
-            send({
-              room,
-              content: question,
-              poll,
-              replyTo: replyTo ?? undefined,
-            });
-            onCancel();
-            onSent();
-          }}
+          onClose={stopMaking}
+          onCreate={(content, poll) => sendThis({ content, poll })}
+        />
+      )}
+      {making === 'list' && (
+        <ChecklistDialog
+          title={title}
+          direct={direct}
+          onClose={stopMaking}
+          onCreate={(content, list) => sendThis({ content, list })}
+        />
+      )}
+      {making === 'location' && (
+        <LocationDialog
+          title={title}
+          direct={direct}
+          onClose={stopMaking}
+          onSend={(location) => sendThis({ location })}
+        />
+      )}
+      {making === 'contact' && (
+        <ContactDialog
+          title={title}
+          except={other}
+          onClose={stopMaking}
+          onSend={(contact) => sendThis({ contact })}
         />
       )}
     </>

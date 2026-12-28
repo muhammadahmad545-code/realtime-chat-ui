@@ -4,16 +4,15 @@ import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { longDate, untilTime } from '../lib/dates';
 import { useBlock, useOpenDirect } from '../lib/direct';
-import { titleOf } from '../lib/messages';
+import { runsOver, titleOf } from '../lib/messages';
 import type { Contact, RoomDetails } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
-import Avatar from './Avatar';
 import Dialog from './Dialog';
 import GroupsInCommon from './GroupsInCommon';
+import PersonPicture from './PersonPicture';
 import Problem from './Problem';
 
-const RANK = { member: 0, admin: 1, owner: 2 };
 const MUTES = [
   [10, '10 minutes'],
   [60, '1 hour'],
@@ -44,8 +43,7 @@ export default function ProfileCard({
   // In the conversation with them, these are already there.
   const direct = room?.person?.username === username;
   const member = room?.members.find((m) => m.user.username === username);
-  const manage =
-    room && member && RANK[room.role] > RANK[member.role] ? member : null;
+  const manage = member && runsOver(room, username) ? member : null;
 
   return (
     <Dialog title={person?.name ?? username} onClose={onClose}>
@@ -58,7 +56,7 @@ export default function ProfileCard({
       {person && (
         <>
           <div className="flex items-center gap-4">
-            <Avatar user={person} size={72} online={member?.online} />
+            <PersonPicture user={person} size={72} online={member?.online} />
             <div className="min-w-0">
               <p className="text-soft truncate">@{person.username}</p>
               {person.status && (

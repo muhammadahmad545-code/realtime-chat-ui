@@ -19,10 +19,17 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { PARTS } from '../lib/lazy';
-import { canEdit, isDirect, isOver, plainText } from '../lib/messages';
+import {
+  canEdit,
+  canForward,
+  isDirect,
+  isOver,
+  plainText,
+} from '../lib/messages';
 import { placeNextTo } from '../lib/placeNextTo';
 import type { Answer, Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
+import type { ChangeList } from './ChecklistCard';
 import Dialog from './Dialog';
 import ErrorBoundary from './ErrorBoundary';
 import Menu, { MenuItem, MenuLine } from './Menu';
@@ -54,6 +61,13 @@ export interface MessageActions {
   /** Who comes. */
   answers: (message: Message) => void;
   cancelEvent: (message: Message) => void;
+  /** Ticks something off a checklist, adds to it, or takes from it. */
+  list: (
+    message: Message,
+    ...change: Parameters<ChangeList>
+  ) => ReturnType<ChangeList>;
+  /** Calls the other person. */
+  call: (video: boolean) => void;
   remind: (message: Message) => void;
   /** Opens it as big as the screen. */
   picture: (message: Message) => void;
@@ -67,6 +81,7 @@ export default function MessageMenu({
   message,
   me,
   role,
+  over,
   muted,
   silent,
   saved,
@@ -77,6 +92,8 @@ export default function MessageMenu({
   message: Message;
   me: string;
   role: Role;
+  /** Your role is higher than that of whoever wrote it. */
+  over: boolean;
   muted: boolean;
   /** May not write here, but react and vote. */
   silent: boolean;
@@ -107,7 +124,7 @@ export default function MessageMenu({
       'Copy text',
       ({ content }) => void copy(plainText(content)),
     ],
-    [!poll && !event, Forward, 'Forward', actions.forward],
+    [canForward(message), Forward, 'Forward', actions.forward],
     [
       true,
       saved ? StarOff : Star,
@@ -119,13 +136,13 @@ export default function MessageMenu({
     [true, Eye, 'Seen and reactions', actions.info],
     [mine && writes && canEdit(message), Pencil, 'Edit', actions.edit],
     [
-      !!poll && !poll.closed && (mine || staff),
+      !!poll && !poll.closed && (mine || over),
       ChartBarBig,
       'End poll',
       actions.closePoll,
     ],
     [
-      !!event && !event.cancelled && !isOver(event) && (mine || staff),
+      !!event && !event.cancelled && !isOver(event) && (mine || over),
       CalendarX,
       'Cancel event',
       actions.cancelEvent,

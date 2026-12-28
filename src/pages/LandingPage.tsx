@@ -3,9 +3,13 @@ import {
   CheckCheck,
   KeyRound,
   Lock,
+  ListChecks,
   Paperclip,
+  Phone,
   RefreshCw,
   ShieldCheck,
+  CircleDashed,
+  type LucideIcon,
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -15,7 +19,22 @@ import RoomTile from '../components/RoomTile';
 
 const CODE = 'https://github.com/muhammadahmad545-code/realtime-chat-ui';
 
-const DETAILS = [
+const DETAILS: { Icon: LucideIcon; title: string; text: string }[] = [
+  {
+    Icon: Phone,
+    title: 'Call each other',
+    text: 'Voice and video calls with one press, and you can show your screen.',
+  },
+  {
+    Icon: CircleDashed,
+    title: 'Share your day',
+    text: 'A status with a text or picture. It is gone after 24 hours.',
+  },
+  {
+    Icon: ListChecks,
+    title: 'Plan together',
+    text: 'Checklists that everyone ticks off, polls, and events with answers.',
+  },
   {
     Icon: CheckCheck,
     title: 'You know it arrived',
@@ -29,7 +48,7 @@ const DETAILS = [
   {
     Icon: Paperclip,
     title: 'More than words',
-    text: 'Send pictures, documents, voice messages, stickers, polls and events.',
+    text: 'Pictures, documents, voice messages, stickers, places and contacts.',
   },
   {
     Icon: AtSign,
@@ -48,7 +67,7 @@ export default function LandingPage() {
     document.title = 'Realtime Chat · Talk with your people';
   }, []);
   return (
-    <div className="bg-deep text-on-deep [&_:focus-visible]:outline-accent">
+    <div className="frame text-on-deep [&_:focus-visible]:outline-accent">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
         <Brand />
         <nav aria-label="Account" className="flex items-center gap-1">
@@ -68,8 +87,8 @@ export default function LandingPage() {
               Talk with your people.
             </h1>
             <p className="text-on-deep/85 mt-6 max-w-md text-xl">
-              Groups and private messages that arrive right away. Free, in your
-              browser, and no email address needed.
+              Groups, private messages and video calls. Free, in your browser,
+              and no email address needed.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -127,18 +146,19 @@ export default function LandingPage() {
               <h2 className="max-w-xl text-4xl font-bold sm:text-5xl">
                 Small things that make talking easy
               </h2>
-              <dl className="mt-12 grid gap-x-16 gap-y-10 sm:grid-cols-2">
+              <dl className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {DETAILS.map(({ Icon, title, text }) => (
-                  <div key={title}>
-                    <dt className="font-display flex items-center gap-3 text-xl font-bold">
-                      <Icon
-                        size={22}
-                        className="text-brand shrink-0"
+                  <div key={title} className="card p-6">
+                    <dt className="font-display text-xl leading-snug font-bold">
+                      <span
                         aria-hidden="true"
-                      />
+                        className="colour-sample mb-5 grid size-12 place-items-center rounded-2xl text-white"
+                      >
+                        <Icon size={22} />
+                      </span>
                       {title}
                     </dt>
-                    <dd className="text-soft mt-2 max-w-sm">{text}</dd>
+                    <dd className="text-soft mt-2">{text}</dd>
                   </div>
                 ))}
               </dl>

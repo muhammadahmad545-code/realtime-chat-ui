@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyUpdate,
+  callText,
   canEdit,
+  canForward,
   celebrates,
+  isNews,
   isOver,
   onlyEmoji,
   catchUp,
@@ -19,6 +22,7 @@ import {
   splitText,
   toAddress,
   toDays,
+  toQuote,
   keepPlaces,
   titleOf,
 } from './messages';
@@ -37,6 +41,11 @@ const message = (id: number, values: Partial<Message> = {}): Message => ({
   sticker: null,
   poll: null,
   event: null,
+  list: null,
+  location: null,
+  contact: null,
+  call: null,
+  about: null,
   forwarded: false,
   replyTo: null,
   mentions: [],
@@ -163,20 +172,8 @@ describe('links', () => {
 
 describe('changed messages', () => {
   it('replaces the message and the quotes of it', () => {
-    const quote = {
-      _id: '0001',
-      sender: 'ann',
-      name: 'Ann',
-      content: '1',
-      hasImage: false,
-      hasVoice: false,
-      hasPoll: false,
-      hasEvent: false,
-      hasSticker: false,
-      file: null,
-      deleted: false,
-    };
-    const list = [message(1), message(2, { replyTo: quote }), message(3)];
+    const first = message(1);
+    const list = [first, message(2, { replyTo: toQuote(first) }), message(3)];
     const result = applyUpdate(
       list,
       message(1, { content: '', deleted: true }),
@@ -394,5 +391,50 @@ describe('events', () => {
     expect(isOver(party, Date.parse('2030-01-01T21:01:00.000Z'))).toBe(true);
     party.endsAt = '2030-01-01T19:00:00.000Z';
     expect(isOver(party, Date.parse('2030-01-01T19:01:00.000Z'))).toBe(true);
+  });
+});
+
+describe('calls', () => {
+  const call = (result: 'answered' | 'declined' | 'missed', video = false) => ({
+    video,
+    seconds: 0,
+    result,
+  });
+
+  it('are told differently to the one who called', () => {
+    expect(callText(call('missed'), true)).toBe('Voice call, no answer');
+    expect(callText(call('missed'), false)).toBe('Missed voice call');
+    expect(callText(call('declined', true), true)).toBe('Video call, declined');
+    const missed = message(1, { call: call('missed'), content: '' });
+    expect(preview(missed, 'ann')).toBe('Voice call, no answer');
+    expect(preview(missed, 'bob')).toBe('Missed voice call');
+  });
+
+  it('are only new to someone who missed one', () => {
+    expect(isNews(message(1))).toBe(true);
+    expect(isNews(message(1, { call: call('missed') }))).toBe(true);
+    expect(isNews(message(1, { call: call('answered') }))).toBe(false);
+  });
+});
+
+describe('checklists, places and contacts', () => {
+  const list = message(1, { content: 'Shopping', list: { items: [] } });
+  const place = message(2, { content: '', location: { lat: 1, lng: 2 } });
+  const contact = message(3, {
+    content: '',
+    contact: { username: 'cat', name: 'Cat', avatar: null, status: '' },
+  });
+
+  it('have words of their own in the list of chats', () => {
+    expect([list, place, contact].map((m) => preview(m))).toEqual([
+      'Checklist: Shopping',
+      'Location',
+      'Contact: Cat',
+    ]);
+  });
+
+  it('cannot be edited, and a checklist stays where it is', () => {
+    expect([list, place, contact].map(canEdit)).toEqual([false, false, false]);
+    expect([list, place, contact].map(canForward)).toEqual([false, true, true]);
   });
 });

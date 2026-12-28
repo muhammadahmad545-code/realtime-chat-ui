@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readPlace } from './place';
+import { mapOf, position, readPlace } from './place';
 
 const LONG =
   'https://www.google.com/maps/place/Gaddafi+Stadium/@31.5134,74.3333,17z/data=!3m1!4b1';
@@ -74,4 +74,13 @@ test('nobody can dress up their website as a map or a call', () => {
     expect(links[0]!.kind).toBe('link');
     expect(name).toBe(new URL(place).hostname);
   }
+});
+
+test('where someone is, in words and on a map', () => {
+  const lahore = { lat: 31.520371, lng: 74.358749 };
+  expect(position(lahore)).toBe('31.5204° north, 74.3587° east');
+  expect(mapOf(lahore)).toMatch(/query=31\.52037%2C74\.35875$/);
+  expect(position({ lat: -33.9, lng: -70.65 })).toBe(
+    '33.9000° south, 70.6500° west',
+  );
 });

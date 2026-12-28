@@ -31,8 +31,13 @@ export default function Avatar({
       ) : (
         <span
           aria-hidden="true"
-          className="grid place-items-center rounded-full font-bold select-none"
-          style={{ ...style, background, color: ink, fontSize: size * 0.44 }}
+          className="face grid place-items-center rounded-full font-bold select-none"
+          style={{
+            ...style,
+            backgroundColor: background,
+            color: ink,
+            fontSize: size * 0.44,
+          }}
         >
           {[...user.name][0]?.toUpperCase()}
         </span>

@@ -28,8 +28,13 @@ export default function RoomTile({
   return (
     <span
       aria-hidden="true"
-      className="font-display grid shrink-0 place-items-center font-bold select-none"
-      style={{ ...shape, background, color, fontSize: size * 0.5 }}
+      className="face font-display grid shrink-0 place-items-center font-bold select-none"
+      style={{
+        ...shape,
+        backgroundColor: background,
+        color,
+        fontSize: size * 0.5,
+      }}
     >
       {room.icon || <UsersRound size={size * 0.5} />}
     </span>

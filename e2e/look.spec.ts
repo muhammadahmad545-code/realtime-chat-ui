@@ -419,9 +419,117 @@ async function extras(page: Page, check: Check) {
   await page.getByRole('button', { name: /^Keyboard/ }).click();
   await check('keyboard');
   await page.goto('/settings/appearance');
-  for (const colour of ['Blue', 'Violet', 'Rose', 'Green', 'Clay']) {
+  for (const colour of [
+    'Blue',
+    'Violet',
+    'Rose',
+    'Green',
+    'Clay',
+    'Graphite',
+  ]) {
     await page.getByRole('radio', { name: colour }).check({ force: true });
     await check(colour);
+  }
+}
+
+/** Checklists, places, contacts, statuses, own lists and a look for one chat. */
+async function more(page: Page, check: Check) {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  const { name: direct } = await bob.api<{ name: string }>('POST', '/direct', {
+    username: ann.username,
+  });
+  const send = (who: typeof ann, body: Record<string, unknown>) =>
+    who.api<{ _id: string; list: { items: { id: string }[] } | null }>(
+      'POST',
+      '/chat/send',
+      { room: direct, content: '', ...body },
+    );
+  for (const who of [bob, ann]) {
+    const { _id, list } = await send(who, {
+      content: 'Shopping for the big dinner',
+      listItems: ['Milk', `Something long ${'na'.repeat(40)}`],
+    });
+    await ann.api('PUT', `/lists/${_id}/items/${list!.items[0]!.id}`, {
+      done: true,
+    });
+    await send(who, { lat: 31.52, lng: 74.35 });
+    await send(who, { contact: bob.username });
+  }
+  await bob.api('POST', '/statuses', { text: 'At the sea', colour: 'blue' });
+  await bob.api('POST', '/statuses', {
+    text: 'Long '.repeat(55),
+    colour: 'clay',
+  });
+  await ann.api('POST', '/statuses', { text: 'Tea', colour: 'graphite' });
+  await openAs(page, ann, '/');
+  const statuses = page.getByRole('group', { name: 'Statuses' });
+  await expect(statuses).toBeVisible();
+  await check('statuses above the chats');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: 'New list of chats' }).click();
+  await check('new list');
+  await page.getByLabel('Name', { exact: true }).fill('Family');
+  await page.getByRole('checkbox', { name: bob.username }).check();
+  await page.getByRole('button', { name: 'Make the list' }).click();
+  await expect(page.getByRole('button', { name: /^Family/ })).toBeVisible();
+  await check('a list');
+
+  await page.goto('/status');
+  await expect(page.getByText('From people you write with')).toBeVisible();
+  await check('status page');
+  await page.getByRole('button', { name: 'New status' }).click();
+  await check('new status');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Status of/ }).click();
+  await page.getByRole('button', { name: 'Stop here' }).click();
+  await check('a status');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('dialog').getByText('Long Long')).toBeVisible();
+  await check('a long status');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: /^Your status|Your status/ }).click();
+  await page.getByRole('button', { name: 'Nobody has seen it yet' }).click();
+  await check('your status');
+
+  await page.goto(`/chat/${direct}`);
+  await expect(messagesIn(page).getByRole('checkbox').first()).toBeVisible();
+  await check('cards');
+  for (const what of ['Checklist', 'Location', 'Contact']) {
+    await page
+      .getByRole('button', {
+        name: 'Add a document, pictures, a poll and more',
+      })
+      .click();
+    await page.getByRole('button', { name: what, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await check(what);
+    await page.keyboard.press('Escape');
+  }
+  await page.getByRole('button', { name: 'Chat menu' }).click();
+  await page.getByRole('button', { name: 'Put on a list' }).click();
+  await check('lists of a chat');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Chat menu' }).click();
+  await page.getByRole('button', { name: 'Colour and background' }).click();
+  await check('look of a chat');
+  await page.getByText('Northern lights', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  for (const colour of [
+    'petrol',
+    'blue',
+    'violet',
+    'rose',
+    'green',
+    'clay',
+    'graphite',
+  ]) {
+    await ann.api('PATCH', `/rooms/${direct}/me`, { colour });
+    await expect(
+      page.locator(
+        `main[data-colour=${colour}], section[data-colour=${colour}]`,
+      ),
+    ).toHaveCount(1);
+    await check(`chat in ${colour}`);
   }
 }
 
@@ -429,6 +537,7 @@ const PARTS = [
   ['pages', pages],
   ['chats', chats],
   ['extras', extras],
+  ['more', more],
 ] as const;
 
 for (const colorScheme of ['light', 'dark'] as const) {

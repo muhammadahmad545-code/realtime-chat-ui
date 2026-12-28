@@ -3,26 +3,42 @@ import {
   ChartBarBig,
   Check,
   CheckCheck,
+  CircleDashed,
+  Contact,
   EllipsisVertical,
   Forward,
   FileText,
   ImageIcon,
+  ListChecks,
+  MapPin,
   Mic,
+  Phone,
   Pin,
   Reply,
   Star,
   Sticker as StickerIcon,
   Timer,
+  type LucideIcon,
 } from 'lucide-react';
 import { memo, useRef, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { clockTime, inSentence } from '../lib/dates';
 import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
-import type { Message, OutgoingMessage, Quote, Role } from '../lib/types';
+import type {
+  AboutStatus,
+  Message,
+  OutgoingMessage,
+  Quote,
+  Role,
+} from '../lib/types';
 import { useLongPress } from '../lib/useLongPress';
 import { useSwipe } from '../lib/useSwipe';
 import Avatar from './Avatar';
+import CallCard from './CallCard';
+import ChecklistCard from './ChecklistCard';
+import ContactCard from './ContactCard';
 import EventCard, { EventTime } from './EventCard';
+import LocationCard from './LocationCard';
 import FileCard, { FileFacts } from './FileCard';
 import MessageMenu, { type MessageActions } from './MessageMenu';
 import MessageText from './MessageText';
@@ -38,6 +54,8 @@ const bubble = (mine: boolean, last: boolean) =>
       : `bubble-theirs ${last ? 'rounded-bl-md' : ''}`
   }`;
 const TEXT = 'px-3.5 py-2 wrap-anywhere whitespace-pre-wrap';
+/** The text is what a poll, an event or a checklist is called. */
+const NAME = 'pb-1 font-semibold';
 
 /** Reserves the right space before the picture loads, so the page does not jump. */
 function frame(width = 320, height = 240) {
@@ -50,24 +68,19 @@ function frame(width = 320, height = 240) {
 
 /** The beginning of the message that this one answers. */
 export function QuoteText({ quote }: { quote: Quote }) {
-  const Icon = quote.hasImage
-    ? ImageIcon
-    : quote.hasVoice
-      ? Mic
-      : quote.hasPoll
-        ? ChartBarBig
-        : quote.hasEvent
-          ? CalendarDays
-          : quote.file
-            ? FileText
-            : quote.hasSticker
-              ? StickerIcon
-              : null;
-  const instead = quote.hasVoice
-    ? 'Voice message'
-    : quote.hasSticker
-      ? 'Sticker'
-      : (quote.file ?? 'Picture');
+  const kinds: [boolean, LucideIcon, string][] = [
+    [quote.hasImage, ImageIcon, 'Picture'],
+    [quote.hasVoice, Mic, 'Voice message'],
+    [quote.hasPoll, ChartBarBig, 'Poll'],
+    [quote.hasEvent, CalendarDays, 'Event'],
+    [quote.hasList, ListChecks, 'Checklist'],
+    [quote.hasLocation, MapPin, 'Location'],
+    [quote.hasContact, Contact, 'Contact'],
+    [quote.hasCall, Phone, 'Call'],
+    [!!quote.file, FileText, quote.file ?? ''],
+    [quote.hasSticker, StickerIcon, 'Sticker'],
+  ];
+  const [, Icon, instead] = kinds.find(([is]) => is) ?? [];
   return (
     <>
       <span className="block truncate font-semibold">{quote.name}</span>
@@ -83,6 +96,32 @@ export function QuoteText({ quote }: { quote: Quote }) {
   );
 }
 
+/** The beginning of the status that a message answers. */
+export function StatusQuote({
+  about,
+  whose,
+}: {
+  about: AboutStatus;
+  /** "Your status" */
+  whose: string;
+}) {
+  return (
+    <>
+      <span className="flex items-center gap-1.5 font-semibold">
+        <CircleDashed size={14} aria-hidden="true" className="shrink-0" />
+        {whose}
+      </span>
+      <span dir="auto" className="line-clamp-2 wrap-anywhere">
+        {about.text ? plainText(about.text) : 'Picture'}
+      </span>
+    </>
+  );
+}
+
+/** Around what a message answers. */
+const answered = (onBubble: boolean) =>
+  `mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${onBubble ? 'border-white/60 bg-white/12' : 'border-brand bg-field'}`;
+
 interface Props {
   message: Message;
   /** First of several in a row from one person: shows name and picture. */
@@ -91,6 +130,9 @@ interface Props {
   last: boolean;
   me: string;
   role: Role;
+  /** Your role is higher than that of whoever wrote it. */
+  over: boolean;
+  /** Muted, or the other person is blocked or gone: you can only read. */
   muted: boolean;
   /** Only admins write here. */
   silent: boolean;
@@ -107,9 +149,11 @@ interface Props {
 
 /** Only drawn again when something about this one message changes. */
 export default memo(function MessageItem(props: Props) {
-  const { message, first, last, me, role, muted, silent, actions } = props;
+  const { message, first, last, me, role, over, muted, silent, actions } =
+    props;
   const { sender, content, image, voice, file, sticker } = message;
-  const { poll, event, replyTo, reactions } = message;
+  const { poll, event, list, location, contact, call } = message;
+  const { about, replyTo, reactions } = message;
   const mine = sender === me;
   const from = mine ? 'you' : message.name;
   const [menu, setMenu] = useState<DOMRect | null>(null);
@@ -124,10 +168,17 @@ export default memo(function MessageItem(props: Props) {
     if (!message.deleted) setMenu(at);
   }, false)(message);
   /** A few emoji and nothing else are shown big, without a bubble. */
-  const big =
-    !image && !file && !poll && !event && !replyTo && !message.forwarded
-      ? onlyEmoji(content)
-      : 0;
+  const alone = ![
+    image,
+    file,
+    poll,
+    event,
+    list,
+    about,
+    replyTo,
+    message.forwarded,
+  ].some(Boolean);
+  const big = alone ? onlyEmoji(content) : 0;
 
   return (
     <li
@@ -212,12 +263,20 @@ export default memo(function MessageItem(props: Props) {
               )}
               {replyTo && (
                 <button
-                  className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine && !sticker ? 'border-white/60 bg-white/12' : 'border-brand bg-field'}`}
+                  className={answered(mine && !sticker)}
                   onClick={() => actions.jump(replyTo._id)}
                   aria-label={`In answer to ${replyTo.name}. Show that message`}
                 >
                   <QuoteText quote={replyTo} />
                 </button>
+              )}
+              {about && (
+                <div className={answered(mine)}>
+                  <StatusQuote
+                    about={about}
+                    whose={mine ? 'Their status' : 'Your status'}
+                  />
+                </div>
               )}
               {image && (
                 <button
@@ -244,6 +303,30 @@ export default memo(function MessageItem(props: Props) {
                 </button>
               )}
               {file && <FileCard file={file} />}
+              {location && (
+                <LocationCard
+                  location={location}
+                  title={
+                    message.forwarded
+                      ? 'A place on the map'
+                      : `Where ${mine ? 'you were' : `${message.name} was`}`
+                  }
+                />
+              )}
+              {contact && (
+                <ContactCard
+                  person={contact}
+                  me={me}
+                  onProfile={actions.profile}
+                />
+              )}
+              {call && (
+                <CallCard
+                  call={call}
+                  mine={mine}
+                  onCall={canReply ? () => actions.call(call.video) : undefined}
+                />
+              )}
               {content && (
                 // dir="auto" shows Urdu and Arabic from right to left.
                 <p
@@ -253,7 +336,7 @@ export default memo(function MessageItem(props: Props) {
                       ? big > 2
                         ? 'text-4xl'
                         : 'text-6xl'
-                      : `${TEXT} ${poll || event ? 'pb-1 font-semibold' : ''}`
+                      : `${TEXT} ${poll || event || list ? NAME : ''}`
                   }
                 >
                   <MessageText
@@ -285,6 +368,17 @@ export default memo(function MessageItem(props: Props) {
                   disabled={muted}
                   onVote={(options) => actions.vote(message, options)}
                   onShowVotes={() => actions.votes(message)}
+                />
+              )}
+              {list && (
+                <ChecklistCard
+                  message={message}
+                  items={list.items}
+                  me={me}
+                  mayClear={mine || over}
+                  disabled={muted}
+                  mayAdd={canReply}
+                  onChange={(...change) => actions.list(message, ...change)}
                 />
               )}
               {event && (
@@ -400,6 +494,7 @@ export default memo(function MessageItem(props: Props) {
           message={message}
           me={me}
           role={role}
+          over={over}
           muted={muted}
           silent={silent}
           saved={props.saved}
@@ -423,6 +518,8 @@ export function OutgoingItem({
   onDiscard: () => void;
 }) {
   const { picture, voice, document, sticker, poll, event, replyTo } = item;
+  const { list, location, contact, about } = item;
+  const lines = poll?.options ?? list;
   return (
     <li className="mt-1 flex justify-end">
       <div className="flex max-w-[min(84%,36rem)] flex-col items-end">
@@ -430,10 +527,24 @@ export function OutgoingItem({
           className={`${sticker ? '' : bubble(true, true)} ${item.error ? '' : 'opacity-70'}`}
         >
           {replyTo && (
-            <div
-              className={`mx-2 mt-2 rounded-lg border-l-3 px-2.5 py-1 text-sm ${sticker ? 'border-brand bg-field' : 'border-white/60 bg-white/12'}`}
-            >
+            <div className={answered(!sticker)}>
               <QuoteText quote={replyTo} />
+            </div>
+          )}
+          {about && (
+            <div className={answered(true)}>
+              <StatusQuote about={about} whose="Their status" />
+            </div>
+          )}
+          {location && (
+            <LocationCard location={location} title="Where you were" />
+          )}
+          {contact && (
+            <div className="flex w-72 max-w-full items-center gap-3 p-3">
+              <Avatar user={contact} size={48} />
+              <span className="font-semibold wrap-anywhere">
+                {contact.name}
+              </span>
             </div>
           )}
           {sticker && <Sticker sticker={sticker} size={148} />}
@@ -451,10 +562,7 @@ export function OutgoingItem({
             />
           )}
           {item.content && (
-            <p
-              dir="auto"
-              className={`${TEXT} ${poll || event ? 'pb-1 font-semibold' : ''}`}
-            >
+            <p dir="auto" className={`${TEXT} ${lines || event ? NAME : ''}`}>
               {item.content}
             </p>
           )}
@@ -472,10 +580,10 @@ export function OutgoingItem({
               <EventTime {...event} />
             </div>
           )}
-          {poll && (
+          {lines && (
             <ul className="w-72 max-w-full px-3.5 pb-2.5">
-              {poll.options.map((text) => (
-                <li key={text} dir="auto" className="py-1.5 wrap-anywhere">
+              {lines.map((text, i) => (
+                <li key={i} dir="auto" className="py-1.5 wrap-anywhere">
                   {text}
                 </li>
               ))}

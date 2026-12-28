@@ -5,7 +5,9 @@ import {
   ChevronRight,
   Heart,
   ImageIcon,
+  ListPlus,
   Mail,
+  Palette,
   Pin,
   Search,
   Star,
@@ -13,11 +15,13 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { imageUrl } from '../lib/api';
-import type { Message, RoomDetails } from '../lib/types';
+import { BACKDROPS, COLOURS } from '../lib/theme';
+import type { Membership, Message, RoomDetails } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import { useMine, useNotify } from '../lib/useNotify';
-import MuteDialog, { notifyText } from './MuteDialog';
+import ChatDialogs, { type ChatDialog } from './ChatDialogs';
+import { notifyText } from './MuteDialog';
 import type { PanelName } from './RoomPanel';
 import SwitchInput from './SwitchInput';
 
@@ -140,11 +144,19 @@ export function ContentRows({
   );
 }
 
+const lookText = ({ colour, backdrop }: Membership) =>
+  [
+    COLOURS[colour as keyof typeof COLOURS],
+    BACKDROPS[backdrop as keyof typeof BACKDROPS],
+  ]
+    .filter(Boolean)
+    .join(', ') || 'As usual';
+
 /** Your own choices for a chat. Nobody else sees them. */
 export function ChoiceRows({ room }: { room: RoomDetails }) {
   const { favourite, keepOnTop, archive, markUnread } = useListActions();
   const { notify, quietUntil } = useNotify(room);
-  const [muting, setMuting] = useState(false);
+  const [dialog, setDialog] = useState<ChatDialog | null>(null);
   const mine = useMine(room);
   return (
     <Rows>
@@ -152,7 +164,19 @@ export function ChoiceRows({ room }: { room: RoomDetails }) {
         Icon={notify === 'off' ? BellOff : Bell}
         text="Mute notifications"
         note={notifyText(notify, quietUntil)}
-        onClick={() => setMuting(true)}
+        onClick={() => setDialog('mute')}
+      />
+      <Row
+        Icon={Palette}
+        text="Colour and background"
+        note={lookText(mine)}
+        onClick={() => setDialog('look')}
+      />
+      <Row
+        Icon={ListPlus}
+        text="Your lists"
+        note={mine.lists.join(', ') || undefined}
+        onClick={() => setDialog('lists')}
       />
       <Switch
         Icon={Heart}
@@ -180,7 +204,7 @@ export function ChoiceRows({ room }: { room: RoomDetails }) {
           onClick={() => void markUnread(room)}
         />
       )}
-      {muting && <MuteDialog room={room} onClose={() => setMuting(false)} />}
+      <ChatDialogs open={dialog} room={room} onClose={() => setDialog(null)} />
     </Rows>
   );
 }

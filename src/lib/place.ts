@@ -1,4 +1,5 @@
 import { splitLinks } from './messages';
+import type { Location } from './types';
 
 const MAP = 'https://www.google.com/maps/search/?api=1&query=';
 const MAPS =
@@ -76,4 +77,17 @@ export function readPlace(place: string): { name: string; links: PlaceLink[] } {
     .replace(/^[\s,;:)-]+|[\s,;:(-]+$/g, '')
     .replace(/^\(([^()]*)\)$/, '$1');
   return { name: words || nameIn(links[0]!), links };
+}
+
+/** Exact to about a metre. */
+const round = (degrees: number) => Number(degrees.toFixed(5));
+
+export const mapOf = ({ lat, lng }: Location) =>
+  MAP + encodeURIComponent(`${round(lat)},${round(lng)}`);
+
+/** "31.5204° north, 74.3587° east" */
+export function position({ lat, lng }: Location): string {
+  const part = (value: number, more: string, less: string) =>
+    `${Math.abs(value).toFixed(4)}° ${value < 0 ? less : more}`;
+  return `${part(lat, 'north', 'south')}, ${part(lng, 'east', 'west')}`;
 }

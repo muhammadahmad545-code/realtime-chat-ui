@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import type { NewPoll } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
+import GrowingList from './GrowingList';
 
 const MAX_ANSWERS = 10;
 
@@ -27,15 +28,6 @@ export default function PollDialog({
     !!question || answers.some((text) => text),
     onClose,
   );
-
-  const change = (at: number, text: string) =>
-    setAnswers((old) => {
-      const next = old.with(at, text);
-      // There is always an empty one to go on with.
-      return next.at(-1)!.trim() && next.length < MAX_ANSWERS
-        ? [...next, '']
-        : next;
-    });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -68,24 +60,15 @@ export default function PollDialog({
             autoFocus
           />
         </div>
-        <fieldset>
-          <legend className="label">Answers</legend>
-          <div className="space-y-2">
-            {answers.map((text, i) => (
-              <input
-                key={i}
-                className="field"
-                dir="auto"
-                value={text}
-                onChange={(event) => change(i, event.target.value)}
-                placeholder={i < 2 ? `Answer ${i + 1}` : 'Another answer'}
-                aria-label={`Answer ${i + 1}`}
-                maxLength={80}
-                autoComplete="off"
-              />
-            ))}
-          </div>
-        </fieldset>
+        <GrowingList
+          legend="Answers"
+          each="Answer"
+          hint={(i) => (i < 2 ? `Answer ${i + 1}` : 'Another answer')}
+          lines={answers}
+          most={MAX_ANSWERS}
+          maxLength={80}
+          onChange={setAnswers}
+        />
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input
             type="checkbox"
