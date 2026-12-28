@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { memo, useRef, useState } from 'react';
 import { imageUrl } from '../lib/api';
+import { useChoice } from '../lib/choices';
 import { clockTime, inSentence } from '../lib/dates';
 import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
 import type {
@@ -55,10 +56,10 @@ import { stickerName } from './StickerPack';
 import VoicePlayer from './VoicePlayer';
 
 const bubble = (mine: boolean, last: boolean) =>
-  `max-w-full overflow-hidden rounded-2xl ${
+  `bubble max-w-full overflow-hidden ${
     mine
-      ? `bubble-mine ${last ? 'rounded-br-md' : ''}`
-      : `bubble-theirs ${last ? 'rounded-bl-md' : ''}`
+      ? `bubble-mine ${last ? 'rounded-br-(--corner-end)' : ''}`
+      : `bubble-theirs ${last ? 'rounded-bl-(--corner-end)' : ''}`
   }`;
 const TEXT = 'px-3.5 py-2 wrap-anywhere whitespace-pre-wrap';
 /** The text is what a poll, an event or a checklist is called. */
@@ -197,6 +198,8 @@ export default memo(function MessageItem(props: Props) {
     message.forwarded,
   ].some(Boolean);
   const big = alone ? onlyEmoji(content) : 0;
+  // Shows the time again when it should look different.
+  useChoice('clock');
 
   return (
     <li
@@ -219,7 +222,7 @@ export default memo(function MessageItem(props: Props) {
         hold.onTouchCancel();
         swipe.onTouchCancel(event);
       }}
-      className={`message-row group relative flex gap-2.5 ${first ? 'mt-4' : 'mt-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
+      className={`message-row group relative flex gap-2.5 ${first ? 'tight:mt-2 mt-4' : 'tight:mt-0.5 mt-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
     >
       <Reply
         size={22}
@@ -252,7 +255,7 @@ export default memo(function MessageItem(props: Props) {
       >
         {first && !mine && (
           <button
-            className="mb-1 max-w-full truncate text-sm font-semibold enabled:hover:underline"
+            className="on-backdrop mb-1 max-w-full truncate text-sm font-semibold enabled:hover:underline"
             onClick={() => actions.profile(sender)}
             disabled={sender === '[deleted]'}
           >
@@ -263,7 +266,7 @@ export default memo(function MessageItem(props: Props) {
           className={`flex max-w-full items-center gap-0.5 ${mine ? 'flex-row-reverse' : ''}`}
         >
           {message.deleted ? (
-            <p className="border-line text-soft rounded-2xl border px-3.5 py-2 italic">
+            <p className="bubble border-line text-soft border bg-(--behind-text) px-3.5 py-2 italic">
               Message deleted
             </p>
           ) : (
@@ -442,7 +445,7 @@ export default memo(function MessageItem(props: Props) {
           )}
           {!message.deleted && (
             <div
-              className={`text-soft flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-60 ${mine ? 'flex-row-reverse' : ''} ${menu ? 'opacity-100' : ''}`}
+              className={`text-soft flex shrink-0 rounded-lg bg-(--behind-text) opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-60 ${mine ? 'flex-row-reverse' : ''} ${menu ? 'opacity-100' : ''}`}
             >
               <button
                 className="hover:bg-field hover:text-ink grid h-9 w-7 place-items-center rounded-lg pointer-coarse:h-11"
@@ -493,7 +496,7 @@ export default memo(function MessageItem(props: Props) {
         )}
 
         {(last || message.pinned || message.editedAt || props.saved) && (
-          <span className="text-soft mt-1 flex items-center gap-1.5 text-xs">
+          <span className="on-backdrop text-soft tight:mt-0.5 mt-1 flex items-center gap-1.5 text-xs">
             {message.pinned && (
               <span className="flex items-center gap-1">
                 <Pin size={13} aria-hidden="true" /> Pinned
@@ -655,7 +658,7 @@ export function OutgoingItem({
           )}
         </div>
         {item.error ? (
-          <div role="alert" className="mt-1 text-right text-sm">
+          <div role="alert" className="on-backdrop mt-1 text-right text-sm">
             <p className="text-danger">Not sent. {item.error}</p>
             <button className="p-1 font-semibold underline" onClick={onRetry}>
               Try again
@@ -665,7 +668,7 @@ export function OutgoingItem({
             </button>
           </div>
         ) : (
-          <span className="text-soft mt-1 text-xs">
+          <span className="on-backdrop text-soft mt-1 text-xs">
             Sending…{item.progress === undefined ? '' : ` ${item.progress}%`}
             {item.progress !== undefined && (
               <button

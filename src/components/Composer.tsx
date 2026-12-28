@@ -37,6 +37,7 @@ import {
 import { flushSync } from 'react-dom';
 import { PARTS } from '../lib/lazy';
 import { useChat, type Attachment, type NewMessage } from '../lib/chat';
+import { useChoice } from '../lib/choices';
 import { duration, inSentence } from '../lib/dates';
 import { documentProblem, DOCUMENTS, fileSize } from '../lib/files';
 import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
@@ -59,6 +60,7 @@ import ChecklistDialog from './ChecklistDialog';
 import ContactDialog from './ContactDialog';
 import Dialog from './Dialog';
 import DrawDialog from './DrawDialog';
+import EmojiChoice from './EmojiChoice';
 import EventDialog from './EventDialog';
 import ErrorBoundary from './ErrorBoundary';
 import GameDialog from './GameDialog';
@@ -67,12 +69,10 @@ import LaterList from './LaterList';
 import LocationDialog from './LocationDialog';
 import Menu, { MenuItem, MenuLine } from './Menu';
 import { QuoteText } from './MessageItem';
-import { NO_EMOJI } from './MessageMenu';
 import PollDialog from './PollDialog';
 import SwitchInput from './SwitchInput';
 import VoicePlayer from './VoicePlayer';
 
-const EmojiPanel = lazy(PARTS.emoji);
 const StickerPanel = lazy(PARTS.stickers);
 const MAX_LENGTH = 2000;
 /** The server takes ten messages in ten seconds. */
@@ -165,6 +165,7 @@ export default function Composer({
   const once = mayOnce && !!files.once;
   const [error, setError] = useState('');
   const [emoji, setEmoji] = useState(false);
+  const [enterSends] = useChoice('enterSends');
   const [tab, setTab] = useState<'emoji' | 'stickers'>('emoji');
   const { make: makeSticker } = useMakeSticker();
   /** Where the button is that opened the list of things to add. */
@@ -501,12 +502,8 @@ export default function Composer({
       event.preventDefault();
       onEditLast();
     }
-    // On a touch keyboard Enter makes a new line; the button sends.
-    if (
-      key === 'Enter' &&
-      !event.shiftKey &&
-      matchMedia('(pointer: fine)').matches
-    ) {
+    const surely = event.ctrlKey || event.metaKey;
+    if (key === 'Enter' && !event.shiftKey && (enterSends || surely)) {
       event.preventDefault();
       void submit();
     }
@@ -538,7 +535,7 @@ export default function Composer({
         {waiting.length > 0 && !editing && (
           <button
             type="button"
-            className="button-plain text-soft -mt-1 mb-1 max-w-full px-1 text-sm"
+            className="button-plain text-soft -mt-1 mb-1 max-w-full bg-(--behind-text) px-1 text-sm"
             onClick={() => setTiming('list')}
           >
             <Clock size={16} aria-hidden="true" className="shrink-0" />
@@ -787,26 +784,24 @@ export default function Composer({
                     ))}
                   </div>
                 )}
-                <ErrorBoundary small={NO_EMOJI}>
-                  <Suspense
-                    fallback={
-                      <p className="bg-raised rounded-xl p-4">Loading…</p>
-                    }
-                  >
-                    {tab === 'stickers' && !editing ? (
+                {tab === 'stickers' && !editing ? (
+                  <ErrorBoundary small="The stickers could not be loaded. Load the page again to try once more.">
+                    <Suspense
+                      fallback={<p className="bg-raised p-4">Loading…</p>}
+                    >
                       <StickerPanel
                         onPick={sendSticker}
                         onDraw={() => setDrawing({ sticker: true })}
                       />
-                    ) : (
-                      <EmojiPanel
-                        onPick={(symbol) =>
-                          insert(input.current!.selectionStart, symbol)
-                        }
-                      />
-                    )}
-                  </Suspense>
-                </ErrorBoundary>
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : (
+                  <EmojiChoice
+                    onPick={(symbol) =>
+                      insert(input.current!.selectionStart, symbol)
+                    }
+                  />
+                )}
               </div>
             )}
           </div>
@@ -852,6 +847,7 @@ export default function Composer({
             dir="auto"
             value={text}
             maxLength={MAX_LENGTH}
+            enterKeyHint={enterSends ? 'send' : undefined}
             // A long name would be cut off in the middle.
             placeholder={label.length > 26 ? 'Message' : label}
             aria-label={label}

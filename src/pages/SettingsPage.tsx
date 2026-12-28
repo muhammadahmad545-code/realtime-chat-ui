@@ -7,6 +7,7 @@ import {
   Keyboard,
   KeyRound,
   LogOut,
+  MessageSquareText,
   Palette,
   ReceiptText,
   ShieldBan,
@@ -21,6 +22,7 @@ import Dialog from '../components/Dialog';
 import Account from '../components/settings/Account';
 import Appearance from '../components/settings/Appearance';
 import Blocked from '../components/settings/Blocked';
+import ChatSettings from '../components/settings/ChatSettings';
 import InviteFriend from '../components/settings/InviteFriend';
 import NotificationSettings from '../components/settings/Notifications';
 import Privacy from '../components/settings/Privacy';
@@ -40,6 +42,11 @@ const PARTS: Record<string, [string, string, ReactNode]> = {
   ],
   appearance: ['Appearance', 'Only on this device.', <Appearance key="" />],
   notifications: ['Notifications', '', <NotificationSettings key="" />],
+  chats: [
+    'Writing and chat list',
+    'Only on this device.',
+    <ChatSettings key="" />,
+  ],
   invite: [
     'Invite a friend',
     'Send your own link. Whoever opens it can write to you right away.',
@@ -158,13 +165,19 @@ function Menu() {
             '/settings/appearance',
             Palette,
             'Appearance',
-            'Light or dark, colour, text size, background',
+            'Colours, font, text size, your own photo as background',
           )}
           {page(
             '/settings/notifications',
             Bell,
             'Notifications',
-            'On this device, sound, and a pause for all of them',
+            'Sounds, ringtone, quiet hours',
+          )}
+          {page(
+            '/settings/chats',
+            MessageSquareText,
+            'Writing and chat list',
+            'Enter key, quick emojis, what your list shows',
           )}
         </ul>
         <ul aria-label="Your things" className="card-list mt-4">

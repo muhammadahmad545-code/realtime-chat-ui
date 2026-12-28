@@ -27,6 +27,7 @@ import { CALL_KINDS, canCallIn } from '../lib/callKinds';
 import { useCalls } from '../lib/calls';
 import { useChat } from '../lib/chat';
 import { saveChat } from '../lib/chatFile';
+import { usualBackdrop } from '../lib/choices';
 import { dayName, idAt, inSentence, lastSeen, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import {
@@ -59,7 +60,6 @@ import type {
   User,
 } from '../lib/types';
 import { stillAt } from '../lib/stillAt';
-import { usualBackdrop } from '../lib/theme';
 import { useUi } from '../lib/ui';
 import { mineOf } from '../lib/useNotify';
 import { useRoom, type Problem } from '../lib/useRoom';
@@ -251,7 +251,10 @@ export default function RoomView({ name }: { name: string }) {
     const box = scroller.current;
     box?.scrollTo({
       top: box.scrollHeight,
-      behavior: smooth ? 'smooth' : 'instant',
+      behavior:
+        smooth && document.documentElement.dataset.movement !== 'less'
+          ? 'smooth'
+          : 'instant',
     });
   }, []);
 
@@ -776,7 +779,7 @@ export default function RoomView({ name }: { name: string }) {
                 className="flex min-h-full flex-col justify-end px-3 py-3 sm:px-5"
               >
                 {r.error && !r.loaded ? (
-                  <div role="alert" className="m-auto text-center">
+                  <div role="alert" className="on-backdrop m-auto text-center">
                     <p className="mb-3">{sentence(r.error.message)}</p>
                     <button className="button" onClick={r.tryAgain}>
                       Try again
@@ -787,7 +790,7 @@ export default function RoomView({ name }: { name: string }) {
                 )}
                 {r.hasMore && (
                   <button
-                    className="button-plain text-soft mx-auto text-sm"
+                    className="button-plain text-soft mx-auto bg-(--behind-text) text-sm"
                     onClick={async () => {
                       if ((await loadOlder()) === 'failed') {
                         toast(NOT_LOADED, true);
@@ -799,7 +802,7 @@ export default function RoomView({ name }: { name: string }) {
                   </button>
                 )}
                 {r.loaded && !r.hasMore && (
-                  <div className="mt-auto pt-6 pb-2">
+                  <div className="on-backdrop mt-auto w-fit pt-6 pb-2">
                     {picture(64)}
                     <h3
                       dir="auto"
@@ -839,7 +842,7 @@ export default function RoomView({ name }: { name: string }) {
                           return (
                             <Fragment key={message._id}>
                               {message._id === firstNew && (
-                                <li className="mt-5 flex items-center gap-3 text-sm font-semibold">
+                                <li className="on-backdrop mt-5 flex items-center gap-3 text-sm font-semibold">
                                   <span className="bg-accent h-0.5 flex-1 rounded-full" />
                                   New
                                   <span className="bg-accent h-0.5 flex-1 rounded-full" />
@@ -903,7 +906,7 @@ export default function RoomView({ name }: { name: string }) {
 
           <p
             aria-live="polite"
-            className="text-soft flex h-6 items-center gap-2 px-4 text-sm sm:px-6"
+            className="text-soft flex h-6 items-center gap-2 px-4 text-sm not-empty:bg-(--behind-text) sm:px-6"
           >
             {!typing.length && !!room?.keepHours && (
               <>

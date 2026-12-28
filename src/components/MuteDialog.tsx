@@ -1,10 +1,15 @@
 import { Bell } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { untilTime } from '../lib/dates';
 import { titleOf } from '../lib/messages';
 import type { Notify, RoomDetails, RoomSummary } from '../lib/types';
 import { useUi } from '../lib/ui';
-import { useNotify } from '../lib/useNotify';
+import { SOUNDS, type SoundName } from '../lib/sounds';
+import { trySound } from '../lib/sound';
+import { useChoice } from '../lib/choices';
+import { useChoices, useNotify } from '../lib/useNotify';
 import Dialog from './Dialog';
+import SoundSelect from './SoundSelect';
 
 const HOUR = 60;
 const TIMES: [string, number | undefined][] = [
@@ -76,6 +81,34 @@ export default function MuteDialog({
           </button>
         ))}
       </div>
+      <SoundOfChat room={room} />
     </Dialog>
+  );
+}
+
+/** So that you can hear who writes to you. */
+function SoundOfChat({ room }: { room: RoomDetails | RoomSummary }) {
+  const { mine, save } = useChoices(room);
+  const [on] = useChoice('sound');
+  const [tune] = useChoice('tune');
+  return (
+    <div className="border-line mt-6 border-t pt-5">
+      <SoundSelect
+        label="Sound of this chat"
+        names={{ '': `As usual (${SOUNDS[tune]})`, ...SOUNDS }}
+        chosen={mine.sound as SoundName | ''}
+        onChoose={(sound) => void save({ sound })}
+        onHear={(sound) => trySound(sound || tune)}
+      />
+      {!on && (
+        <p className="text-soft mt-2 text-sm">
+          Sounds are off on this device. You can turn them on in{' '}
+          <Link to="/settings/notifications" className="link">
+            Settings
+          </Link>
+          .
+        </p>
+      )}
+    </div>
   );
 }

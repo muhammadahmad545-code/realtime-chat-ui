@@ -3,6 +3,7 @@ import {
   account,
   actionsFor,
   box,
+  countNotes,
   enter,
   fillRoom,
   live,
@@ -10,6 +11,7 @@ import {
   member,
   messagesIn,
   noSidewaysScroll,
+  notesIn,
   openAs,
   person,
   roomLink,
@@ -321,19 +323,9 @@ test('a sound for new messages, only when you want it', async ({ browser }) => {
   ]);
   const room = await makeRoom(ann, [bob]);
   const { page } = bob;
-  // Counts the notes instead of listening to them.
-  await page.addInitScript(() => {
-    const start = OscillatorNode.prototype.start;
-    const counted = window as unknown as { notes: number };
-    counted.notes = 0;
-    OscillatorNode.prototype.start = function (...when) {
-      counted.notes += 1;
-      return start.apply(this, when);
-    };
-  });
+  await countNotes(bob.context);
   await page.reload();
-  const notes = () =>
-    page.evaluate(() => (window as unknown as { notes: number }).notes);
+  const notes = () => notesIn(page);
   const talk = () => ann.api('POST', '/chat/send', { room, content: 'Hello' });
   const badge = page.getByRole('link', { name: /^Chats/ });
   await talk();
@@ -343,7 +335,7 @@ test('a sound for new messages, only when you want it', async ({ browser }) => {
 
   await page.getByText('Play a sound for new messages').click();
   await expect(
-    page.getByRole('switch', { name: /^Play a sound/ }),
+    page.getByRole('switch', { name: 'Play a sound for new messages' }),
   ).toBeChecked();
   await expect.poll(notes).toBe(2);
   // Several at once are heard as one, so this one comes a little later.
@@ -389,15 +381,9 @@ test('a sound comes from a tab that may play it', async ({ browser }) => {
     person(browser, 'bob'),
   ]);
   const room = await makeRoom(ann, [bob]);
+  await countNotes(bob.context);
   await bob.context.addInitScript(() => {
     localStorage.setItem('realtime-chat.sound', 'on');
-    const counted = window as unknown as { notes: number };
-    counted.notes = 0;
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (...when) {
-      counted.notes += 1;
-      return start.apply(this, when);
-    };
     // The way browsers treat a page nobody has pressed anything on.
     if (location.pathname === '/events') {
       AudioContext.prototype.resume = () => new Promise(() => {});
@@ -410,14 +396,12 @@ test('a sound comes from a tab that may play it', async ({ browser }) => {
   await Promise.all([silent.goto('/events'), bob.page.goto('/discover')]);
   await expect(silent.getByRole('heading', { name: 'Events' })).toBeVisible();
   await bob.page.getByRole('heading', { name: 'Discover' }).click();
-  const notes = (page: Page) =>
-    page.evaluate(() => (window as unknown as { notes: number }).notes);
   for (const heard of [2, 4, 6]) {
     await ann.api('POST', '/chat/send', { room, content: 'Hello' });
-    await expect.poll(() => notes(bob.page)).toBe(heard);
+    await expect.poll(() => notesIn(bob.page)).toBe(heard);
     await bob.page.waitForTimeout(1200);
   }
-  expect(await notes(silent)).toBe(0);
+  expect(await notesIn(silent)).toBe(0);
 });
 
 test('no hint stays behind when a dialog closes', async ({ browser }) => {

@@ -1,28 +1,40 @@
 import { BellOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useChat } from '../../lib/chat';
+import { useChoice } from '../../lib/choices';
 import { atHour, isAhead, untilTime } from '../../lib/dates';
 import {
   canNotify,
   notificationsOn,
+  shareHiding,
   turnOffNotifications,
   turnOnNotifications,
 } from '../../lib/desktop-notifications';
 import { isApplePhone, isInstalled } from '../../lib/install';
 import { stopPush, syncPush, type PushSettings } from '../../lib/push';
-import { setSound, soundOn } from '../../lib/sound';
 import { useUi } from '../../lib/ui';
 import { useMinute } from '../../lib/useMinute';
-import SwitchInput from '../SwitchInput';
+import DailyHours from './DailyHours';
+import { Section, SwitchRow } from './Parts';
+import Sounds from './Sounds';
 
 export default function NotificationSettings() {
   return (
     <>
-      <Notifications />
-      <Sound />
-      <Pause />
-      <p className="text-soft mt-6">
-        To mute one chat only, open its menu in the list or its info.
+      <Section title="On this device">
+        <Notifications />
+      </Section>
+      <Sounds />
+      <Section
+        title="Times without notifications"
+        text="On all your devices. You still get your own reminders, and new messages still show in your chat list."
+      >
+        <Pause />
+        <DailyHours />
+      </Section>
+      <p className="text-soft mt-8">
+        To mute one chat only, or to give it a sound of its own, open its menu
+        in the list or its info.
       </p>
     </>
   );
@@ -31,6 +43,7 @@ export default function NotificationSettings() {
 function Notifications() {
   const { call } = useChat();
   const [on, setOn] = useState(notificationsOn);
+  const [hides, setHides] = useChoice('hideText');
   /** Do they also come while the website is closed? Null while asking. */
   const [always, setAlways] = useState<boolean | null>(null);
   const [problem, setProblem] = useState('');
@@ -69,45 +82,35 @@ function Notifications() {
   };
   return (
     <>
-      <label className="relative flex cursor-pointer items-center gap-3">
-        <SwitchInput on={on} onChange={() => void toggle()} />
-        <span className="font-semibold">Show notifications on this device</span>
-      </label>
-      <p className="text-soft mt-2 text-sm">
-        {always
-          ? 'You also get them when Realtime Chat is closed, if your browser is running.'
-          : on && always === false
-            ? 'In this browser you only get them while Realtime Chat is open in a tab.'
-            : 'You are told about new messages, also when you are looking at something else.'}
-      </p>
-      {problem && (
-        <p role="alert" className="text-danger mt-2">
-          {problem}
-        </p>
-      )}
-    </>
-  );
-}
-
-function Sound() {
-  const [on, setOn] = useState(soundOn);
-  return (
-    <div className="mt-6">
-      <label className="relative flex cursor-pointer items-center gap-3">
-        <SwitchInput
+      <div>
+        <SwitchRow
+          title="Show notifications on this device"
+          text={
+            always
+              ? 'You also get them when Realtime Chat is closed, if your browser is running.'
+              : on && always === false
+                ? 'In this browser you only get them while Realtime Chat is open in a tab.'
+                : 'You are told about new messages, also when you are looking at something else.'
+          }
           on={on}
-          onChange={(next) => {
-            setSound(next);
-            setOn(next);
-          }}
+          onChange={() => void toggle()}
         />
-        <span className="font-semibold">Play a sound for new messages</span>
-      </label>
-      <p className="text-soft mt-2 text-sm">
-        While Realtime Chat is open. Not for the chat you are reading, and not
-        for chats you muted.
-      </p>
-    </div>
+        {problem && (
+          <p role="alert" className="text-danger mt-2">
+            {problem}
+          </p>
+        )}
+      </div>
+      <SwitchRow
+        title="Hide what messages say"
+        text="Notifications then only show who wrote to you. Good when others can see your screen."
+        on={hides}
+        onChange={(next) => {
+          setHides(next);
+          void shareHiding();
+        }}
+      />
+    </>
   );
 }
 
@@ -140,8 +143,8 @@ function Pause() {
     </button>
   );
   return (
-    <div className="mt-6">
-      <h2 className="font-semibold">Pause on all your devices</h2>
+    <div>
+      <h3 className="font-semibold">Pause</h3>
       {paused ? (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <p className="flex items-center gap-2">
@@ -162,10 +165,6 @@ function Pause() {
           {button('Until 9 in the morning', untilMorning)}
         </div>
       )}
-      <p className="text-soft mt-2 text-sm">
-        You still get your own reminders. New messages still show in your chat
-        list.
-      </p>
     </div>
   );
 }

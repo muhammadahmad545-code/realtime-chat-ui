@@ -8,13 +8,16 @@ export default function Choices<T extends string>({
   chosen,
   sample,
   onChoose,
+  onPress,
 }: {
-  legend: string;
+  legend: ReactNode;
   name: string;
   names: Record<T, string>;
   chosen: T;
   sample: (value: T) => ReactNode;
   onChoose: (value: T) => void;
+  /** Also when it was chosen already, to hear a sound again. */
+  onPress?: (value: T) => void;
 }) {
   return (
     <fieldset className="flex flex-wrap gap-2">
@@ -30,6 +33,7 @@ export default function Choices<T extends string>({
             className="sr-only"
             checked={chosen === value}
             onChange={() => onChoose(value)}
+            onClick={() => onPress?.(value)}
           />
           {sample(value)}
           <span>{names[value]}</span>

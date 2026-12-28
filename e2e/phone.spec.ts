@@ -283,3 +283,20 @@ test('a pull that takes long opens the menu or answers, never both', async ({
     0,
   );
 });
+
+test('Enter sends on a phone too, for those who want that', async ({
+  page,
+}) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  await openAs(page, ann, '/settings/chats');
+  const enter = page.getByRole('switch', { name: 'Send with the Enter key' });
+  await expect(enter).not.toBeChecked();
+  await page.getByText('Send with the Enter key').tap();
+  await expect(enter).toBeChecked();
+  await page.goto(`/chat/${room}`);
+  await box(page).fill('With one key');
+  await box(page).press('Enter');
+  await expect(messagesIn(page).getByText('With one key')).toBeVisible();
+  await expect(box(page)).toHaveValue('');
+});

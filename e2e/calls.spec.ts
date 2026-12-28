@@ -1,9 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+  countNotes,
   makeRoom,
   messagesIn,
   noSidewaysScroll,
+  notesIn,
   person,
   roomLink,
   say,
@@ -309,4 +311,35 @@ test('calls can be read and used by everyone', async ({ browser }) => {
   }
   await press(ann.page, 'Make the call small').click();
   await check(ann.page);
+});
+
+test('a call rings with the chosen ringtone, and not in quiet hours', async ({
+  browser,
+}) => {
+  const { ann, bob } = await two(browser);
+  await countNotes(bob.context);
+  await bob.page.evaluate(() =>
+    localStorage.setItem('realtime-chat.ringtone', 'calm'),
+  );
+  await bob.page.reload();
+  // Until something is pressed, the browser keeps the page silent.
+  await bob.page.getByRole('heading', { name: 'Chats' }).click();
+  await press(ann.page, 'Voice call').click();
+  await expect(ringing(bob.page, ann.username)).toBeVisible();
+  // It has two notes, the usual one five.
+  await expect.poll(() => notesIn(bob.page)).toBe(2);
+  await expect.poll(() => notesIn(bob.page)).toBe(4);
+  // All day but one minute.
+  const minute = new Date().getUTCHours() * 60 + new Date().getUTCMinutes();
+  const quietHours = {
+    from: (minute + 1435) % 1440,
+    to: (minute + 1434) % 1440,
+    zone: 'UTC',
+  };
+  await bob.api('PUT', '/push/quiet', quietHours);
+  await bob.page.waitForTimeout(500);
+  const before = await notesIn(bob.page);
+  await bob.page.waitForTimeout(3000);
+  expect(await notesIn(bob.page)).toBe(before);
+  await expect(ringing(bob.page, ann.username)).toBeVisible();
 });

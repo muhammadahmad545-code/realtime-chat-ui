@@ -1,68 +1,203 @@
-import { Moon, Sun, SunMoon } from 'lucide-react';
+import { Moon, MoonStar, RotateCcw, Sun, SunMoon } from 'lucide-react';
+import type { CSSProperties, ReactNode } from 'react';
+import {
+  choiceOf,
+  choose,
+  forget,
+  useChoice,
+  useIsChanged,
+  type Choice,
+  type Chosen,
+} from '../../lib/choices';
 import {
   BACKDROPS,
+  CLOCKS,
   COLOURS,
+  LETTERS,
+  SHAPES,
   SIZES,
-  useLook,
-  type Theme,
+  SPACES,
+  THEMES,
 } from '../../lib/theme';
+import { useUi } from '../../lib/ui';
 import Choices, { backdropSample, colourSample } from '../Choices';
+import LookPreview from './LookPreview';
+import { ChoiceSlider, ChoiceSwitch, Section } from './Parts';
+import PhotoBackdrop from './PhotoBackdrop';
 
-const THEMES: Record<Theme, string> = {
-  system: 'Like my device',
-  light: 'Light',
-  dark: 'Dark',
+const THEME_ICONS = {
+  system: SunMoon,
+  light: Sun,
+  dark: Moon,
+  black: MoonStar,
 };
-const THEME_ICONS = { system: SunMoon, light: Sun, dark: Moon };
 const LETTER = { small: 14, normal: 17, large: 20, larger: 24 };
+const ALL: Choice[] = [
+  'theme',
+  'colour',
+  'hue',
+  'backdrop',
+  'clear',
+  'size',
+  'letters',
+  'shape',
+  'space',
+  'movement',
+  'clock',
+];
+
+const letterSample = (style: CSSProperties) => (
+  <span aria-hidden="true" className="leading-none font-bold" style={style}>
+    Aa
+  </span>
+);
+const shapeSample = (value: string) => (
+  <span
+    aria-hidden="true"
+    data-shape={value}
+    className="bubble bubble-mine h-6 w-10 rounded-br-(--corner-end)"
+  />
+);
+
+/** One of the choices that are kept on this device, as a row of samples. */
+function Pick<Name extends Choice>({
+  name,
+  legend,
+  names,
+  sample = () => null,
+}: {
+  name: Name;
+  legend: string;
+  names: Partial<Record<Chosen<Name> & string, string>>;
+  sample?: (value: Chosen<Name> & string) => ReactNode;
+}) {
+  const [chosen, setChosen] = useChoice(name);
+  return (
+    <Choices
+      legend={legend}
+      name={name}
+      names={names as Record<Chosen<Name> & string, string>}
+      chosen={chosen as Chosen<Name> & string}
+      sample={sample}
+      onChoose={setChosen}
+    />
+  );
+}
 
 export default function Appearance() {
-  const [look, change] = useLook();
+  const [colour] = useChoice('colour');
   return (
-    <div className="space-y-7">
-      <Choices
-        legend="Light or dark"
-        name="theme"
-        names={THEMES}
-        chosen={look.theme}
-        sample={(value) => {
-          const Icon = THEME_ICONS[value];
-          return <Icon size={18} aria-hidden="true" />;
-        }}
-        onChoose={(theme) => change({ theme })}
-      />
-      <Choices
-        legend="Colour"
-        name="colour"
-        names={COLOURS}
-        chosen={look.colour}
-        sample={colourSample}
-        onChoose={(colour) => change({ colour })}
-      />
-      <Choices
-        legend="Text size"
-        name="size"
-        names={SIZES}
-        chosen={look.size}
-        sample={(value) => (
-          <span
-            aria-hidden="true"
-            className="font-display leading-none font-bold"
-            style={{ fontSize: LETTER[value] }}
-          >
-            A
-          </span>
+    <>
+      <LookPreview />
+      <Section title="Colours">
+        <Pick
+          name="theme"
+          legend="Light or dark"
+          names={THEMES}
+          sample={(value) => {
+            const Icon = THEME_ICONS[value];
+            return <Icon size={18} aria-hidden="true" />;
+          }}
+        />
+        <Pick
+          name="colour"
+          legend="Colour"
+          names={{ ...COLOURS, own: 'My own colour' }}
+          sample={colourSample}
+        />
+        {colour === 'own' && (
+          <ChoiceSlider
+            name="hue"
+            title="Mix your own colour"
+            least={0}
+            most={360}
+            className="slider-hue"
+            say={(hue) => HUES[Math.round(hue / 30) % 12]!}
+          />
         )}
-        onChoose={(size) => change({ size })}
-      />
-      <Choices
-        legend="Background of your chats"
-        name="backdrop"
-        names={BACKDROPS}
-        chosen={look.backdrop}
-        sample={backdropSample}
-        onChoose={(backdrop) => change({ backdrop })}
-      />
-    </div>
+      </Section>
+      <Section title="Text">
+        <Pick
+          name="size"
+          legend="Text size"
+          names={SIZES}
+          sample={(value) => letterSample({ fontSize: LETTER[value] })}
+        />
+        <Pick
+          name="letters"
+          legend="Font"
+          names={LETTERS}
+          sample={(value) => (
+            <span data-letters={value}>
+              {letterSample({ fontFamily: 'var(--letters)' })}
+            </span>
+          )}
+        />
+        <Pick name="clock" legend="Time" names={CLOCKS} />
+      </Section>
+      <Section title="Your chats">
+        <Pick
+          name="backdrop"
+          legend="Background of your chats"
+          names={BACKDROPS}
+          sample={backdropSample}
+        />
+        <PhotoBackdrop />
+        <Pick
+          name="shape"
+          legend="Shape of messages"
+          names={SHAPES}
+          sample={shapeSample}
+        />
+        <Pick
+          name="space"
+          legend="Space between messages and chats"
+          names={SPACES}
+        />
+      </Section>
+      <Section title="More">
+        <ChoiceSwitch
+          name="movement"
+          title="Show movement"
+          text="Turn this off if things that move or slide bother you."
+        />
+        <StartAgain />
+      </Section>
+    </>
+  );
+}
+
+/** What the slider for a colour says, every 30 degrees. */
+const HUES = [
+  'Pink',
+  'Red',
+  'Orange',
+  'Gold',
+  'Lime',
+  'Green',
+  'Mint',
+  'Turquoise',
+  'Sky blue',
+  'Blue',
+  'Violet',
+  'Magenta',
+];
+
+function StartAgain() {
+  const { toast } = useUi();
+  const changed = useIsChanged(ALL);
+  const again = () => {
+    const before = ALL.map((name) => [name, choiceOf(name)] as const);
+    forget(ALL);
+    toast('Everything looks as usual again', false, {
+      text: 'Undo',
+      isUndo: true,
+      act: () => before.forEach(([name, value]) => choose(name, value)),
+    });
+  };
+  return (
+    <button className="button-quiet" disabled={!changed} onClick={again}>
+      <RotateCcw size={18} aria-hidden="true" /> Set all back to usual
+    </button>
   );
 }

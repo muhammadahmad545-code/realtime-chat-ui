@@ -103,6 +103,41 @@ test('a notification shows, replaces the one before, and leads to its message', 
   await expect(page).toHaveURL(/localhost:\d+\/$/);
 });
 
+test('notifications can hide what a message says', async ({ browser }) => {
+  const bob = await person(browser, 'bob', '/settings/notifications');
+  await bob.context.grantPermissions(['notifications']);
+  const { page } = bob;
+  await worker(page);
+  const note = { title: 'Ann', body: 'A secret', tag: 'x', url: '/' };
+  const switchOf = page.getByRole('switch', { name: 'Hide what messages say' });
+  await page.getByText('Hide what messages say').click();
+  await expect(switchOf).toBeChecked();
+  await expect
+    .poll(() => page.evaluate(() => caches.has('choices')))
+    .toBe(true);
+  await push(page, note);
+  await expect
+    .poll(() => shown(page))
+    .toEqual(
+      [{ ...note, body: 'Open Realtime Chat to read it' }].map(
+        ({ title, body, tag }) => ({ title, body, tag }),
+      ),
+    );
+  // A call has no text to hide.
+  await push(page, { ...note, body: 'Incoming voice call', plain: true });
+  await expect
+    .poll(async () => (await shown(page)).map(({ body }) => body))
+    .toEqual(['Incoming voice call']);
+  await page.getByText('Hide what messages say').click();
+  await expect(switchOf).not.toBeChecked();
+  await expect
+    .poll(async () => {
+      await push(page, note);
+      return (await shown(page)).map(({ body }) => body);
+    })
+    .toEqual(['A secret']);
+});
+
 test('a hidden page leaves notifications to the browser, and takes them back', async ({
   browser,
 }) => {

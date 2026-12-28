@@ -162,6 +162,20 @@ export async function member(room: string) {
   return who;
 }
 
+/** Counts the notes of all sounds in this window, instead of listening to them. */
+export const countNotes = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const counted = window as unknown as { notes: number };
+    counted.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...when) {
+      counted.notes += 1;
+      return start.apply(this, when);
+    };
+  });
+export const notesIn = (page: Page) =>
+  page.evaluate(() => (window as unknown as { notes: number }).notes);
+
 export const messagesIn = (page: Page) =>
   page.getByRole('list', { name: 'Messages', exact: true });
 /** The newest message with this text. The days around the messages are lists too. */

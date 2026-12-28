@@ -219,9 +219,10 @@ export interface Membership {
   mutedUntil: string | null;
   /** The names of your own lists that this chat is on. */
   lists: string[];
-  /** How it looks to you. Empty: like all the others. */
+  /** How it looks and sounds to you. Empty: like all the others. */
   colour: string;
   backdrop: string;
+  sound: string;
 }
 /** A chat in your list. */
 export interface RoomSummary extends RoomInfo, Membership {

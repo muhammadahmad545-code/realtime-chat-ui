@@ -14,6 +14,7 @@ import {
   PASSWORD,
   unique,
 } from './helpers';
+import { COLOURS } from '../src/lib/theme';
 
 /** Not a real recording: these tests only look at it. */
 async function sendVoice(
@@ -414,22 +415,22 @@ async function extras(page: Page, check: Check) {
   await page.goto('/settings/notifications');
   await page.getByRole('button', { name: 'For one hour' }).click();
   await expect(page.getByText(/^No notifications until/)).toBeVisible();
-  await check('pause');
+  await page.getByText('Play a sound for new messages').click();
+  await expect(page.getByLabel(/^When someone writes/)).toBeVisible();
+  await page.getByText('Quiet hours every day').click();
+  await expect(page.getByLabel('From')).toBeVisible();
+  await check('sounds and quiet hours');
   await page.goto('/settings');
   await page.getByRole('button', { name: /^Keyboard/ }).click();
   await check('keyboard');
   await page.goto('/settings/appearance');
-  for (const colour of [
-    'Blue',
-    'Violet',
-    'Rose',
-    'Green',
-    'Clay',
-    'Graphite',
-  ]) {
+  for (const colour of [...Object.values(COLOURS), 'My own colour']) {
     await page.getByRole('radio', { name: colour }).check({ force: true });
     await check(colour);
   }
+  await page.goto('/settings/chats');
+  await expect(page.getByRole('switch')).toHaveCount(3);
+  await check('writing and list');
 }
 
 /** Checklists, places, contacts, statuses, own lists and a look for one chat. */
@@ -514,15 +515,7 @@ async function more(page: Page, check: Check) {
   await check('look of a chat');
   await page.getByText('Northern lights', { exact: true }).click();
   await page.keyboard.press('Escape');
-  for (const colour of [
-    'petrol',
-    'blue',
-    'violet',
-    'rose',
-    'green',
-    'clay',
-    'graphite',
-  ]) {
+  for (const colour of Object.keys(COLOURS)) {
     await ann.api('PATCH', `/rooms/${direct}/me`, { colour });
     await expect(
       page.locator(
@@ -692,7 +685,7 @@ test('the chosen colours are remembered', async ({ page }) => {
   await page.getByText('Dark', { exact: true }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.getByText('Like my device').click();
+  await page.getByText('Like my device').first().click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/dark/);

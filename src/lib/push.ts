@@ -1,11 +1,13 @@
 import type { Call } from './chat';
 import { notificationsOn } from './desktop-notifications';
+import type { QuietHours } from './quiet';
 
 /** What the server knows about the notifications of this sign-in. */
 export interface PushSettings {
   key: string;
   endpoint: string | null;
   pausedUntil: string | null;
+  quietHours: QuietHours | null;
 }
 
 export const canPush = () =>

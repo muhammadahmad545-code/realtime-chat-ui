@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { request } from './api';
+import { keepPhotoOnlyFor, removePhoto } from './choices';
 import { forgetKept } from './kept';
 import { stopPush } from './push';
 import { store } from './store';
@@ -91,6 +92,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (reply: SignInReply) => {
       const next = { token: reply.access_token, user: reply.user };
       store.set(KEY, JSON.stringify(next));
+      keepPhotoOnlyFor(reply.user.username);
       change(next);
       setRecoveryCode(reply.recoveryCode ?? '');
       setNotice('');
@@ -113,6 +115,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       store.remove(KEY);
       void stopPush();
       forgetKept();
+      removePhoto();
       change(null);
       setNotice(notice);
     },

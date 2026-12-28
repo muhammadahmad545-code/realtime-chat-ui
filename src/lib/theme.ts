@@ -1,28 +1,43 @@
-import { useState } from 'react';
-import { store } from './store';
-
-export type Theme = 'system' | 'light' | 'dark';
+/** The names of all looks. How they look is in index.css. */
+export const THEMES = {
+  system: 'Like my device',
+  light: 'Light',
+  dark: 'Dark',
+  black: 'Black',
+};
+export type Theme = keyof typeof THEMES;
+/** The ones that can also be chosen for one chat, or for a status. */
 export const COLOURS = {
   petrol: 'Petrol',
+  ocean: 'Ocean',
   blue: 'Blue',
   violet: 'Violet',
+  purple: 'Purple',
   rose: 'Rose',
-  green: 'Green',
+  red: 'Red',
   clay: 'Clay',
+  gold: 'Gold',
+  olive: 'Olive',
+  green: 'Green',
+  coffee: 'Coffee',
   graphite: 'Graphite',
 };
 export type Colour = keyof typeof COLOURS;
 export const BACKDROPS = {
   plain: 'Plain',
   dots: 'Dots',
+  stars: 'Stars',
+  bubbles: 'Bubbles',
   squares: 'Squares',
+  notebook: 'Notebook',
   stripes: 'Stripes',
+  zigzag: 'Zigzag',
   waves: 'Waves',
   glow: 'Glow',
   aurora: 'Northern lights',
   sunrise: 'Sunrise',
+  evening: 'Evening',
 };
-export type Backdrop = keyof typeof BACKDROPS;
 export const SIZES = {
   small: 'Small',
   normal: 'Normal',
@@ -30,63 +45,23 @@ export const SIZES = {
   larger: 'Larger',
 };
 export type Size = keyof typeof SIZES;
-
-export interface Look {
-  theme: Theme;
-  colour: Colour;
-  backdrop: Backdrop;
-  size: Size;
-}
-/** What it is without a choice. That is not stored. */
-const USUAL: Look = {
-  theme: 'system',
-  colour: 'petrol',
-  backdrop: 'glow',
-  size: 'normal',
+export const LETTERS = {
+  usual: 'As usual',
+  device: 'Like my device',
+  book: 'Like a book',
+  typewriter: 'Typewriter',
 };
-const PARTS = Object.keys(USUAL) as (keyof Look)[];
-const KNOWN = {
-  theme: ['light', 'dark'],
-  colour: Object.keys(COLOURS),
-  backdrop: Object.keys(BACKDROPS),
-  size: Object.keys(SIZES),
+export const SHAPES = {
+  usual: 'As usual',
+  round: 'Very round',
+  square: 'Square',
 };
-const keyOf = (part: keyof Look) => `realtime-chat.${part}`;
-
-const saved = <Part extends keyof Look>(part: Part): Look[Part] => {
-  const value = store.get(keyOf(part));
-  return value && KNOWN[part].includes(value)
-    ? (value as Look[Part])
-    : USUAL[part];
+export const SPACES = {
+  usual: 'As usual',
+  tight: 'Closer together',
 };
-
-/** What the messages stand on, where a chat has nothing of its own. */
-export const usualBackdrop = () => saved('backdrop');
-
-/** The choices in the settings. public/theme.js applies them, before the page shows. */
-export function useLook() {
-  const [look, setLook] = useState<Look>(() => ({
-    theme: saved('theme'),
-    colour: saved('colour'),
-    backdrop: saved('backdrop'),
-    size: saved('size'),
-  }));
-  const change = (next: Partial<Look>) => {
-    const now = { ...look, ...next };
-    for (const part of PARTS) {
-      if (now[part] === USUAL[part]) store.remove(keyOf(part));
-      else store.set(keyOf(part), now[part]);
-    }
-    const root = document.documentElement;
-    const dark =
-      now.theme === 'system'
-        ? matchMedia('(prefers-color-scheme: dark)').matches
-        : now.theme === 'dark';
-    root.classList.toggle('dark', dark);
-    root.dataset.colour = now.colour;
-    root.dataset.backdrop = now.backdrop;
-    root.dataset.size = now.size;
-    setLook(now);
-  };
-  return [look, change] as const;
-}
+export const CLOCKS = {
+  device: 'Like my device',
+  h12: '5:30 PM',
+  h23: '17:30',
+};

@@ -4,6 +4,8 @@
 const OFFLINE = '/offline.html';
 const PARTS = ['/icon.svg', '/offline.js'];
 const KEPT = 'offline-3';
+/** What this person has chosen, written by src/lib/desktop-notifications.ts. */
+const CHOICES = 'choices';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,7 +23,7 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name !== KEPT)
+            .filter((name) => name !== KEPT && name !== CHOICES)
             .map((name) => caches.delete(name)),
         ),
       )
@@ -46,16 +48,21 @@ self.addEventListener('push', (event) => {
   } catch {
     // The browser wants to see something for every push.
   }
-  event.waitUntil(
-    self.registration.showNotification(note.title ?? 'Realtime Chat', {
-      body: note.body ?? 'You have a new message',
+  const show = async () => {
+    const hide = await caches
+      .match('/hide-text', { cacheName: CHOICES })
+      .catch(() => null);
+    const text = note.body ?? 'You have a new message';
+    await self.registration.showNotification(note.title ?? 'Realtime Chat', {
+      body: hide && !note.plain ? 'Open Realtime Chat to read it' : text,
       tag: note.tag ?? 'chat',
       renotify: true,
       icon: '/icon-192.png',
       badge: '/badge.png',
       data: { url: note.url ?? '/' },
-    }),
-  );
+    });
+  };
+  event.waitUntil(show());
 });
 
 self.addEventListener('notificationclick', (event) => {

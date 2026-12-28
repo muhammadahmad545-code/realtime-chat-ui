@@ -10,6 +10,8 @@ A real-time chat for the browser and the phone. This is the website, built with 
 
 ![A game and a shared bill between two people](docs/screenshots/play.png)
 
+![Choosing colours, with a small chat that shows them at once](docs/screenshots/appearance.png)
+
 | Dark colours                                                      | A direct message                                                                         | Find a group                                    |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | ![The same group in dark colours](docs/screenshots/chat-dark.png) | ![A conversation between two people, with the contact info](docs/screenshots/direct.png) | ![Public groups](docs/screenshots/discover.png) |
@@ -58,7 +60,8 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Your order**: keep the chats you use most at the top, mark a chat as unread to come back to it, and archive those you do not need now. They stay apart and quiet.
 - **Save a chat**: everything you can read in it as a text file, made in your browser.
 - **Live details**: who is online or was here last, who is typing, who has seen a message and who reacted to it.
-- **Notifications**: an Activity page for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. A soft sound for new messages, if you turn it on. Pause them for an hour, eight hours or until the morning.
+- **Notifications**: an Activity page for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. Notifications can hide what a message says. Pause them for an hour, eight hours or until the morning, or set quiet hours for every day.
+- **Sounds**: ten sounds for new messages, one of its own for mentions and for each chat, ringtones for calls, and how loud it all is. They are made in the browser, so there is nothing to load.
 - **Running a group**: call everybody with `@everyone`, let only admins write, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
 - **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Privacy**: choose if others see when you are online and what you have read. It works both ways: what you do not show, you do not see of others.
@@ -70,7 +73,8 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Easy to understand**: every button with only a picture says what it does, when you point at it or reach it with the keyboard.
 - **Undo**: take back archiving a chat, moving it to the top or removing a star.
 - **Nothing typed is lost**: half-written messages (marked as a draft in your list), profile changes and group settings are kept while you look at something else, and a dialog asks before it throws text away.
-- **Your look**: light or dark, seven colours, four text sizes and eight backgrounds. A chat can also have a colour and a background of its own, which only you see.
+- **Your look**: light, dark or black, thirteen colours or one you mix yourself, thirteen backgrounds or your own photo, four fonts and text sizes, the shape of messages, and 12 or 24 hours. You see a small chat change while you choose. A chat can also have a colour and a background of its own, which only you see.
+- **Your way**: choose what the Enter key does, the six emojis you react with, and what your chat list shows.
 - **On your home screen**: it can be installed like an app, on a phone or a computer.
 - **Made for fingers**: on a phone, pull a message to the right to answer it, and hold a message or a chat for its menu.
 - **Comfort**: everything works with a keyboard, with shortcuts for the most used things (Ctrl+/ lists them).
@@ -131,7 +135,8 @@ Put the `dist` folder on any host for static websites. The address of the server
 - `src/lib/place.ts` turns the place of an event into a name and buttons. Only known addresses of maps and calls are called that; any other link shows where it leads.
 - `src/components/Tooltips.tsx` is the one hint for all buttons. A button only needs an `aria-label` or `data-tip`.
 - `src/lib/callEngine.ts` is one call, without anything on screen: it asks for the microphone, connects the two browsers (WebRTC), and connects them again when the network was away. Only the caller makes offers, so the two sides never get in each other's way. `src/lib/calls.tsx` gives it to the pages.
-- A colour is a set of variables in `src/index.css`, chosen with `data-colour`. That works on the whole page, on one chat and on one status.
+- A colour is a set of variables in `src/index.css`, chosen with `data-colour`. That works on the whole page, on one chat and on one status. Most are made from one hue with the same lightness, so text is easy to read in every colour.
+- Everything that people choose for one device is listed in `src/lib/choices.ts` and stays in the browser. `public/theme.js` applies the look before the first paint.
 - `src/lib/useRecorder.ts` records voice messages. Leaving the room while recording keeps what was said.
 - `src/lib/useDraft.ts` keeps the unsaved changes of a form. The open side panel is part of the browser's history, so the back button of a phone closes it first.
 - `src/lib/useRoom.ts` opens a room. It starts listening before it loads the history, so nothing sent in between is missed.

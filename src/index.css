@@ -3,6 +3,8 @@
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Where someone wants more on the screen. */
+@custom-variant tight (&:where([data-space='tight'] *));
 
 /*
  * Petrol is the colour of the app and of what you say. Marigold only ever means "new".
@@ -48,12 +50,70 @@
   --shadow: 0 0 0;
   --depth: 2.4;
 }
+/* Dark all the way, for the night and for screens that turn black off. */
+.black {
+  --ground: #000000;
+  --canvas: #000000;
+  --side: #000000;
+  --raised: #0d1617;
+  --line: #233335;
+  --field: #172426;
+  --theirs: #141f21;
+}
 
 /*
  * The colours someone can choose, also for one chat only. `mate` is the neighbour of
  * `mine` that gradients lead to. White text must be easy to read on both.
+ *
+ * Most are made from one hue. In oklch the same lightness looks equally light in every
+ * hue, so text stays easy to read, whatever colour someone mixes.
  */
-:root,
+[data-colour] {
+  --vivid: 0.11;
+  --brand: oklch(0.43 var(--vivid) var(--hue));
+  --brand-strong: oklch(0.34 calc(var(--vivid) * 0.85) var(--hue));
+  --tint: oklch(0.92 calc(var(--vivid) * 0.32) var(--hue));
+  --mine: oklch(0.43 var(--vivid) var(--hue));
+  --mate: oklch(0.45 var(--vivid) calc(var(--hue) + 38));
+  --deep: oklch(0.24 calc(var(--vivid) * 0.45) var(--hue));
+  --on-brand: #ffffff;
+}
+.dark[data-colour],
+.dark [data-colour] {
+  --brand: oklch(0.83 calc(var(--vivid) * 0.8) var(--hue));
+  --brand-strong: oklch(0.89 calc(var(--vivid) * 0.55) var(--hue));
+  --on-brand: oklch(0.25 calc(var(--vivid) * 0.5) var(--hue));
+  --tint: oklch(0.36 calc(var(--vivid) * 0.55) var(--hue));
+  --mine: oklch(0.46 calc(var(--vivid) * 0.95) var(--hue));
+  --mate: oklch(0.46 calc(var(--vivid) * 0.95) calc(var(--hue) + 38));
+  --deep: oklch(0.17 calc(var(--vivid) * 0.3) var(--hue));
+}
+[data-colour='own'] {
+  --hue: var(--own-hue, 200);
+}
+[data-colour='ocean'] {
+  --hue: 228;
+}
+[data-colour='purple'] {
+  --hue: 322;
+  --vivid: 0.14;
+}
+[data-colour='red'] {
+  --hue: 26;
+  --vivid: 0.15;
+}
+[data-colour='gold'] {
+  --hue: 82;
+}
+[data-colour='olive'] {
+  --hue: 118;
+  --vivid: 0.09;
+}
+[data-colour='coffee'] {
+  --hue: 48;
+  --vivid: 0.045;
+}
+:root:not([data-colour]),
 [data-colour='petrol'] {
   --brand: #0b5a60;
   --brand-strong: #07444a;
@@ -118,6 +178,7 @@
   --on-brand: #ffffff;
 }
 .dark,
+.dark[data-colour='petrol'],
 .dark [data-colour='petrol'] {
   --brand: #7fd0cd;
   --brand-strong: #a6e2df;
@@ -199,9 +260,134 @@
   font-size: 125%;
 }
 
+:root,
+[data-letters='usual'] {
+  --letters: 'Figtree Variable', system-ui, sans-serif;
+  --headings: 'Bricolage Grotesque Variable', 'Figtree Variable', sans-serif;
+}
+/* Fonts that are on the device already, so nothing has to be loaded. */
+[data-letters='device'] {
+  --letters: system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='book'] {
+  --letters: ui-serif, 'New York', Charter, Georgia, 'Noto Serif', serif;
+  --headings: var(--letters);
+}
+[data-letters='typewriter'] {
+  --letters: ui-monospace, Menlo, Consolas, 'Roboto Mono', monospace;
+  --headings: var(--letters);
+}
+
+/* The corners of a message, and the one that points to who wrote it. */
+:root,
+[data-shape='usual'] {
+  --corner: 1rem;
+  --corner-end: 0.375rem;
+}
+[data-shape='round'] {
+  --corner: 1.4rem;
+  --corner-end: 1.4rem;
+}
+[data-shape='square'] {
+  --corner: 0.25rem;
+  --corner-end: 0;
+}
+
 /* The background of the messages. Faint, so that names and times stay easy to read. */
 :root {
   --pattern: color-mix(in srgb, var(--soft) 20%, transparent);
+}
+[data-backdrop] {
+  --behind-text: transparent;
+}
+/* Strong colours, so small grey text gets some of the usual ground back. */
+[data-backdrop='aurora'],
+[data-backdrop='evening'],
+[data-backdrop='sunrise'] {
+  --behind-text: color-mix(in srgb, var(--canvas) 70%, transparent);
+}
+[data-backdrop='photo'] {
+  --backdrop:
+    linear-gradient(
+      color-mix(in srgb, var(--canvas), transparent var(--photo-clear)),
+      color-mix(in srgb, var(--canvas), transparent var(--photo-clear))
+    ),
+    var(--photo) center / cover;
+  /* Nobody knows what is in the photo, so text on it brings its own ground. */
+  --behind-text: color-mix(in srgb, var(--canvas) 90%, transparent);
+}
+[data-backdrop='stars'] {
+  --backdrop:
+    radial-gradient(var(--pattern) 1px, transparent 1.5px) 0 0 / 19px 23px,
+    radial-gradient(var(--pattern) 1.6px, transparent 2.1px) 7px 11px / 37px
+      41px,
+    radial-gradient(var(--pattern) 2.4px, transparent 3px) 13px 5px / 53px 31px;
+}
+[data-backdrop='bubbles'] {
+  --backdrop:
+    radial-gradient(
+        circle at 30% 35%,
+        transparent 10px,
+        var(--pattern) 11px 12px,
+        transparent 13px
+      )
+      0 0 / 60px 56px,
+    radial-gradient(
+        circle at 75% 70%,
+        transparent 5px,
+        var(--pattern) 6px 7px,
+        transparent 8px
+      )
+      0 0 / 60px 56px,
+    radial-gradient(
+        circle at 70% 18%,
+        transparent 2px,
+        var(--pattern) 3px 4px,
+        transparent 5px
+      )
+      0 0 / 60px 56px;
+}
+[data-backdrop='notebook'] {
+  --backdrop:
+    linear-gradient(
+        90deg,
+        transparent 30px,
+        color-mix(in srgb, var(--danger) 30%, transparent) 30px 31px,
+        transparent 31px
+      )
+      0 0 / 100% 100%,
+    linear-gradient(transparent 27px, var(--pattern) 27px) 0 0 / 100% 28px;
+}
+[data-backdrop='zigzag'] {
+  --backdrop:
+    linear-gradient(
+        45deg,
+        transparent 23%,
+        var(--pattern) 23% 28%,
+        transparent 28%
+      )
+      0 0 / 22px 22px,
+    linear-gradient(
+        315deg,
+        transparent 23%,
+        var(--pattern) 23% 28%,
+        transparent 28%
+      )
+      0 0 / 22px 22px;
+}
+[data-backdrop='evening'] {
+  --backdrop:
+    linear-gradient(
+      175deg,
+      color-mix(in srgb, var(--mate) 26%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      355deg,
+      color-mix(in srgb, var(--mine) 26%, transparent),
+      transparent 60%
+    );
 }
 [data-backdrop='plain'] {
   --backdrop: none;
@@ -275,9 +461,8 @@
 }
 
 @theme inline {
-  --font-sans: 'Figtree Variable', system-ui, sans-serif;
-  --font-display:
-    'Bricolage Grotesque Variable', 'Figtree Variable', sans-serif;
+  --font-sans: var(--letters);
+  --font-display: var(--headings);
   --color-ground: var(--ground);
   --color-canvas: var(--canvas);
   --color-side: var(--side);
@@ -513,6 +698,19 @@
       background: currentColor;
     }
   }
+  /* All the colours there are, to choose one. */
+  .slider-hue {
+    --bar: linear-gradient(
+      to right,
+      oklch(0.62 0.13 0),
+      oklch(0.62 0.13 60),
+      oklch(0.62 0.13 120),
+      oklch(0.62 0.13 180),
+      oklch(0.62 0.13 240),
+      oklch(0.62 0.13 300),
+      oklch(0.62 0.13 360)
+    );
+  }
   .toast {
     @apply shadow-float fixed inset-x-0 top-auto bottom-24 mx-auto my-0 flex w-fit max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2.5 rounded-xl border-0 px-4 py-3 font-medium;
     animation: rise 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.1);
@@ -638,6 +836,19 @@
   }
 
   /* A conversation. */
+  .bubble {
+    border-radius: var(--corner);
+  }
+  /* It stays on top, and must not cover what the keyboard goes to. */
+  .look-preview ~ section :is(input, button) {
+    scroll-margin-top: 13rem;
+  }
+  /* Text next to the bubbles. */
+  .on-backdrop {
+    background: var(--behind-text);
+    border-radius: 0.6rem;
+    box-shadow: 0 0 0 0.3rem var(--behind-text);
+  }
   .bubble-mine {
     @apply bg-mine text-on-mine;
     background-image: linear-gradient(140deg, var(--mine) 20%, var(--mate));
@@ -884,8 +1095,11 @@
 .typing-dot {
   animation: typing 1.2s infinite;
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
+/* Chosen here or on the device: public/theme.js knows both. */
+[data-movement='less'] {
+  &,
+  /* How long a status is shown is no decoration: at its end comes the next one. */
+  *:not(.status-time),
   ::before,
   ::after {
     animation: none !important;

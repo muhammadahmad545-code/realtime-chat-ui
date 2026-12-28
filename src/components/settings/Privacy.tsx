@@ -5,7 +5,7 @@ import { useLastChoice } from '../../lib/useLastChoice';
 import { useLoad } from '../../lib/useLoad';
 import Problem from '../Problem';
 import { LoadingRows } from '../States';
-import SwitchInput from '../SwitchInput';
+import { SwitchRow } from './Parts';
 
 const CHOICES: [keyof Choices, string, string][] = [
   [
@@ -74,11 +74,7 @@ function Choice({
   });
   return (
     <div className="py-5 first:pt-0">
-      <label className="relative flex cursor-pointer items-center gap-3">
-        <SwitchInput on={chosen} onChange={choose} />
-        <span className="font-semibold">{title}</span>
-      </label>
-      <p className="text-soft mt-2 text-sm">{text}</p>
+      <SwitchRow title={title} text={text} on={chosen} onChange={choose} />
     </div>
   );
 }

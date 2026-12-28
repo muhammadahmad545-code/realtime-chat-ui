@@ -30,7 +30,8 @@ import {
   type PushSettings,
 } from './push';
 import { useSession, type Session } from './session';
-import { chime } from './sound';
+import { isPaused, type QuietHours } from './quiet';
+import { chime, whoosh } from './sound';
 import type {
   LaterMessage,
   Membership,
@@ -84,6 +85,9 @@ export interface ChatContext {
   loadStatuses: () => Promise<void>;
   /** No notifications until then. */
   pausedUntil: string | null;
+  /** The same hours of every day without notifications. */
+  quietHours: QuietHours | null;
+  setQuietHours: (hours: QuietHours | null) => void;
   setPausedUntil: (until: string | null) => void;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
@@ -228,6 +232,16 @@ export function ChatProvider({
   useEffect(() => {
     pausedNow.current = pausedUntil;
   }, [pausedUntil]);
+  const [quietHours, showHours] = useState<QuietHours | null>(null);
+  const hours = useRef(0);
+  const setQuietHours = useCallback((next: QuietHours | null) => {
+    hours.current += 1;
+    showHours(next);
+  }, []);
+  const hoursNow = useRef(quietHours);
+  useEffect(() => {
+    hoursNow.current = quietHours;
+  }, [quietHours]);
   const [lastChat, setLastChat] = useState('');
   const reading = useRef<string | null>(null);
   /** All of them, also those that are not on the list. */
@@ -370,19 +384,19 @@ export function ChatProvider({
       };
       if (told) away = answer.ok;
     };
-    const isPaused = () =>
-      !!pausedNow.current && Date.parse(pausedNow.current) > Date.now();
     let reload = 0;
     let reconnect = 0;
+    const isPausedNow = () => isPaused(pausedNow.current, hoursNow.current);
     /** Notifications that wait a moment, with the room they are about. */
     const soon = new Map<number, string>();
-    const notifySoon = (room: string, show: () => void) => {
+    const notifySoon = (room: string, show: () => void, mention = false) => {
       // The browser shows it already, or will not: that was decided when it came in.
       if (away) return;
       const timer = window.setTimeout(() => {
         soon.delete(timer);
-        if (reading.current === room || isPaused()) return;
-        chime();
+        if (reading.current === room || isPausedNow()) return;
+        const about = roomsNow.current?.find((r) => r.name === room);
+        chime(mention, about?.sound);
         show();
       }, NOTIFY_AFTER_MS);
       soon.set(timer, room);
@@ -399,9 +413,13 @@ export function ChatProvider({
       loadReminders();
       void loadStatuses();
       const before = pauses.current;
+      const hoursBefore = hours.current;
       call<PushSettings>('/push')
         .then((settings) => {
           if (pauses.current === before) setPausedUntil(settings.pausedUntil);
+          if (hours.current === hoursBefore) {
+            setQuietHours(settings.quietHours);
+          }
           return syncPush(call, settings);
         })
         .then(tellAway)
@@ -456,6 +474,9 @@ export function ChatProvider({
     socket.on('pause', (now: Pick<PushSettings, 'pausedUntil'>) =>
       setPausedUntil(now.pausedUntil),
     );
+    socket.on('quiet', (now: Pick<PushSettings, 'quietHours'>) =>
+      setQuietHours(now.quietHours),
+    );
     for (const event of ['room', 'message:update', 'room:update', 'online']) {
       socket.on(event, () => heard.current++);
     }
@@ -469,11 +490,10 @@ export function ChatProvider({
           lastMessage.sender !== me &&
           reading.current !== name &&
           isNews(lastMessage);
+        const names = lastMessage.mentions.includes(me) || lastMessage.everyone;
         setRooms((list) => {
           const old = list?.find((r) => r.name === name);
           if (!list || !old) return list;
-          const names =
-            lastMessage.mentions.includes(me) || lastMessage.everyone;
           return keptFirst([
             {
               ...old,
@@ -486,7 +506,7 @@ export function ChatProvider({
         });
         const quiet = room?.archived || (room?.notify ?? 'all') !== 'all';
         if (isNew && !quiet) {
-          notifySoon(name, () =>
+          const show = () =>
             showNotification(
               isDirect(name)
                 ? lastMessage.name
@@ -495,8 +515,8 @@ export function ChatProvider({
               tagOf(name),
               `/chat/${name}?message=${lastMessage._id}`,
               go,
-            ),
-          );
+            );
+          notifySoon(name, show, names || lastMessage.replyTo?.sender === me);
         }
       },
     );
@@ -573,7 +593,7 @@ export function ChatProvider({
         // Also when this chat is on screen: it is not about a new message.
         const text = plainText(notice.text);
         toast(type === 'reminder' ? `Your reminder: ${text}` : text);
-        if (!away && (type === 'reminder' || !isPaused())) {
+        if (!away && (type === 'reminder' || !isPausedNow())) {
           const what = type === 'reminder' ? 'Your reminder' : 'Event';
           showNotification(what, text, `notice-${notice._id}`, url, go);
         }
@@ -583,7 +603,7 @@ export function ChatProvider({
       // With "all" the message itself was already shown.
       if (loud === 'all' && type !== 'report') return;
       if (reading.current === room) return;
-      notifySoon(room, () =>
+      const show = () =>
         showNotification(
           type === 'invite'
             ? `${from.name} invites you to ${title}`
@@ -596,8 +616,8 @@ export function ChatProvider({
           `notice-${notice._id}`,
           url,
           go,
-        ),
-      );
+        );
+      notifySoon(room, show, type === 'mention' || type === 'reply');
     });
     // The board changes by itself; this is for someone who looks at something else.
     socket.on(
@@ -643,6 +663,7 @@ export function ChatProvider({
     token,
     session.user.username,
     setPausedUntil,
+    setQuietHours,
     call,
     loadRooms,
     loadActivity,
@@ -904,6 +925,7 @@ export function ChatProvider({
       setOutbox((list) => [...list, item]);
       toSend.current = [...toSend.current, { ...item }];
       deliver();
+      whoosh();
     },
     [deliver],
   );
@@ -950,6 +972,8 @@ export function ChatProvider({
       statuses,
       loadStatuses,
       pausedUntil,
+      quietHours,
+      setQuietHours,
       setPausedUntil,
       forms,
       lastChat,
@@ -987,6 +1011,8 @@ export function ChatProvider({
       statuses,
       loadStatuses,
       pausedUntil,
+      quietHours,
+      setQuietHours,
       setPausedUntil,
       forms,
       lastChat,

@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { CallEngine, type CallView } from './callEngine';
 import { useChat } from './chat';
 import { showNotification } from './desktop-notifications';
+import { isPaused } from './quiet';
 import { clearNotifications, pushWorks, tagOf } from './push';
 import { startRinging } from './sound';
 import { useUi } from './ui';
@@ -30,7 +31,7 @@ const Context = createContext<CallsContext | null>(null);
 
 /** The one call that you can be in, on whatever page you are. */
 export function CallProvider({ children }: { children: ReactNode }) {
-  const { socket, pausedUntil } = useChat();
+  const { socket, pausedUntil, quietHours } = useChat();
   const { toast } = useUi();
   const navigate = useNavigate();
   const [engine] = useState(
@@ -58,22 +59,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const name = incoming?.person.name;
   useEffect(() => {
     if (!id || !room) return;
-    const paused = !!pausedUntil && Date.parse(pausedUntil) > Date.now();
     // While the page is hidden, the browser shows it already.
     const told = document.hidden && pushWorks();
-    if (!paused && !told && !document.hasFocus()) {
+    if (!isPaused(pausedUntil, quietHours) && !told && !document.hasFocus()) {
       const go = (url: string) => void navigate(url);
-      showNotification(name!, title!, tagOf(room), `/chat/${room}`, go);
+      showNotification(name!, title!, tagOf(room), `/chat/${room}`, go, true);
     }
     return () => void clearNotifications(room);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each call
   }, [id]);
   const rings = !!id && !hushed;
   useEffect(() => {
-    if (!rings) return;
-    if (pausedUntil && Date.parse(pausedUntil) > Date.now()) return;
+    if (!rings || isPaused(pausedUntil, quietHours)) return;
     return startRinging('incoming');
-  }, [rings, pausedUntil]);
+    // Pausing stops the ringing as well.
+  }, [rings, pausedUntil, quietHours]);
 
   // Closing the page ends the call, so the browser asks first.
   const busy = !!call && phase !== 'incoming' && phase !== 'over';

@@ -17,9 +17,13 @@ export const store = {
       localStorage.setItem(key, value);
       memory.delete(key);
     } catch {
+      // Whatever was stored there before is no longer true.
+      this.remove(key);
       memory.set(key, value);
     }
   },
+  /** Will it still be there after the page is closed? */
+  isKept: (key: string) => !memory.has(key),
   remove(key: string) {
     memory.delete(key);
     try {

@@ -22,6 +22,7 @@ import {
 import { useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
+import { useChoice } from '../lib/choices';
 import { listNamesOf } from '../lib/chatLists';
 import { shortTime } from '../lib/dates';
 import { isNew, plainText, preview, snippet, titleOf } from '../lib/messages';
@@ -126,6 +127,7 @@ export default function RoomList({ current }: { current?: string }) {
   /** The list that is being changed. Empty for a new one. */
   const [listing, setListing] = useState<string | null>(null);
   const { show, viewer } = useStatusViewer();
+  const [statusStrip] = useChoice('statusStrip');
   const [more, setMore] = useState<DOMRect | null>(null);
   const start = useStartChat();
   const wanted = text.trim().toLowerCase().replace(/^@/, '');
@@ -246,7 +248,7 @@ export default function RoomList({ current }: { current?: string }) {
       </header>
 
       <div className="flex-1 overflow-y-auto px-2 pb-3">
-        {!!rooms?.length && !wanted && filter === 'all' && (
+        {!!rooms?.length && !wanted && filter === 'all' && statusStrip && (
           <StatusStrip onShow={show} />
         )}
         {roomsError && (
@@ -546,6 +548,8 @@ function RoomLink({
   onOpen: () => void;
 }) {
   const { name, person, lastMessage, unread, marked, mentions, online } = room;
+  const [previews] = useChoice('previews');
+  useChoice('clock');
   // A quiet chat still counts, but does not shout.
   const loud = (room.notify === 'all' && !room.archived) || mentions > 0;
   return (
@@ -553,7 +557,7 @@ function RoomLink({
       to={`/chat/${name}`}
       state={{ came: true }}
       onClick={onOpen}
-      className={`flex items-center gap-3 rounded-2xl px-2.5 py-2.5 transition-colors ${
+      className={`flex items-center gap-3 tight:py-1 rounded-2xl px-2.5 py-2.5 transition-colors ${
         open ? 'chat-open' : 'hover:bg-field'
       }`}
     >
@@ -620,10 +624,10 @@ function RoomLink({
           ) : draft !== null ? (
             <span className="truncate">
               <span className="text-brand font-semibold">Draft</span>
-              {draft && `: ${draft}`}
+              {draft && previews && `: ${draft}`}
             </span>
           ) : (
-            <span className="truncate">{lastLine(room, me)}</span>
+            previews && <span className="truncate">{lastLine(room, me)}</span>
           )}
           {online > (person ? 1 : 0) && (
             <span className="sr-only">

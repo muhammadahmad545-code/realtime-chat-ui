@@ -1,11 +1,19 @@
+import { choiceOf } from './choices';
+
 const daysAgo = (date: Date) => {
   const midnight = (d: Date) =>
     Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   return (midnight(new Date()) - midnight(date)) / 86_400_000;
 };
 
-export const clockTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+export function clockTime(iso: string): string {
+  const clock = choiceOf('clock');
+  return new Date(iso).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: clock === 'device' ? undefined : clock,
+  });
+}
 
 export function dayName(iso: string): string {
   const date = new Date(iso);

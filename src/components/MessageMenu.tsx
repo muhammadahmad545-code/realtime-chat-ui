@@ -17,8 +17,8 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
-import { PARTS } from '../lib/lazy';
+import { useState } from 'react';
+import { useChoice } from '../lib/choices';
 import {
   canEdit,
   canForward,
@@ -31,13 +31,8 @@ import type { Answer, GameKind, Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import type { ChangeList } from './ChecklistCard';
 import Dialog from './Dialog';
-import ErrorBoundary from './ErrorBoundary';
+import EmojiChoice from './EmojiChoice';
 import Menu, { MenuItem, MenuLine } from './Menu';
-
-const EmojiPanel = lazy(PARTS.emoji);
-export const NO_EMOJI =
-  'The emoji could not be loaded. Load the page again to try once more.';
-const QUICK = ['👍', '❤️', '😂', '😮', '🎉', '🙏'];
 
 /** What can be done with a message. The same functions for every message in the chat. */
 export interface MessageActions {
@@ -124,6 +119,7 @@ export default function MessageMenu({
     actions.react(message, emoji, !reacted(emoji));
   };
 
+  const [quick] = useChoice('quick');
   const { poll, event, pinned } = message;
   const writes = !muted && !silent;
   const choices: [boolean, LucideIcon, string, (message: Message) => void][] = [
@@ -179,11 +175,7 @@ export default function MessageMenu({
         }
       >
         <div className="flex justify-center">
-          <ErrorBoundary small={NO_EMOJI}>
-            <Suspense fallback={<p className="p-6">Loading…</p>}>
-              <EmojiPanel onPick={react} />
-            </Suspense>
-          </ErrorBoundary>
+          <EmojiChoice onPick={react} />
         </div>
       </Dialog>
     );
@@ -192,7 +184,7 @@ export default function MessageMenu({
     <Menu title="Message actions" at={anchor} onClose={onClose}>
       {!muted && (
         <div className="border-line mb-1 flex justify-between border-b pb-1">
-          {QUICK.map((emoji) => (
+          {quick.split(' ').map((emoji) => (
             <button
               key={emoji}
               className={`hover:bg-field grid h-11 flex-1 place-items-center rounded-xl text-xl md:h-9 ${reacted(emoji) ? 'bg-tint' : ''}`}

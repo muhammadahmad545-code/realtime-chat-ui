@@ -2,6 +2,7 @@ import type { Picture } from './types';
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_SIDE = 1600;
+const NOT_A_PICTURE = 'That file is not a picture this browser can open.';
 
 const toBlob = (canvas: HTMLCanvasElement, type: string) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
@@ -29,7 +30,7 @@ export async function preparePicture(
   try {
     source = await createImageBitmap(file);
   } catch {
-    throw new Error('That file is not a picture this browser can open.');
+    throw new Error(NOT_A_PICTURE);
   }
 
   // Drawing a GIF would stop it moving, so it is sent as it is.
@@ -76,4 +77,31 @@ export async function preparePicture(
     throw new Error('That picture is too big (3 MB at most).');
   }
   return { blob, preview: URL.createObjectURL(blob), width, height };
+}
+
+/** Small enough for the storage of a browser, which has room for a few million letters. */
+const MOST_LETTERS = 1_200_000;
+/** A photo as text, to keep it on this device. */
+export async function toDataAddress(file: File): Promise<string> {
+  for (const side of [1600, 1200, 800]) {
+    let source: ImageBitmap;
+    try {
+      source = await createImageBitmap(file);
+    } catch {
+      throw new Error(NOT_A_PICTURE);
+    }
+    const scale = Math.min(1, side / Math.max(source.width, source.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    const context = canvas.getContext('2d')!;
+    // A JPEG has no see-through parts: they would turn black.
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    source.close();
+    const address = canvas.toDataURL('image/jpeg', 0.8);
+    if (address.length <= MOST_LETTERS) return address;
+  }
+  throw new Error('That photo is too big. Please choose another one.');
 }

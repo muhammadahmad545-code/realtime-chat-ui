@@ -1,6 +1,7 @@
+import { useChoice } from '../lib/choices';
 import { ALT, CTRL } from '../lib/keys';
 
-const KEYS: [string, string[][]][] = [
+const keysFor = (enterSends: boolean): [string, string[][]][] => [
   [
     'Anywhere',
     [
@@ -15,8 +16,8 @@ const KEYS: [string, string[][]][] = [
   [
     'While you write',
     [
-      ['Send', 'Enter'],
-      ['New line', 'Shift', 'Enter'],
+      ['Send', ...(enterSends ? [] : [CTRL]), 'Enter'],
+      ['New line', ...(enterSends ? ['Shift'] : []), 'Enter'],
       ['Edit your last message', '↑'],
       ['Bold', CTRL, 'B'],
       ['Italic', CTRL, 'I'],
@@ -33,9 +34,10 @@ const KEYS: [string, string[][]][] = [
 
 /** Everything that can be done faster with a keyboard. */
 export default function Shortcuts() {
+  const [enterSends] = useChoice('enterSends');
   return (
     <div className="space-y-5">
-      {KEYS.map(([title, keys]) => (
+      {keysFor(enterSends).map(([title, keys]) => (
         <section key={title} aria-label={title}>
           <h3 className="mb-1 font-bold">{title}</h3>
           <dl>
