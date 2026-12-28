@@ -260,7 +260,7 @@ function CallWindow({ call }: { call: CallView }) {
               <p role="status" className="mt-2 text-lg text-white/85">
                 <State call={call} />
               </p>
-              {phase === 'calling' && call.id && !call.online && (
+              {phase === 'calling' && call.id && call.online === false && (
                 <p className="mt-2 max-w-sm text-sm text-white/70">
                   They do not have the chat open. They only hear it if
                   notifications are on.

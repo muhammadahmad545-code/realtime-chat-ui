@@ -25,6 +25,8 @@ interface Question {
 interface ToastAction {
   text: string;
   act: () => unknown;
+  /** Then the usual keys do it as well. */
+  isUndo?: boolean;
 }
 interface UiContext {
   /** Shows a short message at the bottom for a few seconds. */
@@ -92,7 +94,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
     async (action, done, undo) => {
       try {
         await action();
-        if (done) toast(done, false, undo && { text: 'Undo', act: undo });
+        if (done)
+          toast(done, false, undo && { text: 'Undo', act: undo, isUndo: true });
         return true;
       } catch (error) {
         toast((error as Error).message, true);
@@ -129,11 +132,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
         </Dialog>
       )}
       {message.action && message.token === token && (
-        <ActionKeys
-          key={message.text}
-          act={message.action.act}
-          onClose={clear}
-        />
+        <ActionKeys key={message.text} {...message.action} onClose={clear} />
       )}
       <Toast
         {...(message.action && message.token !== token ? NOTHING : message)}
@@ -146,9 +145,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
 /** The time a message with a button stays, and the key that presses the button. */
 function ActionKeys({
   act,
+  isUndo,
   onClose,
-}: {
-  act: () => unknown;
+}: Omit<ToastAction, 'text'> & {
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -160,6 +159,7 @@ function ActionKeys({
     }, TICK_MS);
     const press = (event: KeyboardEvent) => {
       const undo =
+        isUndo &&
         (event.ctrlKey || event.metaKey) &&
         !event.shiftKey &&
         event.key.toLowerCase() === 'z';
@@ -177,7 +177,7 @@ function ActionKeys({
       clearInterval(tick);
       document.removeEventListener('keydown', press);
     };
-  }, [act, onClose]);
+  }, [act, isUndo, onClose]);
   return null;
 }
 
@@ -220,7 +220,7 @@ function Toast({
           {action && (
             <button
               className="-my-2 -mr-2 min-h-10 shrink-0 rounded-lg px-3 font-bold underline underline-offset-3 hover:bg-current/15"
-              data-tip={`${CTRL} Z`}
+              data-tip={action.isUndo ? `${CTRL} Z` : undefined}
               onClick={action.act}
             >
               {action.text}

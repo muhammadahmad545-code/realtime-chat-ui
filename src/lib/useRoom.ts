@@ -170,10 +170,20 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
             },
         );
       },
-      online: (event: { room: string; username: string; online: boolean }) => {
+      online: (event: {
+        room: string;
+        username: string;
+        online: boolean;
+        at?: string;
+      }) => {
         if (event.room !== name) return;
         if (!event.online) stopTyping(event.username);
         changeMember(event.username, (m) => ({ ...m, online: event.online }));
+        setRoom((old) =>
+          old?.person?.username === event.username
+            ? { ...old, lastSeen: event.at ?? null }
+            : old,
+        );
       },
       'room:update': (info: Partial<RoomInfo>) => {
         if (info.name === name) setRoom((old) => old && { ...old, ...info });
@@ -181,7 +191,7 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
       blocked: (event: { username: string; blocked: boolean }) =>
         setRoom((old) =>
           old?.person?.username === event.username
-            ? { ...old, blocked: event.blocked }
+            ? { ...old, blocked: event.blocked, lastSeen: null }
             : old,
         ),
       typing: (event: { room: string; username: string; typing: boolean }) => {

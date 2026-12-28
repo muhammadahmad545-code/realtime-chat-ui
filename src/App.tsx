@@ -13,6 +13,7 @@ import SignInPage from './pages/SignInPage';
 import WelcomePage from './pages/WelcomePage';
 
 // Everything behind the sign-in loads when it is needed.
+const BillsPage = lazy(PARTS.bills);
 const ChatPage = lazy(PARTS.chat);
 const DiscoverPage = lazy(PARTS.discover);
 const EventsPage = lazy(PARTS.events);
@@ -49,6 +50,7 @@ function Pages() {
           <Route path="/status" element={<StatusPage />} />
           <Route path="/inbox" element={<Navigate to="/activity" replace />} />
           <Route path="/saved" element={<Navigate to="/starred" replace />} />
+          <Route path="/bills" element={<BillsPage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/settings/:part?" element={<SettingsPage />} />
           <Route path="/u/:username" element={<PersonPage />} />

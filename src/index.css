@@ -700,6 +700,10 @@
         var(--ring) 28px 29px
       );
   }
+  /* Put on the board just now. */
+  .piece {
+    animation: say 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  }
   .place-pin {
     @apply bg-accent text-on-accent shadow-float grid size-12 place-items-center rounded-full;
   }

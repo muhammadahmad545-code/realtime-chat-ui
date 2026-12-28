@@ -120,6 +120,7 @@ export default function Shell({
       '/starred': 'starred messages',
       '/status': 'Status',
       '/events': 'events',
+      '/bills': 'bills',
       '/settings': 'settings',
     }[pathname] ??
     (pathname.startsWith('/settings/')

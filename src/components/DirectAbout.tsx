@@ -2,12 +2,13 @@ import { Ban, Trash2 } from 'lucide-react';
 import { CALL_KINDS, canCallIn } from '../lib/callKinds';
 import { useCalls } from '../lib/calls';
 import { useChat } from '../lib/chat';
-import { longDate } from '../lib/dates';
+import { longDate, lastSeen } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import { GONE, isOwnNotes } from '../lib/messages';
 import type { Contact, RoomDetails, User } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
+import { useMinute } from '../lib/useMinute';
 import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
 import GroupsInCommon from './GroupsInCommon';
 import PersonPicture from './PersonPicture';
@@ -27,6 +28,7 @@ export default function DirectAbout({
   const { me } = useChat();
   const mine = isOwnNotes(room, me.username);
   const { engine } = useCalls();
+  useMinute();
   const block = useBlock();
   const { deleteChat } = useListActions();
   const gone = person.username === GONE;
@@ -51,6 +53,11 @@ export default function DirectAbout({
         />
         <h3 className="mt-3 text-2xl font-bold wrap-anywhere">{person.name}</h3>
         {!gone && <p className="text-soft wrap-anywhere">@{person.username}</p>}
+        {!mine && (online || room.lastSeen) && (
+          <p className="text-soft text-sm">
+            {online ? 'Online' : lastSeen(room.lastSeen!)}
+          </p>
+        )}
         {person.status && (
           <p dir="auto" className="mt-2 font-medium wrap-anywhere">
             {person.status}

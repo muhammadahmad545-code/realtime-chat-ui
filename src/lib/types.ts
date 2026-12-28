@@ -73,6 +73,43 @@ export interface AboutStatus {
   hasImage: boolean;
 }
 
+/** Tic-tac-toe, or four in a row. */
+export type GameKind = 'three' | 'four';
+/** The place in the list of players. */
+export type Side = 0 | 1;
+export interface Game {
+  kind: GameKind;
+  /** The one who asked for it, and the one who took it on. */
+  players: User[];
+  /** From the top left. */
+  board: (Side | null)[];
+  /** How many there were. */
+  moves: number;
+  /** Who plays next. Null when it is over. */
+  turn: Side | null;
+  end: 'won' | 'draw' | 'stopped' | null;
+  winner: string | null;
+  /** The fields that won. */
+  line: number[];
+}
+/** Something the sender paid for several people. What it was is the text of the message. */
+export interface Bill {
+  /** In hundredths: 1250 is 12.50. */
+  amount: number;
+  currency: string;
+  shares: { user: User; amount: number; paid: boolean }[];
+}
+export interface NewBill {
+  amount: number;
+  currency: string;
+  people: string[];
+}
+/** What others get to know about you. */
+export interface Privacy {
+  showOnline: boolean;
+  showReading: boolean;
+}
+
 export interface Quote {
   _id: string;
   sender: string;
@@ -87,6 +124,10 @@ export interface Quote {
   hasLocation: boolean;
   hasContact: boolean;
   hasCall: boolean;
+  hasGame: boolean;
+  hasBill: boolean;
+  /** It is a picture that can be looked at once. */
+  once: boolean;
   /** The name of the document. */
   file: string | null;
   deleted: boolean;
@@ -113,6 +154,14 @@ export interface Message {
   /** Somebody to write to. */
   contact: User | null;
   call: CallRecord | null;
+  game: Game | null;
+  bill: Bill | null;
+  /** A picture that can be looked at once. It is not in `image`. */
+  once: {
+    opened: boolean;
+    /** The connection may have failed: until then it can be opened again. */
+    openUntil: string | null;
+  } | null;
   about: AboutStatus | null;
   forwarded: boolean;
   replyTo: Quote | null;
@@ -194,6 +243,8 @@ export interface RoomDetails extends RoomInfo, Membership {
   members: Member[];
   /** You blocked the person you are writing with. */
   blocked: boolean;
+  /** When the other person was here last, if both of you show that. */
+  lastSeen: string | null;
 }
 
 /** What is needed to name a chat. */
@@ -276,6 +327,10 @@ export interface OutgoingMessage {
   list?: string[];
   location?: Location;
   contact?: User;
+  game?: GameKind;
+  bill?: NewBill;
+  /** The picture can be looked at once. */
+  once?: boolean;
   /** The status it answers. */
   about?: AboutStatus & { _id: string };
   /** Set once the picture, recording or document is uploaded, so it is not uploaded twice. */

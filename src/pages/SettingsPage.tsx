@@ -3,10 +3,12 @@ import {
   CalendarDays,
   ChevronRight,
   Download,
+  Eye,
   Keyboard,
   KeyRound,
   LogOut,
   Palette,
+  ReceiptText,
   ShieldBan,
   Star,
   UserPlus,
@@ -21,6 +23,7 @@ import Appearance from '../components/settings/Appearance';
 import Blocked from '../components/settings/Blocked';
 import InviteFriend from '../components/settings/InviteFriend';
 import NotificationSettings from '../components/settings/Notifications';
+import Privacy from '../components/settings/Privacy';
 import ProfileForm from '../components/settings/ProfileForm';
 import Shell, { Page } from '../components/Shell';
 import Shortcuts from '../components/Shortcuts';
@@ -46,6 +49,11 @@ const PARTS: Record<string, [string, string, ReactNode]> = {
     'Blocked people',
     'They cannot message you directly or invite you to groups.',
     <Blocked key="" />,
+  ],
+  privacy: [
+    'Privacy',
+    'What others get to know about you.',
+    <Privacy key="" />,
   ],
   account: ['Account', '', <Account key="" />],
 };
@@ -167,6 +175,12 @@ function Menu() {
             'What is planned in your chats',
           )}
           {page(
+            '/bills',
+            ReceiptText,
+            'Bills',
+            'What you owe, and what others owe you',
+          )}
+          {page(
             '/starred',
             Star,
             'Starred messages',
@@ -181,6 +195,12 @@ function Menu() {
         </ul>
         <ul aria-label="Safety" className="card-list mt-4">
           {page(
+            '/settings/privacy',
+            Eye,
+            'Privacy',
+            'Last seen, online, and what you have read',
+          )}
+          {page(
             '/settings/blocked',
             ShieldBan,
             'Blocked people',
@@ -190,7 +210,7 @@ function Menu() {
             '/settings/account',
             KeyRound,
             'Account',
-            'Password, recovery code, devices, delete account',
+            'Password, two-step sign-in, devices, delete account',
           )}
         </ul>
         <ul aria-label="On this device" className="card-list mt-4">

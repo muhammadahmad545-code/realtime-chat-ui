@@ -62,10 +62,15 @@ export default function ProfileCard({
               {person.status && (
                 <p className="font-medium wrap-anywhere">{person.status}</p>
               )}
-              {member && (
+              {member && (member.online || member.role !== 'member') && (
                 <p className="text-soft text-sm">
-                  {member.online ? 'Online' : 'Not online'}
-                  {member.role !== 'member' && `, ${member.role} of this group`}
+                  {[
+                    member.online && 'Online',
+                    member.role === 'owner' && 'Owner of this group',
+                    member.role === 'admin' && 'Admin of this group',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
                 </p>
               )}
             </div>

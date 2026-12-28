@@ -51,6 +51,12 @@ export function timeAgo(iso: string): string {
   return shortTime(iso);
 }
 
+/** "Last seen 5 min ago", or with the day when it is longer ago. */
+export function lastSeen(iso: string): string {
+  const fresh = Date.now() - Date.parse(iso) < 60 * 60_000;
+  return `Last seen ${fresh ? timeAgo(iso).toLowerCase() : inSentence(iso)}`;
+}
+
 /** How long a recording is: 67 seconds are "1:07". */
 export const duration = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

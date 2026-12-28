@@ -250,7 +250,7 @@ function People({
         found.filter((m) => m.online),
       )}
       {group(
-        'Not online',
+        found.some((m) => m.online) ? 'Others' : 'Members',
         found.filter((m) => !m.online),
       )}
       {!found.length && <p className="text-soft">No member with that name.</p>}

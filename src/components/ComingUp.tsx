@@ -1,11 +1,9 @@
 import { CalendarDays } from 'lucide-react';
-import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { momentName } from '../lib/dates';
 import { isOver, plainText, titleOf } from '../lib/messages';
-import type { Message, MessageInChat } from '../lib/types';
-import { useLoad } from '../lib/useLoad';
+import { useFromChats } from '../lib/useFromChats';
 import { useMinute } from '../lib/useMinute';
 import { EventTime } from './EventCard';
 import Problem from './Problem';
@@ -14,42 +12,10 @@ import { Empty, LoadingRows } from './States';
 /** Events that are still to come, soonest first: in one chat, or in all of them. */
 export function useEvents(room?: string) {
   useMinute();
-  const shown = useRef<MessageInChat[] | null>(null);
-  const { data, error, reload } = useLoad<MessageInChat[]>(
+  const { data, error, reload } = useFromChats(
     room ? `/rooms/${room}/events` : '/events',
-    {
-      events: [
-        'message',
-        // In all your chats, also those that are not open.
-        'room',
-        'message:update',
-        'messages:gone',
-        'notification',
-        'removed',
-      ],
-      when: (heard) => {
-        const { event, lastMessage, _id, ids, type, reason } =
-          heard as Partial<Message> & {
-            lastMessage?: Message;
-            ids?: string[];
-            type?: string;
-            reason?: string;
-          };
-        const known = (id?: string) =>
-          !!shown.current?.some(({ message }) => message._id === id);
-        return (
-          !!(event ?? lastMessage?.event) ||
-          !!reason ||
-          type === 'event' ||
-          known(_id) ||
-          !!ids?.some(known)
-        );
-      },
-    },
+    'event',
   );
-  useEffect(() => {
-    shown.current = data;
-  }, [data]);
   const coming = data?.filter(
     ({ message }) => message.event && !isOver(message.event),
   );

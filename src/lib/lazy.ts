@@ -42,6 +42,7 @@ const part =
   };
 
 const files = {
+  bills: () => import('../pages/BillsPage'),
   chat: () => import('../pages/ChatPage'),
   discover: () => import('../pages/DiscoverPage'),
   events: () => import('../pages/EventsPage'),
@@ -57,6 +58,7 @@ const files = {
 
 /** Parts of the site that are only loaded when somebody needs them. */
 export const PARTS = {
+  bills: part(files.bills),
   chat: part(files.chat),
   discover: part(files.discover),
   events: part(files.events),

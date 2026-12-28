@@ -8,6 +8,8 @@ A real-time chat for the browser and the phone. This is the website, built with 
 
 ![The start screen: what is new and what is planned next](docs/screenshots/home.png)
 
+![A game and a shared bill between two people](docs/screenshots/play.png)
+
 | Dark colours                                                      | A direct message                                                                         | Find a group                                    |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | ![The same group in dark colours](docs/screenshots/chat-dark.png) | ![A conversation between two people, with the contact info](docs/screenshots/direct.png) | ![Public groups](docs/screenshots/discover.png) |
@@ -39,6 +41,9 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Location and contacts**: send where you are at this moment, or introduce two people to each other.
 - **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
 - **Events**: plan a dinner or a match with a time, a length and a place. Everyone says if they come, the next event is on top of the chat, and all your events are on one page. One click opens Google Calendar with everything filled in, a file does the same for other calendars, and the place is a button that opens the map or the call. Those who come are reminded half an hour before.
+- **Games**: play tic-tac-toe or four in a row right in the chat. In a group, whoever makes the first move plays against you and the others watch. You are told when it is your turn.
+- **Split a bill**: write what you paid and who shares it, and the app divides it. Everyone ticks off their part, and one page shows what you owe and what others owe you. It only keeps count: no money goes through the app. Where messages disappear, a bill stays until everyone has paid.
+- **Pictures to look at once**: in a direct message, a picture can be opened one time and is then deleted.
 - **Reminders**: be told about a message again in an hour, tomorrow or at any time.
 - **Pictures and drawings**: send up to ten pictures at once, draw on them or on empty paper, and look through all pictures of a chat on the whole screen.
 - **Forward and star**: send a copy of a message to other chats, or star it to find it again on your private list.
@@ -51,10 +56,13 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Delete a message**: for everyone, or any message only for yourself.
 - **Delete a chat**: from your own list, with all its messages, while everyone else keeps theirs. You stay in a group, and a chat comes back with the next message. The owner can also delete a group for everyone.
 - **Your order**: keep the chats you use most at the top, mark a chat as unread to come back to it, and archive those you do not need now. They stay apart and quiet.
-- **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
+- **Save a chat**: everything you can read in it as a text file, made in your browser.
+- **Live details**: who is online or was here last, who is typing, who has seen a message and who reacted to it.
 - **Notifications**: an Activity page for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. A soft sound for new messages, if you turn it on. Pause them for an hour, eight hours or until the morning.
 - **Running a group**: call everybody with `@everyone`, let only admins write, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
 - **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
+- **Privacy**: choose if others see when you are online and what you have read. It works both ways: what you do not show, you do not see of others.
+- **Two-step sign-in**: ask for a code from a free authenticator app as well as your password.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Every chat has its own queue, so a big file in one does not hold up the others, and a file on its way shows how far it is and can be stopped. Anything you missed is loaded.
 - **Invite a friend**: a link and a QR code that lead to a chat with you, also for someone without an account.
 - **Always current**: groups, people, reports and lists change on screen as they happen, without reloading.
@@ -74,6 +82,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - A call goes straight from one browser to the other, and some mobile and office networks do not allow that. Then the app says so. A relay (TURN server) solves it and can be set on the server, but it costs money to run.
 - A location is one moment, not a live position, and has a button to a map instead of a picture of one, because maps in an app cost money too.
 - Disappearing messages do not stop anyone from making a screenshot or a copy first.
+- A picture to look at once can still be photographed or saved with a screenshot.
 - No previews of links, because fetching any address a user types is a security risk for the server.
 - On an iPhone, notifications only work after you add the website to the home screen. That is a rule of Apple.
 
@@ -130,7 +139,9 @@ Put the `dist` folder on any host for static websites. The address of the server
 - Pictures are made smaller in the browser before upload. This also removes hidden details such as where a photo was taken (animated GIFs are sent unchanged).
 - "Seen" is only reported when the newest message is on screen in the window you are using.
 - `public/sw.js` shows notifications while the website is closed, and a page that says so when there is no connection. It keeps nothing else, so nobody sees an old version of the website.
-- QR codes, drawings and calendar files are made in the browser. Invitation links are not sent to any other service, unless you choose to share one there.
+- `src/lib/games.ts` only shows how a game stands. The server decides which moves count and who has won.
+- `src/lib/money.ts` keeps amounts as whole hundredths, so nothing is lost by rounding.
+- QR codes, drawings, calendar files and saved chats are made in the browser. Invitation links are not sent to any other service, unless you choose to share one there.
 - Buttons you may not use are hidden, but the server checks every action again.
 - The built page only runs its own scripts and only talks to its own server (a content security policy, set in `vite.config.ts`). Fonts, icons and emoji come with it; nothing is loaded from other websites.
 

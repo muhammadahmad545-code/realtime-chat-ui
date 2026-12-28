@@ -57,6 +57,25 @@ export async function request<T>(path: string, options: Options = {}) {
   return data as T;
 }
 
+/** The same for an answer that is a file. */
+export async function requestFile(
+  path: string,
+  { method, token }: Pick<Options, 'method' | 'token'>,
+): Promise<Blob> {
+  try {
+    const response = await fetch(API_URL + path, {
+      method,
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (response.ok) return await response.blob();
+    const data = parse(await response.text());
+    throw new ApiError(problem(response.status, data), response.status);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError('Cannot reach the server. Check your connection.', 0);
+  }
+}
+
 /** Some answers are empty on purpose. */
 function parse(text: string): unknown {
   if (!text) return null;

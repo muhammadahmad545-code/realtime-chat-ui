@@ -7,6 +7,7 @@ import {
   Contact,
   EllipsisVertical,
   Forward,
+  Gamepad2,
   FileText,
   ImageIcon,
   ListChecks,
@@ -14,6 +15,7 @@ import {
   Mic,
   Phone,
   Pin,
+  ReceiptText,
   Reply,
   Star,
   Sticker as StickerIcon,
@@ -33,15 +35,20 @@ import type {
 } from '../lib/types';
 import { useLongPress } from '../lib/useLongPress';
 import { useSwipe } from '../lib/useSwipe';
+import { GAMES } from '../lib/games';
+import { money } from '../lib/money';
 import Avatar from './Avatar';
+import BillCard from './BillCard';
 import CallCard from './CallCard';
 import ChecklistCard from './ChecklistCard';
 import ContactCard from './ContactCard';
 import EventCard, { EventTime } from './EventCard';
 import LocationCard from './LocationCard';
 import FileCard, { FileFacts } from './FileCard';
+import GameCard from './GameCard';
 import MessageMenu, { type MessageActions } from './MessageMenu';
 import MessageText from './MessageText';
+import OnceCard from './OnceCard';
 import PollCard from './PollCard';
 import Sticker from './Sticker';
 import { stickerName } from './StickerPack';
@@ -70,6 +77,9 @@ function frame(width = 320, height = 240) {
 export function QuoteText({ quote }: { quote: Quote }) {
   const kinds: [boolean, LucideIcon, string][] = [
     [quote.hasImage, ImageIcon, 'Picture'],
+    [quote.once, ImageIcon, 'Picture to look at once'],
+    [quote.hasGame, Gamepad2, 'Game'],
+    [quote.hasBill, ReceiptText, 'Bill'],
     [quote.hasVoice, Mic, 'Voice message'],
     [quote.hasPoll, ChartBarBig, 'Poll'],
     [quote.hasEvent, CalendarDays, 'Event'],
@@ -129,6 +139,8 @@ interface Props {
   /** Last of them: shows the time. */
   last: boolean;
   me: string;
+  /** The name of the other person, in a conversation. */
+  other?: string;
   role: Role;
   /** Your role is higher than that of whoever wrote it. */
   over: boolean;
@@ -142,6 +154,8 @@ interface Props {
   showSeen: boolean;
   /** Just jumped to. */
   found: boolean;
+  /** A picture to look at once that was on this screen. */
+  looked: boolean;
   /** On your own list of starred messages. */
   saved: boolean;
   actions: MessageActions;
@@ -151,8 +165,10 @@ interface Props {
 export default memo(function MessageItem(props: Props) {
   const { message, first, last, me, role, over, muted, silent, actions } =
     props;
+  const { other } = props;
   const { sender, content, image, voice, file, sticker } = message;
   const { poll, event, list, location, contact, call } = message;
+  const { game, bill, once } = message;
   const { about, replyTo, reactions } = message;
   const mine = sender === me;
   const from = mine ? 'you' : message.name;
@@ -174,6 +190,8 @@ export default memo(function MessageItem(props: Props) {
     poll,
     event,
     list,
+    bill,
+    once,
     about,
     replyTo,
     message.forwarded,
@@ -327,6 +345,26 @@ export default memo(function MessageItem(props: Props) {
                   onCall={canReply ? () => actions.call(call.video) : undefined}
                 />
               )}
+              {once && (
+                <OnceCard
+                  once={once}
+                  mine={mine}
+                  looked={props.looked}
+                  onOpen={() => actions.once(message)}
+                />
+              )}
+              {game && (
+                <GameCard
+                  game={game}
+                  me={me}
+                  other={other}
+                  disabled={muted}
+                  mayAsk={canReply}
+                  onMove={(place) => actions.move(message, place)}
+                  onGiveUp={() => actions.giveUp(message)}
+                  onAgain={actions.play}
+                />
+              )}
               {content && (
                 // dir="auto" shows Urdu and Arabic from right to left.
                 <p
@@ -336,7 +374,7 @@ export default memo(function MessageItem(props: Props) {
                       ? big > 2
                         ? 'text-4xl'
                         : 'text-6xl'
-                      : `${TEXT} ${poll || event || list ? NAME : ''}`
+                      : `${TEXT} ${poll || event || list || bill ? NAME : ''}`
                   }
                 >
                   <MessageText
@@ -379,6 +417,14 @@ export default memo(function MessageItem(props: Props) {
                   disabled={muted}
                   mayAdd={canReply}
                   onChange={(...change) => actions.list(message, ...change)}
+                />
+              )}
+              {bill && (
+                <BillCard
+                  message={message}
+                  bill={bill}
+                  me={me}
+                  onPaid={(...share) => actions.paid(message, ...share)}
                 />
               )}
               {event && (
@@ -518,7 +564,7 @@ export function OutgoingItem({
   onDiscard: () => void;
 }) {
   const { picture, voice, document, sticker, poll, event, replyTo } = item;
-  const { list, location, contact, about } = item;
+  const { list, location, contact, about, game, bill, once } = item;
   const lines = poll?.options ?? list;
   return (
     <li className="mt-1 flex justify-end">
@@ -553,7 +599,16 @@ export function OutgoingItem({
               <FileFacts name={document.name} size={document.size} />
             </div>
           )}
-          {picture && (
+          {once && (
+            <OnceCard
+              once={{ opened: false, openUntil: null }}
+              mine
+              looked={false}
+              onOpen={() => {}}
+            />
+          )}
+          {game && <p className={TEXT}>{GAMES[game].name}</p>}
+          {picture && !once && (
             <img
               src={picture.preview}
               alt="Your picture"
@@ -562,7 +617,10 @@ export function OutgoingItem({
             />
           )}
           {item.content && (
-            <p dir="auto" className={`${TEXT} ${lines || event ? NAME : ''}`}>
+            <p
+              dir="auto"
+              className={`${TEXT} ${lines || event || bill ? NAME : ''}`}
+            >
               {item.content}
             </p>
           )}
@@ -574,6 +632,11 @@ export function OutgoingItem({
                 label="your voice message"
               />
             </div>
+          )}
+          {bill && (
+            <p className="font-display px-3.5 pb-2.5 text-3xl font-bold">
+              {money(bill.amount, bill.currency)}
+            </p>
           )}
           {event && (
             <div className="w-72 max-w-full px-3.5 pb-2.5">

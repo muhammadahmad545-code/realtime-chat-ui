@@ -13,6 +13,7 @@ import {
   Pencil,
   Pin,
   Plus,
+  ReceiptText,
   Settings,
   SquarePen,
   Star,
@@ -498,6 +499,9 @@ function MainMenu({
       </MenuItem>
       <MenuItem Icon={CalendarDays} onClick={go('/events')}>
         Events
+      </MenuItem>
+      <MenuItem Icon={ReceiptText} onClick={go('/bills')}>
+        Bills
       </MenuItem>
       {unread.length > 0 && (
         <MenuItem Icon={MailOpen} onClick={() => markRead(...unread)}>

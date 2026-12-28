@@ -8,6 +8,7 @@ import {
   Contact,
   FileText,
   FileUp,
+  Gamepad2,
   ImagePlus,
   Italic,
   ListChecks,
@@ -15,6 +16,7 @@ import {
   Mic,
   Pencil,
   Plus,
+  ReceiptText,
   Reply,
   SendHorizontal,
   Smile,
@@ -52,12 +54,14 @@ import { useFileDrag } from '../lib/useFileDrag';
 import { useMakeSticker } from '../lib/useMakeSticker';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
+import BillDialog from './BillDialog';
 import ChecklistDialog from './ChecklistDialog';
 import ContactDialog from './ContactDialog';
 import Dialog from './Dialog';
 import DrawDialog from './DrawDialog';
 import EventDialog from './EventDialog';
 import ErrorBoundary from './ErrorBoundary';
+import GameDialog from './GameDialog';
 import LaterDialog from './LaterDialog';
 import LaterList from './LaterList';
 import LocationDialog from './LocationDialog';
@@ -65,6 +69,7 @@ import Menu, { MenuItem, MenuLine } from './Menu';
 import { QuoteText } from './MessageItem';
 import { NO_EMOJI } from './MessageMenu';
 import PollDialog from './PollDialog';
+import SwitchInput from './SwitchInput';
 import VoicePlayer from './VoicePlayer';
 
 const EmojiPanel = lazy(PARTS.emoji);
@@ -102,6 +107,7 @@ export default function Composer({
   direct,
   other,
   members,
+  everyone,
   mayCallAll,
   replyTo,
   editing,
@@ -123,6 +129,8 @@ export default function Composer({
   other?: string;
   /** People who can be mentioned. */
   members: Member[];
+  /** All people in the chat, you as well. */
+  everyone: User[];
   /** May they write @everyone? */
   mayCallAll: boolean;
   replyTo: Quote | null;
@@ -151,6 +159,10 @@ export default function Composer({
   );
   const { pictures = NONE, documents = NO_DOCUMENTS, voice } = files;
   const count = pictures.length + documents.length;
+  /** Your notes to yourself have nobody to play with or to share a bill with. */
+  const alone = other === me.username;
+  const mayOnce = direct && !alone && pictures.length === 1 && count === 1;
+  const once = mayOnce && !!files.once;
   const [error, setError] = useState('');
   const [emoji, setEmoji] = useState(false);
   const [tab, setTab] = useState<'emoji' | 'stickers'>('emoji');
@@ -158,7 +170,7 @@ export default function Composer({
   /** Where the button is that opened the list of things to add. */
   const [adding, setAdding] = useState<DOMRect | null>(null);
   const [making, setMaking] = useState<
-    'poll' | 'list' | 'location' | 'contact' | null
+    'poll' | 'list' | 'location' | 'contact' | 'game' | 'bill' | null
   >(null);
   const stopMaking = () => setMaking(null);
   const [planning, setPlanning] = useState(plan);
@@ -432,6 +444,7 @@ export default function Composer({
       room,
       content: text.trim(),
       ...first,
+      once: once || undefined,
       replyTo: replyTo ?? undefined,
     });
     others.forEach((other) => send({ room, content: '', ...other }));
@@ -635,6 +648,22 @@ export default function Composer({
               );
             })}
           </ul>
+        )}
+        {mayOnce && (
+          <label className="relative mb-2 flex w-fit cursor-pointer items-center gap-3 text-sm">
+            <SwitchInput
+              on={once}
+              onChange={(on) => attach({ ...files, once: on })}
+            />
+            <span>
+              <span className="block font-semibold">Can be opened once</span>
+              <span className="text-soft block">
+                {once
+                  ? 'Then it is deleted. They could still take a screenshot.'
+                  : 'The picture stays in the chat.'}
+              </span>
+            </span>
+          </label>
         )}
         {documents.length > 0 && (
           <ul aria-label="Documents to send" className="mb-2 grid gap-1.5">
@@ -914,6 +943,16 @@ export default function Composer({
             <MenuItem Icon={Contact} onClick={() => setMaking('contact')}>
               Contact
             </MenuItem>
+            {everyone.length > 1 && (
+              <MenuItem Icon={ReceiptText} onClick={() => setMaking('bill')}>
+                Split a bill
+              </MenuItem>
+            )}
+            {!alone && (
+              <MenuItem Icon={Gamepad2} onClick={() => setMaking('game')}>
+                Game
+              </MenuItem>
+            )}
             <MenuLine />
             <MenuItem Icon={Clock} onClick={() => setTiming('new')}>
               Send later
@@ -998,6 +1037,22 @@ export default function Composer({
           direct={direct}
           onClose={stopMaking}
           onCreate={(content, list) => sendThis({ content, list })}
+        />
+      )}
+      {making === 'game' && (
+        <GameDialog
+          title={title}
+          direct={direct}
+          onClose={stopMaking}
+          onStart={(game) => sendThis({ game })}
+        />
+      )}
+      {making === 'bill' && (
+        <BillDialog
+          people={everyone}
+          me={me.username}
+          onClose={stopMaking}
+          onCreate={(content, bill) => sendThis({ content, bill })}
         />
       )}
       {making === 'location' && (

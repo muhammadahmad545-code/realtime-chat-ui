@@ -2,6 +2,7 @@ import { Camera, CircleCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
+import CodeField from '../components/CodeField';
 import PasswordField from '../components/PasswordField';
 import { request } from '../lib/api';
 import { invitedBy } from '../lib/invited';
@@ -18,6 +19,8 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  /** Only for accounts with a second step. Null until the server asks for it. */
+  const [code, setCode] = useState<string | null>(null);
   const [picture, setPicture] = useState<Picture | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,6 +42,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   const check = () => {
     if (!username.trim() || !password)
       return 'Enter your username and password.';
+    if (code === '') return 'Enter the six digits from your app.';
     if (!isNew) return '';
     if (!USERNAME.test(username.trim())) {
       return 'Username must be 3 to 20 characters: letters, numbers, dots, dashes or underscores.';
@@ -55,7 +59,11 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
 
     setBusy(true);
     try {
-      let body: object = { username: username.trim(), password };
+      let body: object = {
+        username: username.trim(),
+        password,
+        ...(code && { code }),
+      };
       if (isNew && picture) {
         const form = new FormData();
         form.append('username', username.trim());
@@ -63,12 +71,14 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
         form.append('avatar', picture.blob, 'avatar');
         body = form;
       }
-      signIn(
-        await request<SignInReply>(isNew ? '/auth/register' : '/auth/login', {
-          method: 'POST',
-          body,
-        }),
+      const reply = await request<SignInReply | { needsCode: true }>(
+        isNew ? '/auth/register' : '/auth/login',
+        { method: 'POST', body },
       );
+      if ('needsCode' in reply) {
+        setCode('');
+        setBusy(false);
+      } else signIn(reply);
     } catch (problem) {
       setError((problem as Error).message);
       setBusy(false);
@@ -133,7 +143,20 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
             />
           </label>
         )}
-        <div>
+        {code !== null && (
+          <>
+            <p>
+              Hello, @{username.trim()}. Open your authenticator app to finish.
+            </p>
+            <CodeField
+              label="Code from your app"
+              value={code}
+              onChange={setCode}
+              autoFocus
+            />
+          </>
+        )}
+        <div hidden={code !== null}>
           <label className="label" htmlFor="username">
             Username
           </label>
@@ -157,7 +180,13 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
             />
           )}
         </div>
-        <PasswordField value={password} onChange={setPassword} isNew={isNew} />
+        {code === null && (
+          <PasswordField
+            value={password}
+            onChange={setPassword}
+            isNew={isNew}
+          />
+        )}
         {error && (
           <p role="alert" className="text-danger">
             {error}
@@ -167,7 +196,26 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
           {busy ? 'One moment…' : isNew ? 'Create account' : 'Sign in'}
         </button>
       </form>
-      <p className="text-soft mt-6">
+      {code !== null && (
+        <p className="text-soft mt-6">
+          Lost your phone?{' '}
+          <Link className="link" to="/recover" state={location.state}>
+            Use your recovery code
+          </Link>
+          <button
+            type="button"
+            className="link mt-2 block"
+            onClick={() => {
+              setCode(null);
+              setPassword('');
+              setError('');
+            }}
+          >
+            Sign in as someone else
+          </button>
+        </p>
+      )}
+      <p className="text-soft mt-6" hidden={code !== null}>
         {isNew ? 'Already have an account?' : 'New here?'}{' '}
         <Link
           className="link"
@@ -177,7 +225,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
           {isNew ? 'Sign in' : 'Create an account'}
         </Link>
       </p>
-      {!isNew && (
+      {!isNew && code === null && (
         <p className="text-soft mt-2">
           <Link className="link" to="/recover" state={location.state}>
             Forgot your password?

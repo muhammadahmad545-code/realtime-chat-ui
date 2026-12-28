@@ -55,7 +55,8 @@ export default function RecoverPage() {
   return (
     <AuthLayout title="Get back in">
       <p className="text-soft mb-6">
-        Use the recovery code you saved when you created your account.
+        Use the recovery code you saved when you created your account. If you
+        use two-step sign-in, this turns it off.
       </p>
       <form onSubmit={submit} noValidate className="space-y-5">
         <div>

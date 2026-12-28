@@ -1,4 +1,5 @@
 import { duration } from './dates';
+import { GAMES } from './games';
 import type {
   CallRecord,
   ChatEvent,
@@ -90,6 +91,9 @@ export const toQuote = (message: Message): Quote => ({
   hasLocation: !!message.location,
   hasContact: !!message.contact,
   hasCall: !!message.call,
+  hasGame: !!message.game,
+  hasBill: !!message.bill,
+  once: !!message.once,
   file: message.file?.name ?? null,
   deleted: message.deleted,
 });
@@ -318,10 +322,12 @@ export const isNews = ({ call }: Pick<Message, 'call'>) =>
 
 type Parts = 'voice' | 'poll' | 'event' | 'file' | 'sticker';
 type NewParts = 'list' | 'location' | 'contact' | 'call' | 'sender';
+type LastParts = 'game' | 'bill' | 'once';
 
 /** A message in one line, for lists and notifications. */
 export function preview(
-  message: Pick<Message, 'content'> & Partial<Pick<Message, Parts | NewParts>>,
+  message: Pick<Message, 'content'> &
+    Partial<Pick<Message, Parts | NewParts | LastParts>>,
   /** Whoever reads it, if that makes a difference. */
   me?: string,
 ) {
@@ -341,12 +347,25 @@ export function preview(
   }
   if (message.event) return `Event: ${text}`;
   if (message.list) return `Checklist: ${text}`;
+  if (message.bill) return `Bill: ${text}`;
+  if (message.game) return GAMES[message.game.kind].name;
+  if (message.once) {
+    return text
+      ? `Picture to look at once: ${text}`
+      : 'Picture to look at once';
+  }
   return message.poll ? `Poll: ${text}` : text || 'Picture';
 }
 
 /** What others work with, or what only belongs to this chat, stays in it. */
 export const canForward = (message: Message) =>
-  !message.poll && !message.event && !message.list && !message.call;
+  !message.poll &&
+  !message.event &&
+  !message.list &&
+  !message.call &&
+  !message.game &&
+  !message.bill &&
+  !message.once;
 
 /** People already answered a question, and a forwarded text is not your own. */
 export const canEdit = (message: Message) =>

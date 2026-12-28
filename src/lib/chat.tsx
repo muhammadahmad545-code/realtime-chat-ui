@@ -114,6 +114,8 @@ export interface Attachment {
   pictures?: Picture[];
   voice?: Voice;
   documents?: File[];
+  /** The picture can be looked at once. */
+  once?: boolean;
 }
 /** Without what is only known once it is on its way. */
 export type NewMessage = Omit<
@@ -597,6 +599,21 @@ export function ChatProvider({
         ),
       );
     });
+    // The board changes by itself; this is for someone who looks at something else.
+    socket.on(
+      'game',
+      (news: Record<'room' | 'messageId' | 'title' | 'text', string>) => {
+        const { room, messageId, title, text } = news;
+        notifySoon(room, () => {
+          const url = `/chat/${room}?message=${messageId}`;
+          toast(`${title}: ${text}`, false, {
+            text: 'Open',
+            act: () => go(url),
+          });
+          showNotification(title, text, tagOf(room), url, go);
+        });
+      },
+    );
     socket.on('notifications', loadActivity);
     socket.on('profile', (user: Profile) => {
       // Also reaches your own other tabs and devices.
@@ -671,6 +688,7 @@ export function ChatProvider({
       const { clientId, room, content, replyTo } = item;
       const { picture, voice, poll, event } = item;
       const { document, sticker, list, location, contact, about } = item;
+      const { game, bill, once } = item;
       const file = picture?.blob ?? voice?.blob ?? document;
       if (file && !item.uploadId) {
         const [path, field] = picture
@@ -733,6 +751,13 @@ export function ChatProvider({
           listItems: list,
           ...location,
           contact: contact?.username,
+          game,
+          once,
+          ...(bill && {
+            billAmount: bill.amount,
+            billCurrency: bill.currency,
+            billPeople: bill.people,
+          }),
           statusId: about?._id,
           ...(poll && {
             pollOptions: poll.options,

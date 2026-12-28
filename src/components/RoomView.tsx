@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CalendarSearch,
   EllipsisVertical,
+  FileDown,
   ImageIcon,
   Info,
   Lock,
@@ -25,7 +26,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CALL_KINDS, canCallIn } from '../lib/callKinds';
 import { useCalls } from '../lib/calls';
 import { useChat } from '../lib/chat';
-import { dayName, idAt, inSentence, untilTime } from '../lib/dates';
+import { saveChat } from '../lib/chatFile';
+import { dayName, idAt, inSentence, lastSeen, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import {
   canEdit,
@@ -48,7 +50,14 @@ import {
   toQuote,
   type Gone,
 } from '../lib/messages';
-import type { Answer, HistoryPage, Member, Message, User } from '../lib/types';
+import type {
+  Answer,
+  GameKind,
+  HistoryPage,
+  Member,
+  Message,
+  User,
+} from '../lib/types';
 import { stillAt } from '../lib/stillAt';
 import { usualBackdrop } from '../lib/theme';
 import { useUi } from '../lib/ui';
@@ -68,6 +77,7 @@ import MessageItem, { OutgoingItem } from './MessageItem';
 import { MenuItem } from './Menu';
 import type { ChangeList } from './ChecklistCard';
 import type { MessageActions } from './MessageMenu';
+import OnceViewer from './OnceViewer';
 import PeopleDialog from './PeopleDialog';
 import PictureViewer from './PictureViewer';
 import ProfileCard from './ProfileCard';
@@ -149,6 +159,9 @@ export default function RoomView({ name }: { name: string }) {
   /** Id of the message whose picture fills the screen. */
   const [viewing, setViewing] = useState('');
   const [sticker, setSticker] = useState<Message | null>(null);
+  /** A picture that can be looked at once. */
+  const [opening, setOpening] = useState<Message | null>(null);
+  const [looked, setLooked] = useState<ReadonlySet<string>>(new Set());
   /** Where the button of the three dots is, when its menu is open. */
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [dialog, setDialog] = useState<ChatDialog | null>(null);
@@ -433,6 +446,26 @@ export default function RoomView({ name }: { name: string }) {
       change(`/events/${_id}/answer`, 'PUT', answer ? { answer } : {}),
     list: ({ _id }: Message, ...[method, item, body]: Parameters<ChangeList>) =>
       change(`/lists/${_id}/items${item ? `/${item}` : ''}`, method, body),
+    move: ({ _id, game }: Message, place: number) =>
+      change(`/games/${_id}/moves`, 'POST', { place, turn: game!.moves }),
+    giveUp: async ({ _id, game }: Message) => {
+      const yes =
+        !game?.players[1] ||
+        (await confirm({
+          title: 'Give up?',
+          text: 'The other player wins this game.',
+          action: 'Give up',
+          cancel: 'Keep playing',
+        }));
+      if (yes) await change(`/games/${_id}/give-up`, 'POST');
+    },
+    play: (game: GameKind) => {
+      chat.send({ room: name, content: '', game });
+      void goToNewest();
+    },
+    paid: ({ _id }: Message, username: string, paid: boolean) =>
+      change(`/bills/${_id}/paid`, 'PUT', { username, paid }),
+    once: setOpening,
     call: (video: boolean) => startCall(video),
     answers: ({ _id }: Message) => setPeople({ id: _id, of: 'answers' }),
     cancelEvent: async (message: Message) => {
@@ -482,6 +515,11 @@ export default function RoomView({ name }: { name: string }) {
     answer: (...args) => latestActions.current.answer(...args),
     answers: (message) => latestActions.current.answers(message),
     list: (...args) => latestActions.current.list(...args),
+    move: (...args) => latestActions.current.move(...args),
+    giveUp: (message) => void latestActions.current.giveUp(message),
+    play: (kind) => latestActions.current.play(kind),
+    paid: (...args) => latestActions.current.paid(...args),
+    once: (message) => latestActions.current.once(message),
     call: (video) => latestActions.current.call(video),
     cancelEvent: (message) => void latestActions.current.cancelEvent(message),
     remind: (message) => latestActions.current.remind(message),
@@ -558,6 +596,13 @@ export default function RoomView({ name }: { name: string }) {
   const other = known?.person ?? null;
   const notes = !!known && isOwnNotes(known, me.username);
   const canCall = !!room && canCallIn(room, me.username);
+  const saveAll = () => {
+    toast('Collecting the messages…');
+    return attempt(
+      () => saveChat(call, name, title, me.username),
+      'The chat is in your downloads',
+    );
+  };
   const startCall = (video: boolean) => {
     if (other) void engine.start(name, other, video);
   };
@@ -582,10 +627,9 @@ export default function RoomView({ name }: { name: string }) {
       : other
         ? [
             // Before the first message, and after blocking, neither of the two can see it.
-            other.username !== GONE &&
-              messages.length > 0 &&
-              !room.blocked &&
-              (online > 1 ? 'Online' : 'Not online'),
+            online > 1
+              ? 'Online'
+              : room.lastSeen && !room.blocked && lastSeen(room.lastSeen),
             other.status,
           ]
             .filter(Boolean)
@@ -679,10 +723,10 @@ export default function RoomView({ name }: { name: string }) {
               className="icon-button flex w-auto gap-1.5 px-3 font-semibold tabular-nums @max-[18.9rem]:hidden"
               onClick={() => toggle('people')}
               aria-pressed={panel === 'people'}
-              aria-label={`Members, ${online} online`}
+              aria-label={online ? `Members, ${online} online` : 'Members'}
             >
               <UsersRound size={20} />
-              {online}
+              {online > 0 && online}
             </button>
           )}
           <button
@@ -809,6 +853,7 @@ export default function RoomView({ name }: { name: string }) {
                                 first={first || message._id === firstNew}
                                 last={last}
                                 me={me.username}
+                                other={direct ? title : undefined}
                                 role={role}
                                 over={runsOver(room, message.sender)}
                                 muted={muted || readOnly}
@@ -822,6 +867,7 @@ export default function RoomView({ name }: { name: string }) {
                                 }
                                 showSeen={message === myLast}
                                 found={found === message._id}
+                                looked={looked.has(message._id)}
                                 saved={chat.saved.has(message._id)}
                                 actions={actions}
                               />
@@ -908,6 +954,7 @@ export default function RoomView({ name }: { name: string }) {
               direct={direct}
               other={other?.username}
               members={direct ? [] : (room?.members ?? [])}
+              everyone={room?.members.map(({ user }) => user) ?? []}
               mayCallAll={!direct && role !== 'member'}
               replyTo={quote}
               editing={editing}
@@ -1042,6 +1089,13 @@ export default function RoomView({ name }: { name: string }) {
           onClose={stopViewing}
         />
       )}
+      {opening && (
+        <OnceViewer
+          message={opening}
+          onLook={() => setLooked((old) => new Set(old).add(opening._id))}
+          onClose={() => setOpening(null)}
+        />
+      )}
       {sticker && (
         <StickerDialog
           message={sticker}
@@ -1083,6 +1137,9 @@ export default function RoomView({ name }: { name: string }) {
           ))}
           <MenuItem Icon={CalendarSearch} onClick={() => setPickingDay(true)}>
             Go to a day
+          </MenuItem>
+          <MenuItem Icon={FileDown} onClick={() => void saveAll()}>
+            Save as a text file
           </MenuItem>
         </ChatMenu>
       )}

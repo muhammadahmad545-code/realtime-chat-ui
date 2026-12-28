@@ -19,7 +19,7 @@ export interface CallView {
   phase:
     'incoming' | 'calling' | 'connecting' | 'talking' | 'interrupted' | 'over';
   /** The server says that it rings where they have the website open. */
-  online: boolean;
+  online: boolean | null;
   /** Since when you hear each other. */
   since: number | null;
   me: Sending;
@@ -162,7 +162,7 @@ export class CallEngine {
     const reply = await this.ask<{
       id: string;
       servers: RTCIceServer[];
-      online: boolean;
+      online: boolean | null;
     }>('call:start', { room, video });
     if (this.isPast(talk)) {
       // Hung up in the meantime.

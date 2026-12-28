@@ -533,11 +533,109 @@ async function more(page: Page, check: Check) {
   }
 }
 
+/** Games, bills, pictures to look at once, and who gets to know what. */
+async function together(page: Page, check: Check) {
+  const [ann, bob] = await Promise.all([account('ann'), account('bob')]);
+  const { name: direct } = await bob.api<{ name: string }>('POST', '/direct', {
+    username: ann.username,
+  });
+  const send = (who: typeof ann, body: Record<string, unknown>) =>
+    who.api<{ _id: string }>('POST', '/chat/send', {
+      room: direct,
+      content: '',
+      ...body,
+    });
+  const people = [ann.username, bob.username];
+  for (const [who, other] of [
+    [bob, ann],
+    [ann, bob],
+  ] as const) {
+    const three = await send(who, { game: 'three' });
+    const moves = [
+      [other, 0],
+      [who, 4],
+      [other, 1],
+      [who, 8],
+      [other, 2],
+    ] as const;
+    for (const [turn, [player, place]] of moves.entries()) {
+      await player.api('POST', `/games/${three._id}/moves`, { place, turn });
+    }
+    const four = await send(who, { game: 'four' });
+    await other.api('POST', `/games/${four._id}/moves`, { place: 3, turn: 0 });
+    const bill = await send(who, {
+      content: `Taxi ${'na'.repeat(40)}`,
+      billAmount: 99_999_999_999,
+      billCurrency: 'PKR',
+      billPeople: people,
+    });
+    if (who === ann) {
+      await bob.api('PUT', `/bills/${bill._id}/paid`, {
+        username: bob.username,
+        paid: true,
+      });
+      await send(who, {
+        content: 'Tea',
+        billAmount: 550,
+        billCurrency: 'EUR',
+        billPeople: people,
+      });
+    }
+  }
+  await openAs(page, ann);
+  await page.goto(`/chat/${direct}`);
+  await expect(messagesIn(page).getByText('Tea')).toBeVisible();
+  await page.getByLabel('Picture', { exact: true }).setInputFiles({
+    name: 'a.png',
+    mimeType: 'image/png',
+    buffer: await drawPng(page, 900, 500),
+  });
+  await page.getByText('Can be opened once').click();
+  await check('a picture to look at once');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(messagesIn(page).getByText('Not opened yet')).toBeVisible();
+  for (const what of ['Game', 'Split a bill']) {
+    await page
+      .getByRole('button', {
+        name: 'Add a document, pictures, a poll and more',
+      })
+      .click();
+    await page.getByRole('button', { name: what, exact: true }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await check(what);
+    await page.keyboard.press('Escape');
+  }
+  for (const colour of ['petrol', 'blue', 'violet', 'rose', 'green', 'clay']) {
+    await ann.api('PATCH', `/rooms/${direct}/me`, { colour });
+    await expect(
+      page.locator(
+        `main[data-colour=${colour}], section[data-colour=${colour}]`,
+      ),
+    ).toHaveCount(1);
+    await check(`games and bills in ${colour}`);
+  }
+  await page.goto('/bills');
+  await expect(
+    page.getByRole('region', { name: 'You get back' }),
+  ).toBeVisible();
+  await check('all bills');
+  await page.goto('/settings/privacy');
+  await expect(page.getByRole('switch')).toHaveCount(2);
+  await check('privacy');
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('dialog').getByLabel('Your password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Is the app on this device?').click();
+  await check('authenticator app');
+}
+
 const PARTS = [
   ['pages', pages],
   ['chats', chats],
   ['extras', extras],
   ['more', more],
+  ['together', together],
 ] as const;
 
 for (const colorScheme of ['light', 'dark'] as const) {

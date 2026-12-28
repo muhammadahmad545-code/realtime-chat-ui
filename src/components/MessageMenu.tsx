@@ -27,7 +27,7 @@ import {
   plainText,
 } from '../lib/messages';
 import { placeNextTo } from '../lib/placeNextTo';
-import type { Answer, Message, Role } from '../lib/types';
+import type { Answer, GameKind, Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import type { ChangeList } from './ChecklistCard';
 import Dialog from './Dialog';
@@ -66,6 +66,16 @@ export interface MessageActions {
     message: Message,
     ...change: Parameters<ChangeList>
   ) => ReturnType<ChangeList>;
+  /** True when the server took it. */
+  move: (message: Message, place: number) => Promise<boolean>;
+  /** Or takes the offer back while nobody has made a move. */
+  giveUp: (message: Message) => void;
+  /** Asks for a new game. */
+  play: (kind: GameKind) => void;
+  /** Someone has paid their part of a bill, or not after all. */
+  paid: (message: Message, username: string, paid: boolean) => Promise<unknown>;
+  /** Opens a picture that can be looked at once. */
+  once: (message: Message) => void;
   /** Calls the other person. */
   call: (video: boolean) => void;
   remind: (message: Message) => void;

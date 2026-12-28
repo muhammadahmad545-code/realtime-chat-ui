@@ -1,6 +1,6 @@
 import {
-  AtSign,
   CheckCheck,
+  Gamepad2,
   KeyRound,
   Lock,
   ListChecks,
@@ -51,9 +51,9 @@ const DETAILS: { Icon: LucideIcon; title: string; text: string }[] = [
     text: 'Pictures, documents, voice messages, stickers, places and contacts.',
   },
   {
-    Icon: AtSign,
-    title: 'Only what matters to you',
-    text: 'Choose for each chat: every message, only your @name, or nothing.',
+    Icon: Gamepad2,
+    title: 'Play and share costs',
+    text: 'Games right in the chat, and bills divided between everyone.',
   },
   {
     Icon: ShieldCheck,

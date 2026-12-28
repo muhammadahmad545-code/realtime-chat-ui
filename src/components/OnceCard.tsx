@@ -1,0 +1,58 @@
+import { EyeOff, ImageIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { Message } from '../lib/types';
+
+/** A picture that can be looked at one time. */
+export default function OnceCard({
+  once,
+  mine,
+  looked,
+  onOpen,
+}: {
+  once: NonNullable<Message['once']>;
+  mine: boolean;
+  /** It was on this screen. */
+  looked: boolean;
+  /** Not for whoever sent it. */
+  onOpen: () => void;
+}) {
+  const { openUntil } = once;
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openUntil) return;
+    const wait = Date.parse(openUntil) - Date.now();
+    const timer = setTimeout(() => setOver(openUntil), Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [openUntil]);
+  // Opened, but it never arrived: then it can be opened again for a moment.
+  const again = !mine && !looked && !!openUntil && over !== openUntil;
+  const opened = once.opened && !again;
+  const Icon = opened ? EyeOff : ImageIcon;
+  const text = (
+    <>
+      <span className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-dashed border-current">
+        <Icon size={20} aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block font-semibold">
+          {opened ? 'Picture was opened' : 'Picture to look at once'}
+        </span>
+        <span className="block text-sm">
+          {opened
+            ? 'It is deleted'
+            : mine
+              ? 'Not opened yet'
+              : 'Press to open it'}
+        </span>
+      </span>
+    </>
+  );
+  const look = 'flex w-72 max-w-full items-center gap-3 p-3 text-left';
+  return opened || mine ? (
+    <div className={look}>{text}</div>
+  ) : (
+    <button className={`${look} hover:bg-current/8`} onClick={onOpen}>
+      {text}
+    </button>
+  );
+}
