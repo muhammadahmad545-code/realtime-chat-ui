@@ -10,6 +10,7 @@ import type {
   Role,
   RoomDetails,
   RoomSummary,
+  User,
 } from './types';
 
 /** The address of a conversation between two people starts like this. */
@@ -107,6 +108,38 @@ export const applyUpdate = (list: Message[], changed: Message): Message[] =>
         ? { ...message, replyTo: toQuote(changed) }
         : message,
   );
+
+/** A message you chose, as it is now. Null when it was deleted. */
+export function newestOf(list: Message[], chosen: Message | null) {
+  const now = chosen && (list.find(({ _id }) => _id === chosen._id) ?? chosen);
+  return now?.deleted ? null : now;
+}
+
+/** Someone has a new name or picture. Their name can be in many parts of a message. */
+export function withUser(message: Message, user: User): Message {
+  const { username, name, avatar } = user;
+  const put = <T extends { username: string }>(one: T): T =>
+    one.username === username ? { ...one, name, avatar } : one;
+  const { sender, replyTo, contact, game, bill, list } = message;
+  return {
+    ...message,
+    ...(sender === username && { name, avatar }),
+    replyTo: replyTo?.sender === username ? { ...replyTo, name } : replyTo,
+    contact: contact && put(contact),
+    game: game && { ...game, players: game.players.map(put) },
+    bill: bill && {
+      ...bill,
+      payer: bill.payer && put(bill.payer),
+      shares: bill.shares.map((one) => ({ ...one, user: put(one.user) })),
+    },
+    list: list && {
+      items: list.items.map((item) => ({
+        ...item,
+        done: item.done && put(item.done),
+      })),
+    },
+  };
+}
 
 /** Messages that disappeared: these, or all up to one after someone deleted the chat. */
 export interface Gone {
@@ -313,10 +346,24 @@ export function callText({ video, result }: CallRecord, mine = false) {
   if (result === 'missed' && !mine) return `Missed ${kind}`;
   const name = video ? 'Video call' : 'Voice call';
   if (result === 'answered') return name;
-  return `${name}, ${result === 'missed' ? 'no answer' : 'declined'}`;
+  const how = {
+    missed: 'no answer',
+    declined: 'declined',
+    failed: 'could not connect',
+  }[result];
+  return `${name}, ${how}`;
 }
 
 /** Only a call you missed is something new to you. */
+/** How much of what is new here should catch your eye. None in a muted chat. */
+export const loudCount = ({
+  notify,
+  archived,
+  unread,
+  mentions,
+}: Pick<RoomSummary, 'notify' | 'archived' | 'unread' | 'mentions'>) =>
+  notify === 'off' ? 0 : notify === 'all' && !archived ? unread : mentions;
+
 export const isNews = ({ call }: Pick<Message, 'call'>) =>
   !call || call.result === 'missed';
 

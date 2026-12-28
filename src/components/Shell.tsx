@@ -10,7 +10,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
-import { titleOf } from '../lib/messages';
+import { loudCount, titleOf } from '../lib/messages';
 import { isUnseen } from '../lib/statuses';
 import { useSideBySide } from '../lib/useMedia';
 import { SEARCH_ID } from './RoomList';
@@ -49,11 +49,7 @@ export default function Shell({
   const chats = useChatsPath();
   const unread =
     rooms?.reduce(
-      (sum, room) =>
-        sum +
-        ((room.notify === 'all' && !room.archived
-          ? room.unread
-          : room.mentions) || Number(room.marked)),
+      (sum, room) => sum + (loudCount(room) || Number(room.marked)),
       0,
     ) ?? 0;
   const notices = activity?.unread ?? 0;

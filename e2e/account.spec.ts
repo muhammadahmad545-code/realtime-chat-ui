@@ -36,7 +36,7 @@ test('from the start page to an account, out and in again', async ({
   await page.getByRole('button', { name: 'Save as file' }).click();
   expect((await download).suggestedFilename()).toContain('recovery-code');
   await passWelcome(page);
-  await expect(page).toHaveURL('/discover');
+  await expect(page).toHaveURL('/');
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: /^Sign out/ }).click();

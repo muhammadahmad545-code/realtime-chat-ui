@@ -22,7 +22,8 @@ const CHOICES: [keyof Choices, string, string][] = [
 
 /** What other people get to know about you. */
 export default function Privacy() {
-  const { data, error, reload } = useLoad<Choices>('/users/me/privacy');
+  const { data, error, reload, setData } =
+    useLoad<Choices>('/users/me/privacy');
   if (!data) {
     return error ? (
       <Problem text={error} onRetry={reload} />
@@ -40,7 +41,7 @@ export default function Privacy() {
             title={title}
             text={text}
             on={data[name]}
-            onDone={reload}
+            onDone={setData}
           />
         ))}
       </div>
@@ -62,16 +63,20 @@ function Choice({
   title: string;
   text: string;
   on: boolean;
-  onDone: () => void;
+  onDone: (now: Choices) => void;
 }) {
   const { call } = useChat();
   const { attempt } = useUi();
-  const [chosen, choose] = useLastChoice(on, async (next) => {
-    await attempt(() =>
-      call('/users/me/privacy', { method: 'PATCH', body: { [name]: next } }),
-    );
-    onDone();
-  });
+  const [chosen, choose] = useLastChoice(on, (next) =>
+    attempt(async () =>
+      onDone(
+        await call<Choices>('/users/me/privacy', {
+          method: 'PATCH',
+          body: { [name]: next },
+        }),
+      ),
+    ),
+  );
   return (
     <div className="py-5 first:pt-0">
       <SwitchRow title={title} text={text} on={chosen} onChange={choose} />

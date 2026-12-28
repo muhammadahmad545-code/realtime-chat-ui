@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chatText } from './chatFile';
 import { gameState, landing, mayMove } from './games';
+import { withUser } from './messages';
 import { money, sharesOf, toHundredths } from './money';
 import type { Game, Message, Side, User } from './types';
 
@@ -88,6 +89,20 @@ describe('money', () => {
     expect(money(150000, 'JPY')).toMatch(/1,500$/);
     expect(sharesOf(1000, 3)).toEqual([334, 333, 333]);
   });
+});
+
+it('shows a new name in every part of a message', () => {
+  const dan = person('dan', 'Dan');
+  const message = {
+    sender: 'ann',
+    name: 'Ann',
+    replyTo: { sender: 'ann', name: 'Ann' },
+    bill: { payer: ann, shares: [{ user: ann }, { user: bob }] },
+  } as unknown as Message;
+  const now = withUser(message, { ...ann, name: 'Anna' });
+  expect(JSON.stringify(now)).not.toContain('"Ann"');
+  expect(now.bill!.shares[1]!.user).toBe(bob);
+  expect(withUser(message, dan)).toEqual(message);
 });
 
 it('writes a chat as text', () => {

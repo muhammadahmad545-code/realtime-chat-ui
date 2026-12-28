@@ -99,7 +99,7 @@ export default function EventDialog({
         <div>
           <label className="label" htmlFor={`${id}-place`}>
             Place or link{' '}
-            <span className="text-soft font-normal">(not required)</span>
+            <span className="text-soft font-normal">Optional</span>
           </label>
           <input
             id={`${id}-place`}

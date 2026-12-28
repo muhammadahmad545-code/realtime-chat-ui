@@ -8,7 +8,7 @@ export default function InviteFriend() {
   const link = `${location.origin}/u/${encodeURIComponent(me.username)}`;
   const text = `Write to me on Realtime Chat. It is free and needs no email address: ${link}`;
   return (
-    <div className="max-w-md">
+    <div className="mx-auto max-w-md">
       <ShareLink
         id="friend-link"
         label="Your link"

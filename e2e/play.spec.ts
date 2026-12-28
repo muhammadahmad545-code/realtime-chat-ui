@@ -150,7 +150,9 @@ test('a bill is divided, and paid back', async ({ browser }) => {
   await expect(form.getByRole('alert')).toContainText('total amount');
   await form.getByLabel('Total amount').fill('1,000');
   await form.getByLabel('Currency').selectOption('PKR');
-  await expect(form).toContainText('333.34');
+  // The part of whoever paid has the leftover hundredth.
+  await expect(form).toContainText('333.33 each');
+  await expect(form.getByRole('alert')).toHaveCount(0);
   await press(ann.page, 'Send bill').click();
 
   const hers = messageWith(ann.page, 'Dinner');

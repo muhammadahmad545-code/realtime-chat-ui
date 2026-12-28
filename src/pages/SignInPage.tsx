@@ -8,7 +8,7 @@ import { request } from '../lib/api';
 import { invitedBy } from '../lib/invited';
 import { preparePicture } from '../lib/picture';
 import { pageAfter, useSession, type SignInReply } from '../lib/session';
-import type { Picture } from '../lib/types';
+import { usePicture } from '../lib/usePicture';
 import { useDebounced } from '../lib/useDebounced';
 
 export const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
@@ -21,7 +21,7 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
   const [password, setPassword] = useState('');
   /** Only for accounts with a second step. Null until the server asks for it. */
   const [code, setCode] = useState<string | null>(null);
-  const [picture, setPicture] = useState<Picture | null>(null);
+  const [picture, setPicture] = usePicture();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const invited = invitedBy((location.state as { from?: unknown })?.from);

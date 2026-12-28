@@ -25,7 +25,14 @@ import { useChat } from '../lib/chat';
 import { useChoice } from '../lib/choices';
 import { listNamesOf } from '../lib/chatLists';
 import { shortTime } from '../lib/dates';
-import { isNew, plainText, preview, snippet, titleOf } from '../lib/messages';
+import {
+  isNew,
+  loudCount,
+  plainText,
+  preview,
+  snippet,
+  titleOf,
+} from '../lib/messages';
 import type { MessageInChat, RoomSummary } from '../lib/types';
 import { useDebounced } from '../lib/useDebounced';
 import { useListActions } from '../lib/useListActions';
@@ -46,7 +53,7 @@ import { useStartChat } from './useStartChat';
 import { useStatusViewer } from './useStatusViewer';
 
 export const SEARCH_ID = 'search-chats';
-const KEPT = 'search chats';
+const KEPT = 'chats';
 
 const FILTERS: [
   name: string,
@@ -76,7 +83,7 @@ interface Kept {
 
 export default function RoomList({ current }: { current?: string }) {
   const chat = useChat();
-  const { me, rooms, offList, roomsError, loadRooms, forms, outbox } = chat;
+  const { me, rooms, offList, roomsError, loadRooms, search, outbox } = chat;
   const begun = (room: string) => {
     const text = plainText(chat.drafts.get(room) ?? '').trim();
     return text || chat.withFiles.has(room) ? text : null;
@@ -90,10 +97,10 @@ export default function RoomList({ current }: { current?: string }) {
     text: '',
     filter: 'all',
     reading: '',
-    ...(forms.get(KEPT) as Kept | undefined),
+    ...(search.get(KEPT) as Kept | undefined),
   }));
   const keep = (next: Partial<Kept>) => {
-    forms.set(KEPT, { ...kept, ...next });
+    search.set(KEPT, { ...kept, ...next });
     setKeptNow({ ...kept, ...next });
   };
   const { text } = kept;
@@ -551,7 +558,7 @@ function RoomLink({
   const [previews] = useChoice('previews');
   useChoice('clock');
   // A quiet chat still counts, but does not shout.
-  const loud = (room.notify === 'all' && !room.archived) || mentions > 0;
+  const loud = loudCount(room) > 0;
   return (
     <NavLink
       to={`/chat/${name}`}

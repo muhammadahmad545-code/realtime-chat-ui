@@ -126,7 +126,7 @@ export default function ActivityPage() {
                       Join
                     </button>
                     <button
-                      className="button-quiet"
+                      className="button-quiet whitespace-nowrap"
                       onClick={() => void decline(notice)}
                     >
                       No thanks

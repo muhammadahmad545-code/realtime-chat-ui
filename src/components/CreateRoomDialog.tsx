@@ -3,8 +3,9 @@ import { useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { isBlank } from '../lib/messages';
-import type { Picture, RoomInfo, User } from '../lib/types';
+import type { RoomInfo, User } from '../lib/types';
 import { useSafeClose, useUi } from '../lib/ui';
+import { usePicture } from '../lib/usePicture';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
 import GroupPicture from './GroupPicture';
@@ -31,10 +32,11 @@ export default function CreateRoomDialog({
   const [title, setTitle] = useState(startTitle);
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('');
-  const [picture, setPicture] = useState<Picture | null>(null);
+  const [picture, setPicture] = usePicture();
   const [visibility, setVisibility] = useState(startVisibility);
   const [people, setPeople] = useState<User[]>([]);
   const [error, setError] = useState('');
+  const [nameless, setNameless] = useState(false);
   const [busy, setBusy] = useState(false);
   const close = useSafeClose(
     title !== startTitle ||
@@ -49,7 +51,10 @@ export default function CreateRoomDialog({
     event.preventDefault();
     // The dialog can be opened from inside another form.
     event.stopPropagation();
-    if (isBlank(title)) return setError('Give the group a name.');
+    if (isBlank(title)) {
+      setNameless(true);
+      return document.getElementById(`${id}-title`)?.focus();
+    }
     setBusy(true);
     setError('');
     let group: RoomInfo;
@@ -77,7 +82,6 @@ export default function CreateRoomDialog({
         method: 'PUT',
         body: form,
       }).catch(() => failed.push('its picture'));
-      URL.revokeObjectURL(picture.preview);
     }
     for (const { username, name } of people) {
       await call(`/rooms/${group.name}/invitations`, {
@@ -109,12 +113,26 @@ export default function CreateRoomDialog({
             className="field"
             dir="auto"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setNameless(false);
+            }}
+            aria-invalid={nameless}
+            aria-describedby={nameless ? `${id}-nameless` : undefined}
             placeholder="Weekend cricket"
             maxLength={MAX_TITLE}
             autoComplete="off"
             autoFocus
           />
+          {nameless && (
+            <p
+              id={`${id}-nameless`}
+              role="alert"
+              className="text-danger mt-1 text-sm"
+            >
+              Give the group a name.
+            </p>
+          )}
         </div>
         <GroupPicture
           name={title || 'group'}

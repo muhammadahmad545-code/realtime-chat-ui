@@ -11,7 +11,7 @@ export default function WelcomePage() {
   const { state } = useLocation() as {
     state: { from?: string; back?: boolean } | null;
   };
-  const next = state?.from ?? '/discover';
+  const next = state?.from ?? '/';
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {

@@ -60,8 +60,8 @@ export default function RoomSettings({
           {title}
         </h3>
         <p className="text-soft">
-          {kind} group, {room.memberCount}{' '}
-          {room.memberCount === 1 ? 'member' : 'members'}
+          {kind} group, {room.members.length}{' '}
+          {room.members.length === 1 ? 'member' : 'members'}
         </p>
         {room.description && (
           <p dir="auto" className="mt-2 wrap-anywhere">

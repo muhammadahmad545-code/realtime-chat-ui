@@ -68,7 +68,7 @@ export interface MessageActions {
   /** Asks for a new game. */
   play: (kind: GameKind) => void;
   /** Someone has paid their part of a bill, or not after all. */
-  paid: (message: Message, username: string, paid: boolean) => Promise<unknown>;
+  paid: (message: Message, share: number, paid: boolean) => Promise<unknown>;
   /** Opens a picture that can be looked at once. */
   once: (message: Message) => void;
   /** Calls the other person. */

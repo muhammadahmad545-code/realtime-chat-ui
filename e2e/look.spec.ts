@@ -564,7 +564,7 @@ async function together(page: Page, check: Check) {
     });
     if (who === ann) {
       await bob.api('PUT', `/bills/${bill._id}/paid`, {
-        username: bob.username,
+        share: people.indexOf(bob.username),
         paid: true,
       });
       await send(who, {

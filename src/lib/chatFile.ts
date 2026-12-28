@@ -7,7 +7,7 @@ import { preview } from './messages';
 import { money } from './money';
 import type { HistoryPage, Message } from './types';
 
-const PAGE = 200;
+const PAGE = 100;
 const MOST = 20_000;
 const WAIT_MS = 5000;
 

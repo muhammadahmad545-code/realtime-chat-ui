@@ -91,6 +91,8 @@ export interface ChatContext {
   setPausedUntil: (until: string | null) => void;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
+  /** What you looked for in the list of chats, to go on with it. */
+  search: Map<string, object>;
   /** The conversation that was open last, to come back to. */
   lastChat: string;
   setLastChat: (room: string) => void;
@@ -193,7 +195,7 @@ export function ChatProvider({
   const [activity, setActivity] = useState<ChatContext['activity']>(null);
   const [activityError, setActivityError] = useState('');
   const [kept] = useState(() => keptFor(me.username));
-  const { drafts, attached, forms } = kept;
+  const { drafts, attached, forms, search } = kept;
   const [withFiles, setWithFiles] = useState(() => new Set(attached.keys()));
   const attach = useCallback(
     (room: string, files: Attachment) => {
@@ -460,6 +462,7 @@ export function ChatProvider({
       reload = window.setTimeout(loadRooms, 80);
     };
     socket.on('rooms', loadSoon);
+    socket.on('messages:changed', loadSoon);
     socket.on('messages:gone', ({ room, upTo }: Gone) => {
       loadSoon();
       // You deleted the chat, with what was still waiting in it.
@@ -976,6 +979,7 @@ export function ChatProvider({
       setQuietHours,
       setPausedUntil,
       forms,
+      search,
       lastChat,
       setLastChat,
       call,
@@ -1015,6 +1019,7 @@ export function ChatProvider({
       setQuietHours,
       setPausedUntil,
       forms,
+      search,
       lastChat,
       setLastChat,
       call,

@@ -26,7 +26,7 @@ import {
   keepPlaces,
   titleOf,
 } from './messages';
-import type { FoundRoom, Message, RoomSummary } from './types';
+import type { CallResult, FoundRoom, Message, RoomSummary } from './types';
 
 const message = (id: number, values: Partial<Message> = {}): Message => ({
   _id: String(id).padStart(4, '0'),
@@ -398,7 +398,7 @@ describe('events', () => {
 });
 
 describe('calls', () => {
-  const call = (result: 'answered' | 'declined' | 'missed', video = false) => ({
+  const call = (result: CallResult, video = false) => ({
     video,
     seconds: 0,
     result,
@@ -408,6 +408,7 @@ describe('calls', () => {
     expect(callText(call('missed'), true)).toBe('Voice call, no answer');
     expect(callText(call('missed'), false)).toBe('Missed voice call');
     expect(callText(call('declined', true), true)).toBe('Video call, declined');
+    expect(callText(call('failed'))).toBe('Voice call, could not connect');
     const missed = message(1, { call: call('missed'), content: '' });
     expect(preview(missed, 'ann')).toBe('Voice call, no answer');
     expect(preview(missed, 'bob')).toBe('Missed voice call');

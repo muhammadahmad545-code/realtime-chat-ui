@@ -38,7 +38,12 @@ export default function BillsPage() {
     attempt(async () => {
       await call(`/bills/${message._id}/paid`, {
         method: 'PUT',
-        body: { username: me.username, paid: true },
+        body: {
+          share: message.bill!.shares.findIndex(
+            ({ user }) => user.username === me.username,
+          ),
+          paid: true,
+        },
       });
       reload();
     }, 'Marked as paid');
@@ -59,7 +64,8 @@ export default function BillsPage() {
               key={message._id}
               className="relative flex flex-wrap items-center gap-x-4 gap-y-2"
             >
-              <div className="min-w-0 flex-1">
+              {/* On a phone the amount goes below. */}
+              <div className="min-w-0 flex-1 basis-52">
                 <Link
                   dir="auto"
                   className="block font-semibold wrap-anywhere after:absolute after:inset-0"

@@ -1,10 +1,10 @@
 import { ImagePlus, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useChat } from '../lib/chat';
 import { isBlank } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import { COLOURS, type Colour } from '../lib/theme';
-import type { Picture } from '../lib/types';
+import { usePicture } from '../lib/usePicture';
 import { useSafeClose, useUi } from '../lib/ui';
 import Dialog from './Dialog';
 
@@ -16,17 +16,11 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
   const { attempt } = useUi();
   const [text, setText] = useState('');
   const [colour, setColour] = useState<Colour>('petrol');
-  const [picture, setPicture] = useState<Picture | null>(null);
+  const [picture, setPicture] = usePicture();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const close = useSafeClose(!!text || !!picture, onClose);
-  useEffect(
-    () => () => {
-      if (picture) URL.revokeObjectURL(picture.preview);
-    },
-    [picture],
-  );
 
   const choose = async (chosen: File) => {
     setError('');
@@ -110,7 +104,7 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
                 <label
                   key={value}
                   data-tip={COLOURS[value]}
-                  className="has-checked:border-brand has-focus-visible:ring-brand grid size-10 cursor-pointer place-items-center rounded-full border-2 border-transparent has-focus-visible:ring-2"
+                  className="has-checked:border-brand has-focus-visible:ring-brand relative grid size-10 cursor-pointer place-items-center rounded-full border-2 border-transparent has-focus-visible:ring-2"
                 >
                   <input
                     type="radio"
@@ -156,7 +150,7 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <p className="text-soft mt-4 text-sm">
-          People you have a private chat with can see it for 24 hours.
+          People you wrote to in a private chat can see it for 24 hours.
         </p>
         <button className="button mt-4 w-full" disabled={busy}>
           {busy ? 'Sharing…' : 'Share'}

@@ -11,6 +11,7 @@ import {
   applyUpdate,
   catchUp,
   mergeMessages,
+  withUser,
   withoutGone,
   type Gone,
 } from './messages';
@@ -138,6 +139,10 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
         setHasNewer(false);
         setAttempt((n) => n + 1);
       },
+      // Someone deleted their account: their name was in many messages.
+      'messages:changed': ({ room }: { room: string }) => {
+        if (room === name) setAttempt((n) => n + 1);
+      },
       member: ({ room, member }: { room: string; member: Member }) => {
         if (room !== name) return;
         setRoom(
@@ -213,16 +218,11 @@ export function useRoom(name: string, atNewest: RefObject<boolean>) {
         );
       },
       profile: (user: User) => {
-        const { username, avatar } = user;
-        changeMember(username, (m) => ({ ...m, user }));
+        changeMember(user.username, (m) => ({ ...m, user }));
         setRoom((old) => old && withPerson(old, user));
-        setMessages((list) =>
-          list.some((m) => m.sender === username)
-            ? list.map((m) =>
-                m.sender === username ? { ...m, avatar, name: user.name } : m,
-              )
-            : list,
-        );
+        const put = (list: Message[]) => list.map((m) => withUser(m, user));
+        recent.current = put(recent.current);
+        setMessages(put);
       },
     };
     for (const [event, handler] of Object.entries(handlers)) {

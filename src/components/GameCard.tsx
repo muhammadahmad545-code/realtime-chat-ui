@@ -163,8 +163,7 @@ export default function GameCard({
               Play again
             </button>
           )
-        : playing &&
-          !disabled && (
+        : playing && (
             <button className="card-button mt-2.5" onClick={onGiveUp}>
               {players[1] ? 'Give up' : 'Cancel game'}
             </button>

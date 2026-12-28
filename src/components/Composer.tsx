@@ -372,6 +372,9 @@ export default function Composer({
         ? old.flatMap((picture) => (picture === place ? ready : picture))
         : [...old, ...ready];
       const most = MAX_FILES - (kept?.documents?.length ?? 0);
+      // Documents that came with them took their place.
+      if (next.length > most) setError(TOO_MANY);
+      for (const { preview } of next.slice(most)) URL.revokeObjectURL(preview);
       attach({ ...kept, pictures: next.slice(0, most) });
       if (place) URL.revokeObjectURL(place.preview);
       input.current?.focus();

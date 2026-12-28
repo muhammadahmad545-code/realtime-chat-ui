@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { GONE } from '../lib/messages';
 import { money } from '../lib/money';
 import type { Bill, Message } from '../lib/types';
 import { useLastChoice } from '../lib/useLastChoice';
@@ -13,9 +14,13 @@ export default function BillCard({
   message: Message;
   bill: Bill;
   me: string;
-  onPaid: (username: string, paid: boolean) => Promise<unknown>;
+  /** Which of the shares. */
+  onPaid: (share: number, paid: boolean) => Promise<unknown>;
 }) {
   const { amount, currency, payer, shares } = bill;
+  const total = money(amount, currency);
+  /** They deleted their account, so there is nobody to give money back to. */
+  const nobody = payer?.username === GONE;
   const nameOf = (user: { username: string; name: string }) =>
     user.username === me ? 'You' : user.name;
   const open = shares.filter((share) => !share.paid);
@@ -23,13 +28,17 @@ export default function BillCard({
     open.reduce((sum, share) => sum + share.amount, 0),
     currency,
   );
-  const own = open.find((share) => share.user.username === me);
+  const own = nobody
+    ? undefined
+    : open.find((share) => share.user.username === me);
   /** They get the money, or made a bill that nobody has paid. */
   const mayTickAll = (payer?.username ?? message.sender) === me;
   return (
     <div className="w-80 max-w-full px-3.5 pb-3">
-      <p className="font-display text-3xl leading-tight font-bold tabular-nums wrap-anywhere">
-        {money(amount, currency)}
+      <p
+        className={`font-display leading-tight font-bold tabular-nums wrap-anywhere ${total.length > 12 ? 'text-xl' : 'text-3xl'}`}
+      >
+        {total}
       </p>
       <p className="mb-2 text-sm wrap-anywhere">
         {payer ? `${nameOf(payer)} paid the bill` : 'Nobody has paid yet'}
@@ -54,8 +63,8 @@ export default function BillCard({
               key={n}
               {...about}
               paid={share.paid}
-              disabled={!mayTickAll && username !== me}
-              onPaid={(paid) => onPaid(username, paid)}
+              disabled={nobody || (!mayTickAll && username !== me)}
+              onPaid={(paid) => onPaid(n, paid)}
             />
           );
         })}
@@ -63,13 +72,15 @@ export default function BillCard({
       <p className="mt-2 text-sm font-semibold wrap-anywhere">
         {!open.length
           ? 'Everyone has paid'
-          : payer?.username === me
-            ? `You will get ${left} back`
-            : own
-              ? `You have to ${payer ? `give ${payer.name}` : 'pay'} ${money(own.amount, currency)}`
-              : payer
-                ? `${payer.name} will get ${left} back`
-                : `${left} is not paid yet`}
+          : nobody
+            ? 'Whoever paid the bill has deleted their account'
+            : payer?.username === me
+              ? `You will get ${left} back`
+              : own
+                ? `You have to ${payer ? `give ${payer.name}` : 'pay'} ${money(own.amount, currency)}`
+                : payer
+                  ? `${payer.name} will get ${left} back`
+                  : `${left} is not paid yet`}
       </p>
       {(own || (mayTickAll && open.length > 0)) && (
         <p className="text-sm wrap-anywhere">

@@ -1,6 +1,6 @@
 import type { Socket } from 'socket.io-client';
 import { countCameras, openMedia } from './media';
-import type { User } from './types';
+import type { CallResult, User } from './types';
 
 /** What someone sends at the moment. */
 export interface Sending {
@@ -491,6 +491,9 @@ export class CallEngine {
     if (state === 'connected') {
       clearTimeout(talk.retry);
       clearTimeout(talk.deadline);
+      if (!this.view.since) {
+        this.socket.emit('call:connected', { id: this.view.id });
+      }
       this.change({
         phase: 'talking',
         since: this.view.since ?? Date.now(),
@@ -562,7 +565,7 @@ export class CallEngine {
     result,
   }: {
     id: string;
-    result: 'answered' | 'declined' | 'missed';
+    result: CallResult;
   }) => {
     this.forgetRing(id);
     if (!this.talk || !this.view || this.view.id !== id) return;

@@ -133,8 +133,7 @@ test('works with blocked storage and in an older browser', async ({ page }) => {
   });
   const name = unique('old');
   await signUp(page, name);
-  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible();
-  await page.getByRole('button', { name: 'New group' }).click();
+  await page.getByRole('button', { name: 'New group' }).first().click();
   await page.getByRole('dialog').getByLabel('Name').fill(unique('room'));
   await page
     .getByRole('dialog')

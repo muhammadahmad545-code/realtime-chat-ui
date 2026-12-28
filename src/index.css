@@ -764,9 +764,9 @@
       var(--deep);
   }
   .sheet {
-    @apply relative min-h-0 min-w-0 flex-1;
+    @apply bg-ground relative min-h-0 min-w-0 flex-1;
     @media (min-width: 48rem) {
-      @apply bg-ground my-2 mr-2 overflow-hidden rounded-[1.35rem];
+      @apply my-2 mr-2 overflow-hidden rounded-[1.35rem];
       box-shadow:
         0 0 0 1px rgb(255 255 255 / 0.06),
         0 12px 40px -8px rgb(0 0 0 / 0.45);

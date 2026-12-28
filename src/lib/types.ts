@@ -60,12 +60,14 @@ export interface Location {
   lat: number;
   lng: number;
 }
+/** "failed": it was answered, but the two browsers did not reach each other. */
+export type CallResult = 'answered' | 'declined' | 'missed' | 'failed';
 /** Written down when a call is over. Its sender is who called. */
 export interface CallRecord {
   video: boolean;
   /** How long they talked. */
   seconds: number;
-  result: 'answered' | 'declined' | 'missed';
+  result: CallResult;
 }
 /** The beginning of the status that a message answers. */
 export interface AboutStatus {

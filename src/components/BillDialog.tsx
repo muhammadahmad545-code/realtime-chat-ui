@@ -53,11 +53,18 @@ export default function BillDialog({
   );
   const chosen = listed.filter(({ username }) => shared.has(username));
   const amount = toHundredths(text);
-  const [each] = amount && chosen.length ? sharesOf(amount, chosen.length) : [];
   const payer = people.find(({ username }) => username === paidBy);
   const others = chosen.filter(({ username }) => username !== paidBy);
-  const part = each && (
-    <strong className="text-ink">{money(each, currency)}</strong>
+  // Whoever paid gives nobody anything, so their part does not count.
+  const parts = (amount ? sharesOf(amount, chosen.length) : []).filter(
+    (_, n) => chosen[n]!.username !== paidBy,
+  );
+  const least = parts.at(-1);
+  const part = !!least && (
+    <>
+      {parts[0] !== least && 'about '}
+      <strong className="text-ink">{money(least, currency)}</strong>
+    </>
   );
 
   const submit = (event: FormEvent) => {
@@ -84,7 +91,12 @@ export default function BillDialog({
 
   return (
     <Dialog title="Split a bill" onClose={() => void close()}>
-      <form onSubmit={submit} noValidate className="space-y-5">
+      <form
+        onSubmit={submit}
+        onChange={() => setError('')}
+        noValidate
+        className="space-y-5"
+      >
         <div>
           <label className="label" htmlFor={`${id}-what`}>
             What is the bill for?

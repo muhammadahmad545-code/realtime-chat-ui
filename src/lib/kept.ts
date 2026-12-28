@@ -9,6 +9,8 @@ export interface Kept {
   attached: Map<string, Attachment>;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
+  /** What you looked for in the list of chats, to go on with it. */
+  search: Map<string, object>;
   outbox: OutgoingMessage[];
 }
 
@@ -25,6 +27,7 @@ export function keptFor(username: string): Kept {
       drafts: new Map(),
       attached: new Map(),
       forms: new Map(),
+      search: new Map(),
       outbox: [],
     };
   }
@@ -44,4 +47,5 @@ export const hasUnsaved = () =>
   !!kept &&
   (kept.attached.size > 0 ||
     kept.outbox.some((item) => !item.sent) ||
-    [...kept.drafts.values()].some((text) => text.trim()));
+    [...kept.drafts.values()].some((text) => text.trim()) ||
+    [...kept.forms.values()].some((typed) => Object.keys(typed).length));

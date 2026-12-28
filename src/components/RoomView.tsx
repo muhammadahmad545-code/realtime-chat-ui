@@ -41,6 +41,7 @@ import {
   KEEP_TIMES,
   listNames,
   mayWrite,
+  newestOf,
   plainText,
   preview,
   runsOver,
@@ -51,6 +52,7 @@ import {
   toQuote,
   type Gone,
 } from '../lib/messages';
+import { lookedAt, rememberLooked } from '../lib/looked';
 import type {
   Answer,
   GameKind,
@@ -145,8 +147,8 @@ export default function RoomView({ name }: { name: string }) {
   const [atBottom, setAtBottom] = useState(true);
   /** The newest message when you scrolled away from the bottom. */
   const [leftAt, setLeftAt] = useState('');
-  const [replyTo, setReplyTo] = useState<Message | null>(null);
-  const [editing, setEditing] = useState<Message | null>(null);
+  const [chosenReply, setReplyTo] = useState<Message | null>(null);
+  const [chosenEdit, setEditing] = useState<Message | null>(null);
   const [reporting, setReporting] = useState<Message | null>(null);
   const [deleting, setDeleting] = useState<Message | null>(null);
   const [forwarding, setForwarding] = useState<Message | null>(null);
@@ -161,7 +163,7 @@ export default function RoomView({ name }: { name: string }) {
   const [sticker, setSticker] = useState<Message | null>(null);
   /** A picture that can be looked at once. */
   const [opening, setOpening] = useState<Message | null>(null);
-  const [looked, setLooked] = useState<ReadonlySet<string>>(new Set());
+  const [looked, setLooked] = useState(lookedAt);
   /** Where the button of the three dots is, when its menu is open. */
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [dialog, setDialog] = useState<ChatDialog | null>(null);
@@ -184,6 +186,9 @@ export default function RoomView({ name }: { name: string }) {
   const content = useRef<HTMLDivElement>(null);
 
   const stopViewing = useCallback(() => setViewing(''), []);
+  // As they are now. You cannot answer or change what was deleted in the meantime.
+  const replyTo = newestOf(messages, chosenReply);
+  const editing = newestOf(messages, chosenEdit);
   const quote = useMemo(() => replyTo && toQuote(replyTo), [replyTo]);
   const role = room?.role ?? 'member';
   const muted = !!room?.mutedUntil;
@@ -196,7 +201,10 @@ export default function RoomView({ name }: { name: string }) {
     [messages],
   );
   const isNewSince = (message: Message, id: string) =>
-    message._id > id && message.sender !== me.username && isNews(message);
+    message._id > id &&
+    message.sender !== me.username &&
+    !message.deleted &&
+    isNews(message);
   const waiting = outbox.filter(
     (item) => item.room === name && !saved.has(item.clientId),
   );
@@ -235,7 +243,7 @@ export default function RoomView({ name }: { name: string }) {
     return () => clearTimeout(timer);
   }, [party]);
 
-  // You cannot answer or change what has disappeared.
+  // The same for what has disappeared.
   useEffect(() => {
     const drop = (gone: Gone) => {
       const keep = (old: Message | null) =>
@@ -363,6 +371,18 @@ export default function RoomView({ name }: { name: string }) {
     setAtBottom(true);
   };
 
+  // Sent when the connection came back, while you were reading old messages.
+  const { onSaved } = chat;
+  useEffect(
+    () =>
+      onSaved((message) => {
+        if (message.room === name && hasNewer && !goingDown.current) {
+          toast('Your message was sent. It is at the end of the chat.');
+        }
+      }),
+    [onSaved, name, hasNewer, toast],
+  );
+
   /** Shows the first message of a day, or of the next day that has one. */
   const goToDay = (day: Date, begin: boolean) =>
     attempt(async () => {
@@ -390,7 +410,10 @@ export default function RoomView({ name }: { name: string }) {
     // Another jump, or the way back to the newest, has taken over.
     if (result === 'shown' || result === 'late') return;
     setTarget('');
-    toast(result === 'gone' ? 'This message was deleted' : NOT_LOADED, true);
+    toast(
+      result === 'gone' ? 'This message is not here any more' : NOT_LOADED,
+      true,
+    );
   };
 
   /** The server answers with the new version of the message. */
@@ -463,8 +486,8 @@ export default function RoomView({ name }: { name: string }) {
       chat.send({ room: name, content: '', game });
       void goToNewest();
     },
-    paid: ({ _id }: Message, username: string, paid: boolean) =>
-      change(`/bills/${_id}/paid`, 'PUT', { username, paid }),
+    paid: ({ _id }: Message, share: number, paid: boolean) =>
+      change(`/bills/${_id}/paid`, 'PUT', { share, paid }),
     once: setOpening,
     call: (video: boolean) => startCall(video),
     answers: ({ _id }: Message) => setPeople({ id: _id, of: 'answers' }),
@@ -711,7 +734,7 @@ export default function RoomView({ name }: { name: string }) {
             ))}
           <button
             // With large text on a small phone the name needs the room. The menu has all of it.
-            className={`icon-button ${direct ? '@max-[28rem]:hidden' : '@max-[18.9rem]:hidden'}`}
+            className="icon-button @max-[28rem]:hidden"
             onClick={() => toggle('search')}
             aria-pressed={panel === 'search'}
             aria-label="Search messages"
@@ -1092,7 +1115,11 @@ export default function RoomView({ name }: { name: string }) {
       {opening && (
         <OnceViewer
           message={opening}
-          onLook={() => setLooked((old) => new Set(old).add(opening._id))}
+          onLook={() => {
+            const all = new Set(looked).add(opening._id);
+            rememberLooked(all);
+            setLooked(all);
+          }}
           onClose={() => setOpening(null)}
         />
       )}

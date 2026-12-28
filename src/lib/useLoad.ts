@@ -63,6 +63,11 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
   }, [path, round, connection, call]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  /** Puts in what the server answered to a change. */
+  const setData = useCallback(
+    (data: T) => setState((old) => ({ ...old, data })),
+    [],
+  );
   useEffect(() => {
     const names = events ? events.split(' ') : [];
     const heard = (event: unknown) => {
@@ -83,5 +88,6 @@ export function useLoad<T>(path: string | null, options: Options<T> = {}) {
     status: state.status,
     current: state.path === path,
     reload,
+    setData,
   };
 }
