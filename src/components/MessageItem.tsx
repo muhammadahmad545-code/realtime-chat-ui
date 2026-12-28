@@ -14,7 +14,7 @@ import {
   Sticker as StickerIcon,
   Timer,
 } from 'lucide-react';
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { imageUrl } from '../lib/api';
 import { clockTime, inSentence } from '../lib/dates';
 import { EVERYONE, listNames, onlyEmoji, plainText } from '../lib/messages';
@@ -114,11 +114,15 @@ export default memo(function MessageItem(props: Props) {
   const from = mine ? 'you' : message.name;
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const canReply = !muted && !silent && !message.deleted;
-  const hold = useLongPress(
-    (_: Message, at) => setMenu(message.deleted ? null : at),
-    false,
-  )(message);
-  const swipe = useSwipe(() => actions.reply(message), canReply);
+  const row = useRef<HTMLLIElement>(null);
+  const { events: swipe, cancel } = useSwipe(
+    () => actions.reply(message),
+    canReply,
+  );
+  const hold = useLongPress((_: Message, at) => {
+    cancel(row.current);
+    if (!message.deleted) setMenu(at);
+  }, false)(message);
   /** A few emoji and nothing else are shown big, without a bubble. */
   const big =
     !image && !file && !poll && !event && !replyTo && !message.forwarded
@@ -127,6 +131,7 @@ export default memo(function MessageItem(props: Props) {
 
   return (
     <li
+      ref={row}
       id={`message-${message._id}`}
       {...hold}
       onTouchStart={(event) => {

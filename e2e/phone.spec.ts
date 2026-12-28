@@ -231,12 +231,62 @@ test('a message is pulled to answer it, and held for its menu', async ({
   const after = (await messagesIn(page).getByText('Pull me').boundingBox())!;
   expect(after.x).toBe(at.x);
   await answering.tap();
+  await expect(answering).toHaveCount(0);
+  // The message moves down again.
+  await expect
+    .poll(
+      async () =>
+        (await messagesIn(page).getByText('Pull me').boundingBox())!.y,
+    )
+    .toBe(at.y);
+  await page.evaluate(() => {
+    for (const type of ['touchstart', 'touchcancel', 'contextmenu', 'close']) {
+      const note = ({ target }: Event) =>
+        document.body.setAttribute(
+          'data-seen',
+          `${document.body.getAttribute('data-seen') ?? ''} ${type}:${(target as Element).tagName}`,
+        );
+      document.addEventListener(type, note, true);
+    }
+  });
 
   await touch('touchStart');
   const menu = page.getByRole('dialog', { name: 'Message actions' });
-  await expect(menu).toBeVisible();
+  await page.waitForTimeout(1000);
+  const seen = await page.locator('body').getAttribute('data-seen');
+  await expect(menu, `Seen: ${seen}`).toBeVisible();
   await touch('touchEnd');
   await expect(menu).toBeVisible();
   await menu.getByRole('button', { name: 'Reply' }).tap();
   await expect(answering).toBeVisible();
+});
+
+test('a pull that takes long opens the menu or answers, never both', async ({
+  page,
+  context,
+}) => {
+  const ann = await account('ann');
+  const room = await makeRoom(ann);
+  await ann.api('POST', '/chat/send', { room, content: 'Pull me' });
+  await openAs(page, ann);
+  await roomLink(page, room).tap();
+  const text = messagesIn(page).getByText('Pull me');
+  await expect(text).toBeVisible();
+  const at = (await text.boundingBox())!;
+  const finger = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', far = 0) =>
+    finger.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd' ? [] : [{ x: at.x + 10 - far, y: at.y + 10 }],
+    });
+  const menu = page.getByRole('dialog', { name: 'Message actions' });
+  await touch('touchStart', 200);
+  await expect(menu).toBeVisible();
+  for (const far of [150, 100, 50, 0]) await touch('touchMove', far);
+  await touch('touchEnd');
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Do not reply' })).toHaveCount(
+    0,
+  );
 });

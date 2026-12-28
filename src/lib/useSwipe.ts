@@ -21,7 +21,13 @@ export function useSwipe(act: () => void, on: boolean) {
     return far;
   };
 
-  return {
+  /** Once a menu has opened, pulling does nothing more. */
+  const cancel = (row: HTMLElement | null) => {
+    from.current = null;
+    if (row && pulled.current) move(row, 0);
+  };
+
+  const events = {
     onTouchStart: (event: TouchEvent<HTMLElement>) => {
       const finger = event.touches[0];
       const { target } = event;
@@ -54,4 +60,5 @@ export function useSwipe(act: () => void, on: boolean) {
     },
     onTouchCancel: (event: TouchEvent<HTMLElement>) => void stop(event),
   };
+  return { events, cancel };
 }
