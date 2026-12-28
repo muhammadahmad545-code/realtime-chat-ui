@@ -217,7 +217,11 @@ test('a message is pulled to answer it, and held for its menu', async ({
     await touch('touchStart');
     for (let step = 1; step <= 8; step++) {
       await touch('touchMove', x + (far * step) / 8);
+      await page.waitForTimeout(16);
     }
+    // After a flick, a browser takes the next tap only as stopping the movement.
+    await page.waitForTimeout(150);
+    await touch('touchMove', x + far);
     await touch('touchEnd');
   };
   const answering = page.getByRole('button', { name: 'Do not reply' });
@@ -230,27 +234,7 @@ test('a message is pulled to answer it, and held for its menu', async ({
   await noSidewaysScroll(page);
   const after = (await messagesIn(page).getByText('Pull me').boundingBox())!;
   expect(after.x).toBe(at.x);
-  await page.evaluate(() => {
-    const types =
-      'touchstart touchend touchcancel pointerdown pointerup pointercancel mousedown click contextmenu close';
-    for (const type of types.split(' ')) {
-      const note = ({ target }: Event) =>
-        document.body.setAttribute(
-          'data-seen',
-          `${document.body.getAttribute('data-seen') ?? ''} ${Math.round(performance.now())}:${type}:${(target as Element).tagName}`,
-        );
-      document.addEventListener(type, note, true);
-    }
-  });
   await answering.tap();
-  await page.waitForTimeout(500);
-  const left = await answering.count();
-  if (left) await answering.tap();
-  await page.waitForTimeout(500);
-  expect(
-    left,
-    `After a second tap ${await answering.count()}: ${await page.locator('body').getAttribute('data-seen')}`,
-  ).toBe(0);
   await expect(answering).toHaveCount(0);
   // The message moves down again.
   await expect
@@ -261,9 +245,7 @@ test('a message is pulled to answer it, and held for its menu', async ({
     .toBe(at.y);
   await touch('touchStart');
   const menu = page.getByRole('dialog', { name: 'Message actions' });
-  await page.waitForTimeout(1000);
-  const seen = await page.locator('body').getAttribute('data-seen');
-  await expect(menu, `Seen: ${seen}`).toBeVisible();
+  await expect(menu).toBeVisible();
   await touch('touchEnd');
   await expect(menu).toBeVisible();
   await menu.getByRole('button', { name: 'Reply' }).tap();
