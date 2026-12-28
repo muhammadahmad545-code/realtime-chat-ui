@@ -7,6 +7,7 @@ import {
   enter,
   makeRoom,
   messagesIn,
+  messageWith,
   openAs,
   openPanel,
   person,
@@ -267,9 +268,7 @@ test('messages disappear, in a room and between two people', async ({
   const line = 'New messages disappear after 7 days';
   await expect(ann.page.getByText(line)).toBeVisible();
   await say(ann.page, 'Only for a week');
-  const message = messagesIn(bob.page)
-    .getByRole('listitem')
-    .filter({ hasText: 'Only for a week' });
+  const message = messageWith(bob.page, 'Only for a week');
   await expect(message).toContainText('Disappears ');
   await (
     await actionsFor(bob.page, 'Only for a week')
@@ -277,9 +276,7 @@ test('messages disappear, in a room and between two people', async ({
     .getByRole('button', { name: 'Reply' })
     .click();
   await say(bob.page, 'An answer');
-  const quote = messagesIn(bob.page)
-    .getByRole('listitem')
-    .filter({ hasText: 'An answer' });
+  const quote = messageWith(bob.page, 'An answer');
   await expect(quote).toContainText('Only for a week');
   await expect(quote).toContainText('Seen');
 

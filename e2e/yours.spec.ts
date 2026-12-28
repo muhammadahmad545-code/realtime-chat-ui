@@ -233,13 +233,15 @@ test('an event opens Google Calendar, filled in, and its place a map', async ({
   await dialog.getByRole('button', { name: 'Send event' }).click();
 
   const card = messagesIn(bob.page);
-  await expect(card.getByText(/^Tomorrow, 7:00.* until 9:00/)).toBeVisible();
+  await expect(card.getByRole('time').first()).toHaveText(
+    /^Tomorrow7:00.* to 9:00/,
+  );
   // Nothing really goes to Google in a test.
   await bob.context.route(/google\.com/, (route) =>
     route.fulfill({ body: 'Google' }),
   );
   const opened = bob.page.waitForEvent('popup');
-  await card.getByRole('link', { name: 'Add to Google Calendar' }).click();
+  await card.getByRole('link', { name: 'Google', exact: true }).click();
   const calendar = new URL((await opened).url());
   expect(calendar.host).toBe('calendar.google.com');
   expect(calendar.searchParams.get('text')).toBe('Dinner & cake');
@@ -257,7 +259,9 @@ test('an event opens Google Calendar, filled in, and its place a map', async ({
   expect(new Date(start!).getHours()).toBe(19);
 
   const looked = bob.page.waitForEvent('popup');
-  await card.getByRole('link', { name: '12 Mall Road, Lahore' }).click();
+  await card
+    .getByRole('link', { name: /^Open map: 12 Mall Road, Lahore/ })
+    .click();
   const map = new URL((await looked).url());
   expect(map.pathname).toBe('/maps/search/');
   expect(map.searchParams.get('query')).toBe('12 Mall Road, Lahore');

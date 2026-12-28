@@ -11,7 +11,9 @@
 :root {
   color-scheme: light;
   --ground: #ffffff;
-  --side: #f2f6f5;
+  /* Behind the messages and the cards, so that both stand out. */
+  --canvas: #eff4f3;
+  --side: #f8fbfa;
   --raised: #ffffff;
   --line: #dbe5e3;
   --field: #e9f0ef;
@@ -23,7 +25,7 @@
   --tint: #d0ebe8;
   --deep: #062a2e;
   --on-deep: #e9f5f3;
-  --theirs: #eaf1f0;
+  --theirs: #ffffff;
   --mine: #0b5a60;
   --on-mine: #ffffff;
   --accent: #ffb921;
@@ -32,14 +34,16 @@
   --on-danger: #ffffff;
   --online: #1c8549;
   --shadow: 6 42 46;
+  --depth: 1;
 }
 .dark {
   color-scheme: dark;
-  --ground: #0b1719;
-  --side: #0f1f22;
-  --raised: #17292c;
-  --line: #233a3c;
-  --field: #1a2f32;
+  --ground: #0f1d20;
+  --canvas: #0a1517;
+  --side: #0e1c1f;
+  --raised: #15272a;
+  --line: #223739;
+  --field: #1d3235;
   --ink: #e7f1f0;
   --soft: #9db4b5;
   --brand: #7fd0cd;
@@ -47,12 +51,13 @@
   --on-brand: #04262a;
   --tint: #17454a;
   --deep: #051315;
-  --theirs: #1b3033;
+  --theirs: #1a2e31;
   --mine: #11626a;
   --danger: #ffa198;
   --on-danger: #3b0905;
   --online: #55cd86;
   --shadow: 0 0 0;
+  --depth: 2.4;
 }
 
 /* Other colours someone can choose. Also set on the samples in the settings. */
@@ -143,6 +148,17 @@
   --deep: #1a0d06;
 }
 
+/* Everything is measured in rem, so one size changes all of it. */
+[data-size='small'] {
+  font-size: 93.75%;
+}
+[data-size='large'] {
+  font-size: 112.5%;
+}
+[data-size='larger'] {
+  font-size: 125%;
+}
+
 /* The background of the messages. Faint, so that names and times stay easy to read. */
 :root {
   --pattern: color-mix(in srgb, var(--soft) 20%, transparent);
@@ -181,6 +197,7 @@
   --font-display:
     'Bricolage Grotesque Variable', 'Figtree Variable', sans-serif;
   --color-ground: var(--ground);
+  --color-canvas: var(--canvas);
   --color-side: var(--side);
   --color-raised: var(--raised);
   --color-line: var(--line);
@@ -201,7 +218,12 @@
   --color-danger: var(--danger);
   --color-on-danger: var(--on-danger);
   --color-online: var(--online);
-  --shadow-float: 0 12px 32px -8px rgb(var(--shadow) / 0.35);
+  --shadow-card:
+    0 1px 2px rgb(var(--shadow) / calc(0.06 * var(--depth))),
+    0 2px 8px -2px rgb(var(--shadow) / calc(0.06 * var(--depth)));
+  --shadow-float:
+    0 2px 6px -1px rgb(var(--shadow) / calc(0.1 * var(--depth))),
+    0 18px 40px -12px rgb(var(--shadow) / calc(0.28 * var(--depth)));
 }
 
 @layer base {
@@ -214,11 +236,19 @@
     @apply bg-ground text-ink font-sans text-base antialiased;
     overscroll-behavior: none;
   }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--soft) 45%, transparent)
+      transparent;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
   h1,
   h2,
   h3 {
     @apply font-display text-balance;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -232,23 +262,84 @@
     color: inherit;
   }
   dialog::backdrop {
-    background: rgb(3 18 20 / 0.55);
+    background: rgb(3 18 20 / 0.5);
+    /* Too much work for the smallest phones. */
+    @media (min-width: 48rem) {
+      backdrop-filter: blur(3px);
+    }
+    animation: appear 0.2s ease-out;
   }
 }
 
 @layer components {
-  .field {
-    @apply bg-field text-ink placeholder:text-soft min-h-11 w-full rounded-xl border border-transparent px-3.5 py-2.5 text-base outline-none;
-    &:focus-visible {
-      border-color: var(--brand);
-      box-shadow: 0 0 0 1px var(--brand);
+  /* What belongs together, on the canvas. */
+  .card,
+  .card-list {
+    @apply bg-raised border-line shadow-card rounded-2xl border;
+  }
+  .card-list {
+    @apply divide-line divide-y overflow-hidden empty:hidden;
+    & > li {
+      @apply px-4 py-3.5 transition-colors;
     }
+    /* A row with one link in it is that link. */
+    & > li:has(a[class*='after:inset-0']):hover {
+      @apply bg-field/60;
+    }
+  }
+  .float {
+    @apply bg-raised border-line shadow-float rounded-xl border;
+  }
+  .skeleton {
+    background: linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in srgb, var(--raised) 70%, transparent) 50%,
+        transparent 70%
+      )
+      var(--field);
+    background-size: 220% 100%;
+    animation: shine 1.4s linear infinite;
+  }
+  .key {
+    @apply border-line bg-raised text-soft rounded-md border px-1.5 py-0.5 font-sans text-xs font-semibold;
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .field {
+    @apply bg-field text-ink placeholder:text-soft placeholder:text-ellipsis min-h-11 border-line w-full rounded-xl border px-3.5 py-2.5 text-base transition-[border-color,box-shadow,background-color] outline-none;
+    &:hover:not(:focus-visible, :disabled) {
+      border-color: color-mix(in srgb, var(--soft) 35%, transparent);
+    }
+    &:focus-visible {
+      @apply bg-raised;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
+    }
+  }
+  /* Our own arrow, so it looks the same in every browser. */
+  select.field {
+    @apply cursor-pointer appearance-none pr-10;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--soft) 50%),
+      linear-gradient(135deg, var(--soft) 50%, transparent 50%);
+    background-position:
+      right 1.2rem center,
+      right 0.85rem center;
+    background-size: 0.38rem 0.38rem;
+    background-repeat: no-repeat;
   }
   .label {
     @apply mb-1.5 block font-semibold;
   }
   .button {
     @apply bg-brand text-on-brand hover:bg-brand-strong inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition active:scale-[0.98] disabled:opacity-60;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      0 1px 2px rgb(var(--shadow) / 0.25),
+      0 4px 12px -4px color-mix(in srgb, var(--brand) 45%, transparent);
+    &:disabled {
+      box-shadow: none;
+    }
   }
   .button-danger {
     @apply bg-danger text-on-danger hover:bg-danger hover:brightness-110;
@@ -286,7 +377,17 @@
   }
   /* After a hidden checkbox with the class `peer`. */
   .switch {
-    @apply bg-soft peer-checked:bg-brand peer-focus-visible:outline-brand after:bg-ground relative h-7 w-12 shrink-0 rounded-full outline-offset-2 transition-colors peer-focus-visible:outline-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:transition-transform peer-checked:after:translate-x-5;
+    @apply peer-checked:bg-brand peer-focus-visible:outline-brand after:bg-raised relative h-7 w-12 shrink-0 rounded-full outline-offset-2 transition-colors peer-focus-visible:outline-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:transition-transform peer-checked:after:translate-x-5;
+    background: color-mix(in srgb, var(--soft) 72%, var(--raised));
+    &::after {
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    }
+  }
+  .chip {
+    @apply bg-field hover:bg-tint min-h-9 rounded-full px-3 text-[0.82rem] font-semibold transition-colors;
+  }
+  .chip-on {
+    @apply bg-brand text-on-brand hover:bg-brand-strong;
   }
   .link {
     @apply text-brand font-semibold underline underline-offset-3;
@@ -326,24 +427,110 @@
     }
   }
   .toast {
-    @apply shadow-float fixed inset-x-0 top-auto bottom-24 mx-auto my-0 w-fit max-w-[calc(100vw-2rem)] rounded-xl border-0 px-4 py-3 font-medium;
-    animation: rise 0.2s ease-out;
+    @apply shadow-float fixed inset-x-0 top-auto bottom-24 mx-auto my-0 flex w-fit max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2.5 rounded-xl border-0 px-4 py-3 font-medium;
+    animation: rise 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  }
+  .tooltip {
+    @apply bg-ink text-ground shadow-float pointer-events-none fixed inset-auto m-0 w-max max-w-64 rounded-lg border-0 px-2.5 py-1.5 text-center text-[0.82rem] leading-snug font-medium wrap-anywhere;
+    animation: appear 0.12s ease-out;
+    &[hidden] {
+      display: none;
+    }
   }
   .dialog {
-    @apply bg-raised shadow-float w-[min(28rem,calc(100vw-2rem))] rounded-2xl p-0;
-    animation: rise 0.18s ease-out;
+    @apply bg-raised shadow-float w-[min(28rem,calc(100vw-2rem))] rounded-3xl p-0;
+    animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1);
   }
   /* A menu next to its button; on a phone it comes up from the bottom. */
   .menu {
-    @apply bg-raised shadow-float mt-auto mb-0 w-full max-w-none rounded-t-2xl p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))];
-    animation: rise 0.18s ease-out;
+    @apply bg-raised shadow-float mt-auto mb-0 w-full max-w-none rounded-t-3xl p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))];
+    animation: sheet 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
     @media (min-width: 48rem) {
-      @apply m-0 w-64 rounded-2xl pb-2;
+      @apply border-line m-0 w-64 rounded-2xl border p-1.5;
       position: fixed;
+      animation: pop 0.14s ease-out;
       &::backdrop {
         background: transparent;
+        backdrop-filter: none;
       }
     }
+  }
+
+  /* The five parts of the app. */
+  .nav {
+    background: linear-gradient(
+      175deg,
+      color-mix(in srgb, var(--deep) 86%, var(--mine)),
+      var(--deep) 45%
+    );
+  }
+  .nav-item {
+    @apply text-on-deep/75 relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[min(0.75rem,3.6vw)] font-semibold transition-colors hover:text-white md:w-full md:flex-none md:py-1.5;
+  }
+  .nav-picture {
+    @apply grid h-8 w-13 place-items-center rounded-full transition-colors duration-200;
+    .nav-item:hover > & {
+      @apply bg-white/10;
+    }
+  }
+  .nav-item-on {
+    @apply text-white;
+    & > .nav-picture,
+    &:hover > .nav-picture {
+      @apply bg-white/18;
+    }
+  }
+  .chat-open {
+    @apply bg-raised shadow-card;
+    outline: 1px solid var(--line);
+    outline-offset: -1px;
+    background-image: linear-gradient(var(--brand), var(--brand));
+    background-size: 3px 1.75rem;
+    background-position: left center;
+    background-repeat: no-repeat;
+    &:focus-visible {
+      outline: 2px solid var(--brand);
+    }
+  }
+  .home {
+    background-image: radial-gradient(
+      60rem 30rem at 100% 0,
+      color-mix(in srgb, var(--tint) 75%, transparent),
+      transparent
+    );
+  }
+
+  /* A conversation. */
+  .bubble-mine {
+    @apply bg-mine text-on-mine shadow-card;
+    background-image: linear-gradient(
+      165deg,
+      rgb(255 255 255 / 0.07),
+      transparent 70%
+    );
+  }
+  .bubble-theirs {
+    @apply bg-theirs text-ink shadow-card border-line border;
+  }
+  .reaction {
+    @apply border-line bg-raised shadow-card flex min-h-7 items-center gap-1 rounded-full border px-2 text-sm font-semibold transition enabled:hover:-translate-y-px;
+  }
+  .reaction-on {
+    @apply border-brand/50 bg-tint;
+  }
+  .day {
+    @apply bg-raised text-soft border-line shadow-card hover:text-ink mt-2 rounded-full border px-3 py-1 text-[0.82rem] font-semibold transition-colors;
+  }
+  .write-box {
+    @apply bg-raised border-line shadow-card rounded-2xl border transition-[border-color,box-shadow];
+    &:focus-within {
+      border-color: color-mix(in srgb, var(--brand) 60%, var(--line));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
+    }
+  }
+  /* Takes the place of the message box. */
+  .closed-box {
+    @apply bg-raised border-line text-soft m-3 rounded-2xl border px-4 py-3 text-center sm:mx-5;
   }
 }
 
@@ -351,6 +538,28 @@
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+}
+@keyframes sheet {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+@keyframes shine {
+  to {
+    background-position: -120% 0;
   }
 }
 @keyframes say {
@@ -423,6 +632,18 @@
   --epr-search-input-bg-color: var(--field);
   --epr-search-input-bg-color-active: var(--field);
   --epr-search-input-text-color: var(--ink);
-  --epr-picker-border-color: var(--line);
+  /* The panel around it has one already. */
+  --epr-picker-border-color: transparent;
   font-family: inherit;
+  & :not(.epr-emoji-native) {
+    font-family: inherit;
+  }
+  /* Its chosen icon is a picture in blue. */
+  & .epr-cat-btn {
+    filter: grayscale(1);
+  }
+  & .epr-cat-btn[aria-selected='true'] {
+    background-color: transparent;
+    filter: grayscale(1) contrast(2.5);
+  }
 }

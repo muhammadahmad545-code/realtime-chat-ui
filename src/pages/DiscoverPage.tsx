@@ -1,10 +1,13 @@
-import { Plus, Search } from 'lucide-react';
+import { Compass, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import CreateRoomDialog, { MAX_TITLE } from '../components/CreateRoomDialog';
+import { MAX_TITLE } from '../components/CreateRoomDialog';
 import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
+import SearchField from '../components/SearchField';
 import Shell, { Page } from '../components/Shell';
+import { Empty, LoadingRows } from '../components/States';
+import { useStartChat } from '../components/useStartChat';
 import { useChat } from '../lib/chat';
 import { keepPlaces, titleOf } from '../lib/messages';
 import { stillAt } from '../lib/stillAt';
@@ -21,7 +24,7 @@ export default function DiscoverPage() {
   const [params, setParams] = useSearchParams();
   const inAddress = params.get('q') ?? '';
   const [text, setText] = useState(inAddress);
-  const [creating, setCreating] = useState(false);
+  const start = useStartChat();
   const query = useDebounced(text.trim());
   const { data, error, current, reload } = useLoad<FoundRoom[]>(
     `/discover?q=${encodeURIComponent(query)}`,
@@ -56,52 +59,47 @@ export default function DiscoverPage() {
       <Page
         title="Discover"
         action={
-          <button className="button" onClick={() => setCreating(true)}>
+          <button
+            className="button"
+            onClick={() =>
+              start.newGroup({
+                // What nobody has made yet.
+                title: data?.length === 0 ? query.slice(0, MAX_TITLE) : '',
+                visibility: 'public',
+              })
+            }
+          >
             <Plus size={18} aria-hidden="true" />
             New group
           </button>
         }
       >
-        <div className="relative">
-          <Search
-            size={20}
-            aria-hidden="true"
-            className="text-soft pointer-events-none absolute top-3.5 left-4"
-          />
-          <input
-            type="search"
-            className="field min-h-12 pl-12"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Search public groups"
-            aria-label="Search public groups"
-            maxLength={60}
-          />
-        </div>
+        <SearchField
+          label="Search public groups"
+          className="mb-5"
+          value={text}
+          onText={setText}
+        />
         {error && <Problem text={error} onRetry={reload} />}
-        {!data && !error && (
-          <p role="status" className="text-soft mt-6">
-            Loading groups…
-          </p>
-        )}
+        {!data && !error && <LoadingRows what="Loading groups…" />}
         {data?.length === 0 && (
-          <div className="mt-8">
-            <h2 className="text-xl font-bold">
-              {query
+          <Empty
+            Icon={Compass}
+            title={
+              query
                 ? `No public group matches “${query}”`
-                : 'No public groups yet'}
-            </h2>
-            <p className="text-soft mt-1">
-              {query
-                ? 'Try another word, or start this group yourself.'
-                : 'Create the first one. Everyone with an account can find it here.'}
-            </p>
-          </div>
+                : 'No public groups yet'
+            }
+          >
+            {query
+              ? 'Try another word, or start this group yourself.'
+              : 'Create the first one. Everyone with an account can find it here.'}
+          </Empty>
         )}
         <ul
           aria-label="Public groups"
           aria-busy={!current}
-          className={`divide-line mt-4 divide-y transition-opacity ${current ? '' : 'opacity-60'}`}
+          className={`grid gap-3 transition-opacity sm:grid-cols-2 ${current ? '' : 'opacity-60'}`}
         >
           {data?.map((room) => (
             <RoomRow
@@ -112,13 +110,7 @@ export default function DiscoverPage() {
           ))}
         </ul>
       </Page>
-      {creating && (
-        <CreateRoomDialog
-          title={data?.length === 0 ? query.slice(0, MAX_TITLE) : ''}
-          visibility="public"
-          onClose={() => setCreating(false)}
-        />
-      )}
+      {start.dialogs}
     </Shell>
   );
 }
@@ -127,18 +119,20 @@ function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
   const title = titleOf({ ...room, person: null });
   const full = !room.joined && room.memberCount >= room.capacity;
   return (
-    <li className="relative flex items-center gap-4 py-4">
+    <li className="card hover:border-brand/40 relative flex flex-wrap items-center gap-x-3.5 gap-y-3 p-4 transition-colors">
       <RoomTile room={room} size={52} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 self-start">
         <h2 dir="auto" className="truncate text-lg leading-snug font-bold">
           {title}
         </h2>
         {room.description && (
-          <p dir="auto" className="line-clamp-2 wrap-anywhere">
+          <p dir="auto" className="line-clamp-2 text-sm wrap-anywhere">
             {room.description}
           </p>
         )}
-        <p className="text-soft mt-0.5 text-sm">
+      </div>
+      <div className="flex w-full items-center justify-between gap-3 self-end">
+        <p className="text-soft text-sm">
           {room.memberCount} {room.memberCount === 1 ? 'member' : 'members'}
           {room.online > 0 && (
             <span className="text-online font-semibold">
@@ -146,18 +140,18 @@ function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
             </span>
           )}
         </p>
+        <button
+          className={
+            // Your own groups open with a click anywhere on the card.
+            room.joined ? 'button-quiet whole-row' : 'button'
+          }
+          onClick={onOpen}
+          disabled={full}
+          aria-label={`${room.joined ? 'Open' : full ? 'Full:' : 'Join'} ${title}`}
+        >
+          {room.joined ? 'Open' : full ? 'Full' : 'Join'}
+        </button>
       </div>
-      <button
-        className={
-          // Your own groups open with a click anywhere on the row.
-          room.joined ? 'button-quiet whole-row' : 'button'
-        }
-        onClick={onOpen}
-        disabled={full}
-        aria-label={`${room.joined ? 'Open' : full ? 'Full:' : 'Join'} ${title}`}
-      >
-        {room.joined ? 'Open' : full ? 'Full' : 'Join'}
-      </button>
     </li>
   );
 }

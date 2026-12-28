@@ -34,8 +34,8 @@ import VoicePlayer from './VoicePlayer';
 const bubble = (mine: boolean, last: boolean) =>
   `max-w-full overflow-hidden rounded-2xl ${
     mine
-      ? `bg-mine text-on-mine ${last ? 'rounded-br-md' : ''}`
-      : `bg-theirs text-ink ${last ? 'rounded-bl-md' : ''}`
+      ? `bubble-mine ${last ? 'rounded-br-md' : ''}`
+      : `bubble-theirs ${last ? 'rounded-bl-md' : ''}`
   }`;
 const TEXT = 'px-3.5 py-2 wrap-anywhere whitespace-pre-wrap';
 
@@ -212,7 +212,7 @@ export default memo(function MessageItem(props: Props) {
               )}
               {replyTo && (
                 <button
-                  className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine && !sticker ? 'border-white/60 bg-white/12' : sticker ? 'border-brand bg-field' : 'border-brand bg-ground/70'}`}
+                  className={`mx-2 mt-2 block max-w-[calc(100%-1rem)] rounded-lg border-l-3 px-2.5 py-1 text-left text-sm ${mine && !sticker ? 'border-white/60 bg-white/12' : 'border-brand bg-field'}`}
                   onClick={() => actions.jump(replyTo._id)}
                   aria-label={`In answer to ${replyTo.name}. Show that message`}
                 >
@@ -306,6 +306,7 @@ export default memo(function MessageItem(props: Props) {
               <button
                 className="hover:bg-field hover:text-ink grid h-9 w-7 place-items-center rounded-lg pointer-coarse:h-11"
                 aria-label={`Actions for this message from ${from}`}
+                data-tip="More"
                 aria-haspopup="dialog"
                 onClick={(event) =>
                   setMenu(event.currentTarget.getBoundingClientRect())
@@ -317,7 +318,7 @@ export default memo(function MessageItem(props: Props) {
                 <button
                   className="hover:bg-field hover:text-ink hidden h-9 w-8 place-items-center rounded-lg pointer-fine:grid"
                   aria-label={`Reply to ${from}`}
-                  title="Reply"
+                  data-tip="Reply"
                   onClick={() => actions.reply(message)}
                 >
                   <Reply size={18} />
@@ -334,10 +335,10 @@ export default memo(function MessageItem(props: Props) {
               return (
                 <li key={emoji}>
                   <button
-                    className={`border-ground flex min-h-7 items-center gap-1 rounded-full border-2 px-2 text-sm font-semibold ${on ? 'bg-tint' : 'bg-field'}`}
+                    className={`reaction ${on ? 'reaction-on' : ''}`}
                     aria-pressed={on}
                     aria-label={`${emoji} from ${listNames(users)}`}
-                    title={listNames(users)}
+                    data-tip={listNames(users)}
                     disabled={muted}
                     onClick={() => actions.react(message, emoji, !on)}
                   >
@@ -369,7 +370,7 @@ export default memo(function MessageItem(props: Props) {
               </time>
             )}
             {last && message.expiresAt && (
-              <span title={`Disappears ${inSentence(message.expiresAt)}`}>
+              <span data-tip={`Disappears ${inSentence(message.expiresAt)}`}>
                 <Timer size={13} aria-hidden="true" />
                 <span className="sr-only">
                   Disappears {inSentence(message.expiresAt)}
@@ -377,7 +378,10 @@ export default memo(function MessageItem(props: Props) {
               </span>
             )}
             {mine && last && !message.deleted && (
-              <span className="flex items-center gap-1" title={props.seenText}>
+              <span
+                className="flex items-center gap-1"
+                data-tip={props.seenText}
+              >
                 {props.seenText === 'Sent' ? (
                   <Check size={15} aria-hidden="true" />
                 ) : (

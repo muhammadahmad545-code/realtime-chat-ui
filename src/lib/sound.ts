@@ -1,0 +1,71 @@
+import { store } from './store';
+
+const KEY = 'realtime-chat.sound';
+export const soundOn = () => store.get(KEY) === 'on';
+
+/** Of many messages at once, or in several tabs, only the first is heard. */
+const QUIET_MS = 1000;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+let audio: AudioContext | null = null;
+
+/**
+ * Until someone has pressed something on the page, browsers keep it silent. Notes from
+ * that time would all be heard together later.
+ */
+async function audible(): Promise<AudioContext | null> {
+  audio ??= new AudioContext();
+  if (audio.state !== 'running') {
+    await Promise.race([audio.resume(), wait(200)]);
+  }
+  return (audio.state as string) === 'running' ? audio : null;
+}
+
+/** Two soft notes, made here instead of loading a file. */
+function play(audio: AudioContext) {
+  const { currentTime: now } = audio;
+  for (const [pitch, start] of [
+    [587, 0],
+    [880, 0.11],
+  ] as const) {
+    const note = audio.createOscillator();
+    const volume = audio.createGain();
+    note.frequency.value = pitch;
+    volume.gain.setValueAtTime(0, now + start);
+    volume.gain.linearRampToValueAtTime(0.12, now + start + 0.015);
+    volume.gain.exponentialRampToValueAtTime(0.001, now + start + 0.35);
+    note.connect(volume).connect(audio.destination);
+    note.start(now + start);
+    note.stop(now + start + 0.4);
+  }
+}
+
+async function ring() {
+  // First of all: a tab that must be silent may not keep the others quiet.
+  const audio = await audible();
+  if (!audio) return;
+  const once = async (free: unknown) => {
+    if (!free) return;
+    play(audio);
+    await wait(QUIET_MS);
+  };
+  if (!navigator.locks) return once(true);
+  await navigator.locks.request(
+    'realtime-chat.sound',
+    { ifAvailable: true },
+    once,
+  );
+}
+
+/** Says that something new has come in, if this person wants to hear it. */
+export function chime() {
+  // A browser without sound still shows the message.
+  if (soundOn()) ring().catch(() => {});
+}
+
+/** Turning it on plays it once, so you know what it sounds like. */
+export function setSound(on: boolean) {
+  if (on) store.set(KEY, 'on');
+  else store.remove(KEY);
+  chime();
+}

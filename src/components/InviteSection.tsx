@@ -92,7 +92,6 @@ function InviteLink({ room, title }: { room: string; title: string }) {
           onClick={() => setScanning(true)}
           disabled={!link}
           aria-label="Show as a QR code"
-          title="Show as a QR code"
         >
           <QrIcon size={19} />
         </button>
@@ -101,7 +100,6 @@ function InviteLink({ room, title }: { room: string; title: string }) {
           onClick={() => void renew()}
           disabled={!link}
           aria-label="Make a new link"
-          title="Make a new link"
         >
           <RefreshCw size={19} />
         </button>

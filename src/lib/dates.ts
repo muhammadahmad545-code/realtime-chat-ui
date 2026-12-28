@@ -71,6 +71,17 @@ export const inSentence = (iso: string) =>
     letter.toLowerCase(),
   );
 
+/** "5:00 PM to 8:00 PM", or "5:00 PM until Friday, January 1, 8:00 PM". */
+export function timeSpan(startsAt: string, endsAt: string | null): string {
+  const start = clockTime(startsAt);
+  if (!endsAt) return start;
+  const sameDay =
+    new Date(startsAt).toDateString() === new Date(endsAt).toDateString();
+  return sameDay
+    ? `${start} to ${clockTime(endsAt)}`
+    : `${start} until ${inSentence(endsAt)}`;
+}
+
 /** What a field for date and time wants: the time here, without a zone. */
 export function toLocalInput(date: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');
@@ -85,6 +96,16 @@ export function toLocalInput(date: Date): string {
 export const inOneHour = (now = new Date()) =>
   new Date(now.getTime() + 60 * 60_000);
 
+/**
+ * The smallest id a message of this moment can have: ids begin with the second they were
+ * made in. So the server can find a day without knowing any message of it.
+ */
+export const idAt = (date: Date) =>
+  Math.max(0, Math.floor(date.getTime() / 1000))
+    .toString(16)
+    .padStart(8, '0')
+    .padEnd(24, '0');
+
 /** Nine in the morning, on the next day or the next Monday. */
 export function atNine(day: 'tomorrow' | 'monday', now = new Date()): Date {
   const ahead = day === 'tomorrow' ? 1 : (8 - now.getDay()) % 7 || 7;
@@ -92,6 +113,12 @@ export function atNine(day: 'tomorrow' | 'monday', now = new Date()): Date {
 }
 
 export const isAhead = (date: Date) => date.getTime() > Date.now();
+
+export function greeting(now = new Date()): string {
+  const hour = now.getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  return hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening';
+}
 
 /** A full hour, some days from today. */
 export const atHour = (hour: number, ahead: number, now = new Date()) =>

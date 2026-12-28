@@ -63,7 +63,7 @@ export default function PictureViewer({
     setSaving(false);
   };
   const button = (Icon: LucideIcon, text: string, act: () => void) => (
-    <button className={BUTTON} aria-label={text} title={text} onClick={act}>
+    <button className={BUTTON} aria-label={text} data-tip={text} onClick={act}>
       <Icon size={21} />
     </button>
   );
@@ -98,7 +98,7 @@ export default function PictureViewer({
           <button
             className={BUTTON}
             aria-label="Save to this device"
-            title="Save to this device"
+            data-tip="Save to this device"
             disabled={saving}
             onClick={() => void save()}
           >

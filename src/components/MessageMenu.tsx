@@ -25,6 +25,7 @@ import type { Answer, Message, Role } from '../lib/types';
 import { useCopy } from '../lib/ui';
 import Dialog from './Dialog';
 import ErrorBoundary from './ErrorBoundary';
+import Menu, { MenuItem, MenuLine } from './Menu';
 
 const EmojiPanel = lazy(PARTS.emoji);
 export const NO_EMOJI =
@@ -89,7 +90,6 @@ export default function MessageMenu({
   const mine = message.sender === me;
   const staff = role !== 'member';
   const direct = isDirect(message.room);
-  const style = placeNextTo(anchor);
   const reacted = (emoji: string) =>
     !!message.reactions.find((r) => r.emoji === emoji)?.users.includes(me);
   const react = (emoji: string) => {
@@ -97,25 +97,51 @@ export default function MessageMenu({
     actions.react(message, emoji, !reacted(emoji));
   };
 
-  const item = (
-    Icon: LucideIcon,
-    text: string,
-    act: () => void,
-    red = false,
-  ) => (
-    <button
-      className={`button-plain w-full md:min-h-9 ${red ? 'text-danger' : ''}`}
-      onClick={() => {
-        onClose();
-        act();
-      }}
-    >
-      <Icon size={18} aria-hidden="true" />
-      {text}
-    </button>
-  );
+  const { poll, event, pinned } = message;
+  const writes = !muted && !silent;
+  const choices: [boolean, LucideIcon, string, (message: Message) => void][] = [
+    [writes, Reply, 'Reply', actions.reply],
+    [
+      !!message.content,
+      Copy,
+      'Copy text',
+      ({ content }) => void copy(plainText(content)),
+    ],
+    [!poll && !event, Forward, 'Forward', actions.forward],
+    [
+      true,
+      saved ? StarOff : Star,
+      saved ? 'Remove star' : 'Star',
+      () => actions.save(message, !saved),
+    ],
+    [!!message.sticker, Sticker, 'Open sticker', actions.sticker],
+    [true, Bell, 'Remind me', actions.remind],
+    [true, Eye, 'Seen and reactions', actions.info],
+    [mine && writes && canEdit(message), Pencil, 'Edit', actions.edit],
+    [
+      !!poll && !poll.closed && (mine || staff),
+      ChartBarBig,
+      'End poll',
+      actions.closePoll,
+    ],
+    [
+      !!event && !event.cancelled && !isOver(event) && (mine || staff),
+      CalendarX,
+      'Cancel event',
+      actions.cancelEvent,
+    ],
+    [
+      staff || direct,
+      pinned ? PinOff : Pin,
+      pinned ? 'Unpin' : 'Pin',
+      () => actions.pin(message, !pinned),
+    ],
+    // An owner deals with it directly; between two people there is nobody to tell.
+    [!mine && !direct && role !== 'owner', Flag, 'Report', actions.report],
+  ];
 
   if (allEmoji) {
+    const style = placeNextTo(anchor);
     return (
       <Dialog
         look="menu"
@@ -136,7 +162,7 @@ export default function MessageMenu({
     );
   }
   return (
-    <Dialog look="menu" title="Message actions" onClose={onClose} style={style}>
+    <Menu title="Message actions" at={anchor} onClose={onClose}>
       {!muted && (
         <div className="border-line mb-1 flex justify-between border-b pb-1">
           {QUICK.map((emoji) => (
@@ -159,43 +185,18 @@ export default function MessageMenu({
           </button>
         </div>
       )}
-      {!muted && !silent && item(Reply, 'Reply', () => actions.reply(message))}
-      {message.content &&
-        item(Copy, 'Copy text', () => void copy(plainText(message.content)))}
-      {!message.poll &&
-        !message.event &&
-        item(Forward, 'Forward', () => actions.forward(message))}
-      {saved
-        ? item(StarOff, 'Remove star', () => actions.save(message, false))
-        : item(Star, 'Star', () => actions.save(message, true))}
-      {message.sticker &&
-        item(Sticker, 'Open sticker', () => actions.sticker(message))}
-      {item(Bell, 'Remind me', () => actions.remind(message))}
-      {item(Eye, 'Seen and reactions', () => actions.info(message))}
-      {mine &&
-        !muted &&
-        !silent &&
-        canEdit(message) &&
-        item(Pencil, 'Edit', () => actions.edit(message))}
-      {message.poll &&
-        !message.poll.closed &&
-        (mine || staff) &&
-        item(ChartBarBig, 'End poll', () => actions.closePoll(message))}
-      {message.event &&
-        !message.event.cancelled &&
-        !isOver(message.event) &&
-        (mine || staff) &&
-        item(CalendarX, 'Cancel event', () => actions.cancelEvent(message))}
-      {(staff || direct) &&
-        (message.pinned
-          ? item(PinOff, 'Unpin', () => actions.pin(message, false))
-          : item(Pin, 'Pin', () => actions.pin(message, true)))}
-      {/* An owner deals with it directly; between two people there is nobody to tell. */}
-      {!mine &&
-        !direct &&
-        role !== 'owner' &&
-        item(Flag, 'Report', () => actions.report(message))}
-      {item(Trash2, 'Delete', () => actions.remove(message), true)}
-    </Dialog>
+      {choices.map(
+        ([shown, Icon, text, act]) =>
+          shown && (
+            <MenuItem key={text} Icon={Icon} onClick={() => act(message)}>
+              {text}
+            </MenuItem>
+          ),
+      )}
+      <MenuLine />
+      <MenuItem Icon={Trash2} danger onClick={() => actions.remove(message)}>
+        Delete
+      </MenuItem>
+    </Menu>
   );
 }

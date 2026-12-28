@@ -6,6 +6,7 @@ import {
   Clock,
   Code,
   FileText,
+  FileUp,
   ImagePlus,
   Italic,
   Mic,
@@ -35,7 +36,6 @@ import { duration, inSentence } from '../lib/dates';
 import { documentProblem, DOCUMENTS, fileSize } from '../lib/files';
 import { EVERYONE, isBlank, mentionAt } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
-import { placeNextTo } from '../lib/placeNextTo';
 import type {
   Member,
   Message,
@@ -45,6 +45,7 @@ import type {
   Voice,
 } from '../lib/types';
 import { useUi } from '../lib/ui';
+import { useFileDrag } from '../lib/useFileDrag';
 import { useMakeSticker } from '../lib/useMakeSticker';
 import { useRecorder, type After } from '../lib/useRecorder';
 import Avatar from './Avatar';
@@ -54,6 +55,7 @@ import EventDialog from './EventDialog';
 import ErrorBoundary from './ErrorBoundary';
 import LaterDialog from './LaterDialog';
 import LaterList from './LaterList';
+import Menu, { MenuItem } from './Menu';
 import { QuoteText } from './MessageItem';
 import { NO_EMOJI } from './MessageMenu';
 import PollDialog from './PollDialog';
@@ -85,7 +87,7 @@ const ALL: User = {
 };
 
 const SEND =
-  'bg-brand text-on-brand hover:bg-brand-strong m-1 grid size-9 shrink-0 place-items-center rounded-xl transition active:scale-95 disabled:opacity-35';
+  'button m-1.5 grid size-9 min-h-0 shrink-0 place-items-center p-0 disabled:opacity-35';
 
 /** Writes a new message, an answer, or a changed version of one (`editing`). */
 export default function Composer({
@@ -127,7 +129,8 @@ export default function Composer({
   plan: boolean;
   onPlanned: () => void;
 }) {
-  const { send, drafts, attached, me, call, later } = useChat();
+  const chat = useChat();
+  const { send, drafts, attached, me, call, later } = chat;
   const { attempt } = useUi();
   /** A changed message that is not saved yet is kept too, for when they edit it again. */
   const draft = editing ? `edit ${editing._id}` : room;
@@ -276,9 +279,7 @@ export default function Composer({
   /** Kept with the chat, so it is still here after looking at another chat. */
   const attach = (next: Attachment) => {
     setFiles(next);
-    const any = next.pictures?.length || next.documents?.length || next.voice;
-    if (any) attached.set(room, next);
-    else attached.delete(room);
+    chat.attach(room, next);
   };
 
   /** Puts the signs for a style around the selected text, or takes them away. */
@@ -311,8 +312,7 @@ export default function Composer({
   };
   const sendVoice = (recorded: Voice) => {
     send({ room, content: '', voice: recorded, replyTo: replyTo ?? undefined });
-    attached.delete(room);
-    setFiles({});
+    attach({});
     onCancel();
     onSent();
   };
@@ -384,6 +384,7 @@ export default function Composer({
     latestAdd.current = addFiles;
   });
   const takesFiles = !editing && !recording && !voice;
+  const dragging = useFileDrag(takesFiles);
   useEffect(() => {
     if (!takesFiles) return;
     const drop = (event: DragEvent) => {
@@ -487,6 +488,19 @@ export default function Composer({
   const label = editing ? 'Edit your message' : `Message ${title}`;
   return (
     <>
+      {dragging && (
+        <div className="bg-canvas/85 pointer-events-none absolute inset-0 z-30 grid place-items-center p-4 backdrop-blur-sm">
+          <div className="border-brand bg-raised shadow-float grid justify-items-center gap-2 rounded-3xl border-2 border-dashed px-10 py-9 text-center">
+            <span className="bg-tint text-brand grid size-14 place-items-center rounded-full">
+              <FileUp size={26} aria-hidden="true" />
+            </span>
+            <p className="font-display text-xl font-bold">
+              Let go to add it to your message
+            </p>
+            <p className="text-soft">Pictures and documents, up to 10 MB</p>
+          </div>
+        </div>
+      )}
       <form
         className="relative px-3 pt-1 pb-3 sm:px-5 sm:pb-4"
         onSubmit={(event) => {
@@ -520,7 +534,7 @@ export default function Composer({
             id={listId}
             role="listbox"
             aria-label="People to mention"
-            className="bg-raised shadow-float border-line absolute bottom-full left-3 z-20 mb-1 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border p-1 sm:left-5"
+            className="float absolute bottom-full left-3 z-20 mb-1 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border p-1 sm:left-5"
           >
             {suggestions.map((user) => (
               <li
@@ -597,7 +611,7 @@ export default function Composer({
                       type="button"
                       className="bg-ink text-ground absolute right-1.5 bottom-1.5 grid size-8 place-items-center rounded-full"
                       aria-label={`Draw on picture${which}`}
-                      title="Draw on it"
+                      data-tip="Draw on it"
                       onClick={() => setDrawing({ on: picture })}
                     >
                       <Brush size={16} />
@@ -645,7 +659,7 @@ export default function Composer({
           <div
             role="toolbar"
             aria-label="Text style"
-            className="bg-raised shadow-float border-line absolute bottom-full left-3 z-20 mb-1 flex rounded-xl border p-1 sm:left-5"
+            className="float absolute bottom-full left-3 z-20 mb-1 flex rounded-xl border p-1 sm:left-5"
           >
             {STYLES.map(([mark, name, Icon]) => (
               <button
@@ -655,7 +669,7 @@ export default function Composer({
                 tabIndex={-1}
                 className="hover:bg-field grid size-10 place-items-center rounded-lg"
                 aria-label={name}
-                title={`${name}: ${mark}text${mark}`}
+                data-tip={`${name}: ${mark}text${mark}`}
                 // The text must stay selected.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => setStyle(mark)}
@@ -674,7 +688,7 @@ export default function Composer({
           />
         )}
         {!recording && voice && (
-          <div className="bg-field flex items-center gap-1 rounded-2xl">
+          <div className="write-box flex items-center gap-1">
             <button
               type="button"
               className="icon-button"
@@ -701,14 +715,13 @@ export default function Composer({
         <div
           // The text stays as it is while there is a recording.
           hidden={recording || !!voice}
-          className="bg-field focus-within:ring-brand flex items-end rounded-2xl focus-within:ring-2 [&[hidden]]:hidden"
+          className="write-box flex items-end [&[hidden]]:hidden"
         >
           <div ref={panel}>
             <button
               type="button"
               className="icon-button"
               aria-label={editing ? 'Add an emoji' : 'Emoji and stickers'}
-              title={editing ? 'Add an emoji' : 'Emoji and stickers'}
               aria-expanded={emoji}
               onClick={() => setEmoji(!emoji)}
             >
@@ -760,7 +773,6 @@ export default function Composer({
                 type="button"
                 className="icon-button"
                 aria-label="Add a document, pictures, a poll and more"
-                title="Add a document, pictures, a poll and more"
                 aria-haspopup="dialog"
                 onClick={(event) =>
                   setAdding(event.currentTarget.getBoundingClientRect())
@@ -768,32 +780,27 @@ export default function Composer({
               >
                 <Plus size={24} />
               </button>
-              <input
-                ref={file}
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                aria-label="Picture"
-                onChange={(event) => {
-                  const added = [...(event.target.files ?? [])];
-                  event.target.value = '';
-                  if (added.length) addFiles(added);
-                }}
-              />
-              <input
-                ref={paper}
-                type="file"
-                accept={DOCUMENTS.join(',')}
-                multiple
-                hidden
-                aria-label="Document"
-                onChange={(event) => {
-                  const added = [...(event.target.files ?? [])];
-                  event.target.value = '';
-                  if (added.length) addFiles(added);
-                }}
-              />
+              {(
+                [
+                  [file, 'image/*', 'Picture'],
+                  [paper, DOCUMENTS.join(','), 'Document'],
+                ] as const
+              ).map(([ref, accept, name]) => (
+                <input
+                  key={name}
+                  ref={ref}
+                  type="file"
+                  accept={accept}
+                  multiple
+                  hidden
+                  aria-label={name}
+                  onChange={(event) => {
+                    const added = [...(event.target.files ?? [])];
+                    event.target.value = '';
+                    if (added.length) addFiles(added);
+                  }}
+                />
+              ))}
             </>
           )}
           <textarea
@@ -810,7 +817,7 @@ export default function Composer({
             aria-activedescendant={
               suggestion && `${listId}-${suggestion.username}`
             }
-            className="placeholder:text-soft min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 leading-6 outline-none"
+            className="placeholder:text-soft placeholder:truncate min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 leading-6 outline-none"
             onChange={({ target }) =>
               change(target.value, target.selectionStart)
             }
@@ -850,7 +857,6 @@ export default function Composer({
               type="button"
               className="icon-button"
               aria-label="Record a voice message"
-              title="Record a voice message"
               onClick={() => void record()}
             >
               <Mic size={22} />
@@ -863,73 +869,31 @@ export default function Composer({
           </p>
         )}
         {adding && (
-          <Dialog
-            look="menu"
+          <Menu
             title="Add to your message"
-            style={placeNextTo(adding, 0)}
+            at={adding}
+            shift={0}
             onClose={() => setAdding(null)}
           >
-            <button
-              type="button"
-              className="button-plain w-full"
-              onClick={() => {
-                setAdding(null);
-                paper.current?.click();
-              }}
-            >
-              <FileText size={20} aria-hidden="true" /> Document
-            </button>
-            <button
-              type="button"
-              className="button-plain w-full"
-              onClick={() => {
-                setAdding(null);
-                file.current?.click();
-              }}
-            >
-              <ImagePlus size={20} aria-hidden="true" /> Pictures
-            </button>
-            <button
-              type="button"
-              className="button-plain w-full"
-              onClick={() => {
-                setAdding(null);
-                setDrawing({});
-              }}
-            >
-              <Brush size={20} aria-hidden="true" /> Drawing
-            </button>
-            <button
-              type="button"
-              className="button-plain w-full"
-              onClick={() => {
-                setAdding(null);
-                setAsking(true);
-              }}
-            >
-              <ChartBarBig size={20} aria-hidden="true" /> Poll
-            </button>
-            <button
-              type="button"
-              className="button-plain w-full"
-              onClick={() => {
-                setAdding(null);
-                setPlanning(true);
-              }}
-            >
-              <CalendarDays size={20} aria-hidden="true" /> Event
-            </button>
-            <button
-              type="button"
-              className="button-plain w-full"
-              onClick={() => {
-                setAdding(null);
-                setTiming('new');
-              }}
-            >
-              <Clock size={20} aria-hidden="true" /> Send later
-            </button>
-          </Dialog>
+            <MenuItem Icon={FileText} onClick={() => paper.current?.click()}>
+              Document
+            </MenuItem>
+            <MenuItem Icon={ImagePlus} onClick={() => file.current?.click()}>
+              Pictures
+            </MenuItem>
+            <MenuItem Icon={Brush} onClick={() => setDrawing({})}>
+              Drawing
+            </MenuItem>
+            <MenuItem Icon={ChartBarBig} onClick={() => setAsking(true)}>
+              Poll
+            </MenuItem>
+            <MenuItem Icon={CalendarDays} onClick={() => setPlanning(true)}>
+              Event
+            </MenuItem>
+            <MenuItem Icon={Clock} onClick={() => setTiming('new')}>
+              Send later
+            </MenuItem>
+          </Menu>
         )}
       </form>
       {/* Not inside the form above, because it is a form itself. */}
@@ -1039,7 +1003,7 @@ function Recording({
   onSend: () => void;
 }) {
   return (
-    <div className="bg-field flex items-center gap-1 rounded-2xl">
+    <div className="write-box flex items-center gap-1">
       <button
         type="button"
         className="icon-button"
@@ -1068,7 +1032,6 @@ function Recording({
             type="button"
             className="icon-button"
             aria-label="Stop and listen first"
-            title="Stop and listen first"
             // The button that started it is gone.
             autoFocus
             onClick={onStop}

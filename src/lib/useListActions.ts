@@ -1,60 +1,70 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from './chat';
 import { isOwnNotes, titleOf } from './messages';
-import type { RoomInfo } from './types';
+import type { Membership, RoomInfo } from './types';
 import { useUi } from './ui';
 
 /** What you can do with a chat in your list. Nobody else sees any of it. */
 export function useListActions() {
-  const { me, call, loadRooms, choose } = useChat();
+  const { me, rooms, call, loadRooms, choose } = useChat();
   const { attempt, confirm } = useUi();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const act = async (action: () => Promise<void>, done?: string) => {
-    if (await attempt(action, done)) loadRooms();
+  const act = async (
+    action: () => Promise<void>,
+    done?: string,
+    undo?: () => unknown,
+  ) => {
+    if (await attempt(action, done, undo)) loadRooms();
   };
+  /** Changes what you chose for a chat; `before` puts it back. */
+  const set = (
+    room: RoomInfo,
+    next: Partial<Membership>,
+    done: string,
+    before?: Partial<Membership>,
+  ): Promise<void> =>
+    act(
+      async () => {
+        await call(`/rooms/${room.name}/me`, { method: 'PATCH', body: next });
+        choose(room.name, next.archived ? { ...next, top: false } : next);
+      },
+      done,
+      before && (() => set(room, before, 'Taken back')),
+    );
 
   return {
     favourite: (room: RoomInfo, favourite: boolean) =>
-      act(
-        async () => {
-          await call(`/rooms/${room.name}/me`, {
-            method: 'PATCH',
-            body: { favourite },
-          });
-          choose(room.name, { favourite });
-        },
+      set(
+        room,
+        { favourite },
         favourite
           ? `${titleOf(room)} is one of your favourites`
           : `${titleOf(room)} is no longer one of your favourites`,
+        { favourite: !favourite },
       ),
     /** Keeps it above the others, or lets it move again. */
     keepOnTop: (room: RoomInfo, top: boolean) =>
-      act(
-        async () => {
-          await call(`/rooms/${room.name}/me`, {
-            method: 'PATCH',
-            body: { top },
-          });
-          choose(room.name, { top });
-        },
+      set(
+        room,
+        { top },
         top
           ? `${titleOf(room)} stays at the top of your chats`
           : `${titleOf(room)} is no longer kept at the top`,
+        { top: !top },
       ),
     /** Apart from the other chats, and quiet. */
     archive: (room: RoomInfo, archived: boolean) =>
-      act(
-        async () => {
-          await call(`/rooms/${room.name}/me`, {
-            method: 'PATCH',
-            body: { archived },
-          });
-          choose(room.name, archived ? { archived, top: false } : { archived });
-        },
+      set(
+        room,
+        { archived },
         archived
           ? `${titleOf(room)} is archived. You find it above your chats.`
           : `${titleOf(room)} is back in your chats`,
+        // The archive has no chats that are kept at the top.
+        archived && rooms?.find(({ name }) => name === room.name)?.top
+          ? { archived: false, top: true }
+          : { archived: !archived },
       ),
     /** Only for yourself. A group you stay in. */
     deleteChat: async (room: RoomInfo) => {

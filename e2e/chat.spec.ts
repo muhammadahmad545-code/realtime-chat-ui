@@ -182,7 +182,9 @@ test('notifications follow the choice made for the group', async ({
 
   await openAs(page, bob, '/settings/notifications');
   await page.getByText('Show notifications on this device').click();
-  await expect(page.getByRole('switch')).toBeChecked();
+  await expect(
+    page.getByRole('switch', { name: /^Show notifications/ }),
+  ).toBeChecked();
   await expect(page.getByRole('link', { name: /Chats/ })).toBeVisible();
   await send('One');
   await expect.poll(shown).toEqual([`${ann.username} in ${room}: One`]);
@@ -326,7 +328,7 @@ test('search and pins lead to an old message and back', async ({ page }) => {
 
   // A message sent meanwhile leaves no gap: it shows after going back down.
   await send('Newest of all');
-  await page.getByRole('button', { name: /Newest messages/ }).click();
+  await page.getByRole('button', { name: '1 new message' }).click();
   await expect(messages.getByText('Newest of all')).toBeInViewport();
   await expect(messages.getByText('Hay 111.')).toBeAttached();
 

@@ -40,7 +40,6 @@ export default function ShareLink({
           onClick={() => void copy(link, 'Link copied')}
           disabled={!link}
           aria-label="Copy link"
-          title="Copy link"
         >
           <Copy size={19} />
         </button>
@@ -53,7 +52,6 @@ export default function ShareLink({
             }
             disabled={!link}
             aria-label="Send link"
-            title="Send link"
           >
             <Share2 size={19} />
           </button>

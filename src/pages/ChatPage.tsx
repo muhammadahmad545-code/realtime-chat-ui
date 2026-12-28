@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
+import Home from '../components/Home';
 import RoomList from '../components/RoomList';
 import RoomView from '../components/RoomView';
 import Shell from '../components/Shell';
@@ -27,23 +28,12 @@ export default function ChatPage() {
     <Shell title={title || 'Chats'} hideNavOnPhone={!!name}>
       <div className="flex h-full">
         <div
-          className={`border-line w-full shrink-0 md:block md:w-72 md:border-r lg:w-80 ${name ? 'hidden' : ''}`}
+          className={`border-line w-full shrink-0 md:block md:w-[288px] md:border-r lg:w-[320px] ${name ? 'hidden' : ''}`}
         >
           <RoomList current={name} />
         </div>
         <main className={`min-w-0 flex-1 ${name ? '' : 'max-md:hidden'}`}>
-          {name ? (
-            <RoomView key={name} name={name} />
-          ) : (
-            <div className="flex h-full max-w-lg flex-col justify-center p-10 lg:p-16">
-              <h2 className="text-4xl font-bold">Talk with your people.</h2>
-              <p className="text-soft mt-3 text-lg">
-                {rooms?.length
-                  ? 'Choose one of your chats on the left.'
-                  : 'Write to someone by their username, or start a group.'}
-              </p>
-            </div>
-          )}
+          {name ? <RoomView key={name} name={name} /> : <Home />}
         </main>
       </div>
     </Shell>

@@ -172,7 +172,7 @@ async function pages(page: Page, check: Check) {
   ).toContainText('Hello');
   await check('saved messages');
   await page.goto('/settings');
-  await expect(page.getByRole('list', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Your things' })).toBeVisible();
   await check('settings');
   for (const [part, shows] of [
     ['profile', page.getByLabel('Status')],

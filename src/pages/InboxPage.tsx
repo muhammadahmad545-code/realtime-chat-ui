@@ -1,9 +1,11 @@
+import { Bell } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import ComingUp from '../components/ComingUp';
 import Problem from '../components/Problem';
 import Shell, { Page } from '../components/Shell';
+import { Empty, LoadingRows } from '../components/States';
 import { useChat } from '../lib/chat';
 import { timeAgo } from '../lib/dates';
 import { GONE, isDirect, plainText, titleOf } from '../lib/messages';
@@ -67,28 +69,18 @@ export default function InboxPage() {
         {!inbox && inboxError && (
           <Problem text={inboxError} onRetry={loadInbox} />
         )}
-        {!inbox && !inboxError && (
-          <p role="status" className="text-soft">
-            Loading…
-          </p>
-        )}
+        {!inbox && !inboxError && <LoadingRows />}
         <ComingUp />
         {inbox?.items.length === 0 && (
-          <div>
-            <h2 className="text-xl font-bold">Nothing here yet</h2>
-            <p className="text-soft mt-1 max-w-md">
-              When someone writes your @name, answers you, invites you to a
-              group or reports a message in a group you run, you find it here.
-              Reminders and events come here too.
-            </p>
-          </div>
+          <Empty Icon={Bell} title="Nothing here yet">
+            When someone writes your @name, answers you, invites you to a group
+            or reports a message in a group you run, you find it here. Reminders
+            and events come here too.
+          </Empty>
         )}
-        <ul aria-label="Notifications" className="divide-line divide-y">
+        <ul aria-label="Notifications" className="card-list">
           {inbox?.items.map((notice) => (
-            <li
-              key={notice._id}
-              className="relative flex items-start gap-3.5 py-4"
-            >
+            <li key={notice._id} className="relative flex items-start gap-3.5">
               <Avatar user={notice.from} size={44} />
               <div className="min-w-0 flex-1">
                 {notice.type === 'reminder' && (

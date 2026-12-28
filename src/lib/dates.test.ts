@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { atNine, inOneHour, toLocalInput } from './dates';
+import {
+  atNine,
+  clockTime,
+  greeting,
+  idAt,
+  inOneHour,
+  timeSpan,
+  toLocalInput,
+} from './dates';
 
 describe('times for messages that are sent later', () => {
   it('are written the way the field wants them, and read back the same', () => {
@@ -17,4 +25,32 @@ describe('times for messages that are sent later', () => {
     const monday = new Date(2026, 1, 2, 8, 0);
     expect(toLocalInput(atNine('monday', monday))).toBe('2026-02-09T09:00');
   });
+});
+
+it('an event says when it ends, with the day only when that is another one', () => {
+  const at = (day: number, hour: number) =>
+    new Date(2026, 5, day, hour).toISOString();
+  expect(timeSpan(at(1, 17), null)).toBe(clockTime(at(1, 17)));
+  expect(timeSpan(at(1, 17), at(1, 20))).toBe(
+    `${clockTime(at(1, 17))} to ${clockTime(at(1, 20))}`,
+  );
+  expect(timeSpan(at(1, 17), at(2, 20))).toMatch(/ until .*2.*, /);
+});
+
+it('the greeting fits the hour', () => {
+  const at = (hour: number) => greeting(new Date(2026, 0, 5, hour));
+  expect([4, 5, 12, 18].map(at)).toEqual([
+    'Good evening',
+    'Good morning',
+    'Good afternoon',
+    'Good evening',
+  ]);
+});
+
+it('a moment becomes the first id of that second', () => {
+  expect(idAt(new Date('2026-01-05T00:00:00Z'))).toBe(
+    '695aff000000000000000000',
+  );
+  // Before there were any computers.
+  expect(idAt(new Date('1950-01-01'))).toBe('0'.repeat(24));
 });

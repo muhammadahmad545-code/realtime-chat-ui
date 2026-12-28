@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import Tooltips from './components/Tooltips';
 import './index.css';
 import { listenForInstall } from './lib/install';
 import { startWorker } from './lib/push';
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
       <SessionProvider>
         <UiProvider>
           <App />
+          <Tooltips />
         </UiProvider>
       </SessionProvider>
     </BrowserRouter>

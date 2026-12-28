@@ -9,6 +9,7 @@ import Dialog from '../Dialog';
 import PasswordField from '../PasswordField';
 import Problem from '../Problem';
 import RecoveryCode from '../RecoveryCode';
+import { LoadingRows } from '../States';
 
 /** Everything about getting into your account, and out of it. */
 export default function Account() {
@@ -238,7 +239,7 @@ function Sessions() {
     reload();
   };
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <p className="text-soft">Loading…</p>;
+  if (!data) return <LoadingRows />;
   return (
     <>
       <ul className="space-y-3">

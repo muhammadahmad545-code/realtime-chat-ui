@@ -1,10 +1,9 @@
-import { Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useChat } from '../lib/chat';
 import { GONE, mayWrite, titleOf } from '../lib/messages';
 import type { RoomSummary } from '../lib/types';
-import Avatar from './Avatar';
-import RoomTile from './RoomTile';
+import ChatPicture from './ChatPicture';
+import SearchField from './SearchField';
 
 /** Your chats to choose from, with a search. Not those you cannot write in. */
 export default function ChatPicker({
@@ -35,23 +34,7 @@ export default function ChatPicker({
   }
   return (
     <>
-      <div className="relative">
-        <Search
-          size={18}
-          aria-hidden="true"
-          className="text-soft pointer-events-none absolute top-3.5 left-3.5"
-        />
-        <input
-          type="search"
-          className="field pl-10"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Search your chats"
-          aria-label="Search your chats"
-          maxLength={60}
-          autoComplete="off"
-        />
-      </div>
+      <SearchField label="Search your chats" value={text} onText={setText} />
       <ul
         aria-label="Your chats"
         className="mt-3 h-72 max-h-[45dvh] overflow-y-auto"
@@ -61,11 +44,7 @@ export default function ChatPicker({
             key={room.name}
             className="relative flex items-center gap-3 py-1.5"
           >
-            {room.person ? (
-              <Avatar user={room.person} size={36} />
-            ) : (
-              <RoomTile room={room} size={36} />
-            )}
+            <ChatPicture room={room} size={36} />
             <span
               dir="auto"
               className="min-w-0 flex-1 truncate text-left font-medium"

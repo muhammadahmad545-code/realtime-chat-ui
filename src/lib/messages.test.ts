@@ -18,7 +18,7 @@ import {
   splitLinks,
   splitText,
   toAddress,
-  toRows,
+  toDays,
   keepPlaces,
   titleOf,
 } from './messages';
@@ -77,13 +77,13 @@ describe('message lists', () => {
 
 describe('rows', () => {
   it('groups messages in a row from one person within five minutes', () => {
-    const rows = toRows([
+    const [today] = toDays([
       message(1),
       message(2),
       message(3, { sender: 'bob' }),
       message(20, { sender: 'bob' }),
     ]);
-    expect(rows.map((r) => [r.first, r.last])).toEqual([
+    expect(today?.rows.map((r) => [r.first, r.last])).toEqual([
       [true, false],
       [false, true],
       [true, true],
@@ -94,14 +94,15 @@ describe('rows', () => {
   it('starts a new group and a heading at midnight', () => {
     const at = (day: number, h: number, m: number) =>
       new Date(2026, 0, day, h, m).toISOString();
-    const rows = toRows([
+    const days = toDays([
       message(1, { createdAt: at(5, 23, 59) }),
       message(2, { createdAt: at(6, 0, 1) }),
     ]);
-    expect(rows.map((r) => [r.newDay, r.first])).toEqual([
-      [true, true],
-      [true, true],
+    expect(days.map(({ rows }) => rows.map((r) => r.first))).toEqual([
+      [true],
+      [true],
     ]);
+    expect(toDays([])).toEqual([]);
   });
 });
 

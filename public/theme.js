@@ -17,6 +17,7 @@
     root.classList.toggle('dark', theme ? theme === 'dark' : device.matches);
     root.dataset.colour = saved('colour') ?? 'petrol';
     root.dataset.backdrop = saved('backdrop') ?? 'plain';
+    root.dataset.size = saved('size') ?? 'normal';
   };
   apply();
   device.addEventListener('change', apply);

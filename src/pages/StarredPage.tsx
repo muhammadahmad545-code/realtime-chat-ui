@@ -1,4 +1,4 @@
-import { StarOff } from 'lucide-react';
+import { Star, StarOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import LaterList from '../components/LaterList';
@@ -6,28 +6,22 @@ import Problem from '../components/Problem';
 import ReminderList from '../components/ReminderList';
 import Sticker from '../components/Sticker';
 import Shell, { Page } from '../components/Shell';
+import { Empty, LoadingRows } from '../components/States';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
 import { preview, titleOf } from '../lib/messages';
 import type { MessageInChat } from '../lib/types';
-import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
+import { useStar } from '../lib/useStar';
 
 /** Messages you starred, from all your chats. Only you see this list. */
 export default function StarredPage() {
-  const { call, later, reminders } = useChat();
-  const { attempt } = useUi();
+  const { later, reminders } = useChat();
+  const star = useStar();
   const { data, error, reload } = useLoad<MessageInChat[]>('/saved', {
     events: ['saved', 'message:update', 'messages:gone', 'removed', 'profile'],
   });
-  const remove = async (id: string) => {
-    const done = await attempt(
-      () => call(`/saved/${id}`, { method: 'DELETE' }),
-      'The star is removed',
-    );
-    if (done) reload();
-  };
 
   return (
     <Shell title="Starred messages">
@@ -48,29 +42,19 @@ export default function StarredPage() {
           </section>
         )}
         {later.length + reminders.length > 0 && !!data?.length && (
-          <h2 className="text-xl font-bold">Starred</h2>
+          <h2 className="mb-3 text-xl font-bold">Starred</h2>
         )}
         {error && <Problem text={error} onRetry={reload} />}
-        {!data && !error && (
-          <p role="status" className="text-soft">
-            Loading…
-          </p>
-        )}
+        {!data && !error && <LoadingRows />}
         {data?.length === 0 && (
-          <div>
-            <h2 className="text-xl font-bold">Nothing starred yet</h2>
-            <p className="text-soft mt-1 max-w-md">
-              Open the menu next to any message and choose “Star”. You find it
-              here again, and nobody else can see what you starred.
-            </p>
-          </div>
+          <Empty Icon={Star} title="Nothing starred yet">
+            Open the menu next to any message and choose “Star”. You find it
+            here again, and nobody else can see what you starred.
+          </Empty>
         )}
-        <ul aria-label="Starred messages" className="divide-line divide-y">
+        <ul aria-label="Starred messages" className="card-list">
           {data?.map(({ message, room }) => (
-            <li
-              key={message._id}
-              className="relative flex items-start gap-3.5 py-4"
-            >
+            <li key={message._id} className="relative flex items-start gap-3.5">
               <Avatar
                 user={{
                   username: message.sender,
@@ -116,8 +100,8 @@ export default function StarredPage() {
               <button
                 className="icon-button relative z-10"
                 aria-label={`Remove the star from the message of ${message.name}`}
-                title="Remove star"
-                onClick={() => void remove(message._id)}
+                data-tip="Remove the star"
+                onClick={() => void star(message, false)}
               >
                 <StarOff size={20} />
               </button>

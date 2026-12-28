@@ -1,55 +1,45 @@
 import {
   Archive,
-  ArchiveRestore,
   ArrowLeft,
-  Bell,
   BellOff,
   CalendarDays,
   EllipsisVertical,
   Heart,
-  HeartOff,
   Lock,
   LogOut,
   Mail,
   MailOpen,
   Pin,
-  PinOff,
-  Search,
   Settings,
   SquarePen,
   Star,
-  Trash2,
   UsersRound,
-  type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
 import { shortTime } from '../lib/dates';
-import { preview, snippet, titleOf } from '../lib/messages';
-import { placeNextTo } from '../lib/placeNextTo';
+import { isNew, plainText, preview, snippet, titleOf } from '../lib/messages';
 import type { MessageInChat, RoomSummary } from '../lib/types';
 import { useDebounced } from '../lib/useDebounced';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import { useLongPress } from '../lib/useLongPress';
 import { useMinute } from '../lib/useMinute';
-import { useNotify } from '../lib/useNotify';
 import { useSignOut } from '../lib/useSignOut';
-import Avatar from './Avatar';
-import CreateRoomDialog from './CreateRoomDialog';
-import Dialog from './Dialog';
+import ChatMenu from './ChatMenu';
+import ChatPicture from './ChatPicture';
+import Menu, { MenuItem, MenuLine } from './Menu';
 import MuteDialog from './MuteDialog';
-import NewMessageDialog from './NewMessageDialog';
 import Problem from './Problem';
-import { useLeaveGroup } from './RoomSettings';
-import RoomTile from './RoomTile';
+import SearchField from './SearchField';
+import { LoadingRows } from './States';
+import { useStartChat } from './useStartChat';
 
 export const SEARCH_ID = 'search-chats';
 const KEPT = 'search chats';
 
 type Filter = 'all' | 'unread' | 'favourites' | 'groups';
-const isNew = (room: RoomSummary) => room.unread > 0 || room.marked;
 const FILTERS: [Filter, string, (room: RoomSummary) => boolean, string][] = [
   ['all', 'All', () => true, ''],
   ['unread', 'Unread', isNew, 'You have read everything.'],
@@ -69,8 +59,13 @@ interface Kept {
 }
 
 export default function RoomList({ current }: { current?: string }) {
-  const { me, rooms, offList, roomsError, loadRooms, forms, outbox } =
-    useChat();
+  const chat = useChat();
+  const { me, rooms, offList, roomsError, loadRooms, forms, outbox } = chat;
+  const begun = (room: string) => {
+    const text = plainText(chat.drafts.get(room) ?? '').trim();
+    return text || chat.withFiles.has(room) ? text : null;
+  };
+  const { markRead, markUnread } = useListActions();
   const notSent = new Set(outbox.filter((m) => m.error).map((m) => m.room));
   const { state } = useLocation() as { state: { search?: boolean } | null };
   useMinute();
@@ -97,8 +92,7 @@ export default function RoomList({ current }: { current?: string }) {
   const hold = useLongPress((room: RoomSummary, at) => setMenu({ room, at }));
   const [muting, setMuting] = useState<RoomSummary | null>(null);
   const [more, setMore] = useState<DOMRect | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [writing, setWriting] = useState(false);
+  const start = useStartChat();
   const wanted = text.trim().toLowerCase().replace(/^@/, '');
   const [, , belongs, nothing] =
     FILTERS.find(([name]) => name === filter) ?? FILTERS[0]!;
@@ -133,9 +127,8 @@ export default function RoomList({ current }: { current?: string }) {
           <div className="-mr-2 flex">
             <button
               className="icon-button"
-              onClick={() => setWriting(true)}
+              onClick={start.newChat}
               aria-label="New chat"
-              title="New chat"
             >
               <SquarePen size={20} />
             </button>
@@ -145,7 +138,6 @@ export default function RoomList({ current }: { current?: string }) {
                 setMore(event.currentTarget.getBoundingClientRect())
               }
               aria-label="Menu"
-              title="Menu"
               aria-haspopup="dialog"
             >
               <EllipsisVertical size={21} />
@@ -153,27 +145,15 @@ export default function RoomList({ current }: { current?: string }) {
           </div>
         </div>
         {(!!rooms?.length || offList.length > 0) && (
-          <div className="relative mt-2">
-            <Search
-              size={18}
-              aria-hidden="true"
-              className="text-soft pointer-events-none absolute top-3.5 left-3.5"
-            />
-            <input
-              id={SEARCH_ID}
-              type="search"
-              className="field pl-10"
-              autoFocus={state?.search}
-              aria-keyshortcuts="Control+K Meta+K"
-              title="Ctrl+K"
-              value={text}
-              onChange={(event) => keep({ text: event.target.value })}
-              placeholder="Search chats and messages"
-              aria-label="Search chats and messages"
-              maxLength={60}
-              autoComplete="off"
-            />
-          </div>
+          <SearchField
+            id={SEARCH_ID}
+            label="Search chats and messages"
+            className="mt-2"
+            autoFocus={state?.search}
+            aria-keyshortcuts="Control+K Meta+K"
+            value={text}
+            onText={(text) => keep({ text })}
+          />
         )}
         {filter === 'archived' && !wanted && (
           <button
@@ -196,7 +176,7 @@ export default function RoomList({ current }: { current?: string }) {
                 <button
                   key={name}
                   aria-pressed={filter === name}
-                  className={`min-h-9 rounded-full px-2.5 text-[0.82rem] font-semibold transition-colors ${filter === name ? 'bg-brand text-on-brand' : 'bg-field hover:bg-tint'}`}
+                  className={`chip ${filter === name ? 'chip-on' : ''}`}
                   onClick={() => keep({ filter: name, reading: '' })}
                 >
                   {words}
@@ -215,11 +195,8 @@ export default function RoomList({ current }: { current?: string }) {
           </div>
         )}
         {!rooms && !roomsError && (
-          <div role="status" className="space-y-2 px-2">
-            <span className="sr-only">Loading chats…</span>
-            {[0, 1, 2, 3].map((n) => (
-              <div key={n} className="bg-field h-14 animate-pulse rounded-xl" />
-            ))}
+          <div className="px-2">
+            <LoadingRows what="Loading chats…" rows={6} />
           </div>
         )}
         {rooms?.length === 0 && !wanted && (
@@ -229,13 +206,10 @@ export default function RoomList({ current }: { current?: string }) {
               one that is open to everyone.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className="button" onClick={() => setWriting(true)}>
+              <button className="button" onClick={start.newChat}>
                 New chat
               </button>
-              <button
-                className="button-quiet"
-                onClick={() => setCreating(true)}
-              >
+              <button className="button-quiet" onClick={() => start.newGroup()}>
                 New group
               </button>
               <Link to="/discover" className="button-quiet">
@@ -288,6 +262,7 @@ export default function RoomList({ current }: { current?: string }) {
                 me={me.username}
                 open={room.name === current}
                 notSent={notSent.has(room.name)}
+                draft={room.name === current ? null : begun(room.name)}
                 onOpen={() =>
                   keep({
                     text: '',
@@ -297,7 +272,7 @@ export default function RoomList({ current }: { current?: string }) {
               />
               {/* On a phone, holding a finger on the chat does the same. */}
               <button
-                className={`bg-raised shadow-float absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-xl transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden ${menu?.room.name === room.name ? '' : 'opacity-0'}`}
+                className={`bg-raised shadow-float absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden ${menu?.room.name === room.name ? '' : 'opacity-0'}`}
                 aria-label={`Actions for ${titleOf(room)}`}
                 aria-haspopup="dialog"
                 onClick={(event) =>
@@ -318,21 +293,31 @@ export default function RoomList({ current }: { current?: string }) {
         <ChatMenu
           room={menu.room}
           at={menu.at}
+          shift={0}
           onClose={() => setMenu(null)}
           onMute={() => setMuting(menu.room)}
-        />
+        >
+          {isNew(menu.room) ? (
+            <MenuItem Icon={MailOpen} onClick={() => markRead(menu.room)}>
+              Mark as read
+            </MenuItem>
+          ) : (
+            <MenuItem Icon={Mail} onClick={() => markUnread(menu.room)}>
+              Mark as unread
+            </MenuItem>
+          )}
+        </ChatMenu>
       )}
       {muting && <MuteDialog room={muting} onClose={() => setMuting(null)} />}
       {more && (
         <MainMenu
           at={more}
           onClose={() => setMore(null)}
-          onNewChat={() => setWriting(true)}
-          onNewGroup={() => setCreating(true)}
+          onNewChat={start.newChat}
+          onNewGroup={() => start.newGroup()}
         />
       )}
-      {creating && <CreateRoomDialog onClose={() => setCreating(false)} />}
-      {writing && <NewMessageDialog onClose={() => setWriting(false)} />}
+      {start.dialogs}
     </section>
   );
 }
@@ -424,95 +409,34 @@ function MainMenu({
   const unread = (rooms ?? []).filter((room) => isNew(room) && !room.archived);
   const go = (to: string) => () =>
     navigate(to, { state: { back: 'your chats' } });
-  const item = (Icon: LucideIcon, words: string, act: () => unknown) => (
-    <button
-      className="button-plain w-full"
-      onClick={() => {
-        onClose();
-        act();
-      }}
-    >
-      <Icon size={19} aria-hidden="true" /> {words}
-    </button>
-  );
   return (
-    <Dialog look="menu" title="Menu" style={placeNextTo(at)} onClose={onClose}>
-      {item(UsersRound, 'New group', onNewGroup)}
-      {item(SquarePen, 'New chat', onNewChat)}
-      {item(Star, 'Starred messages', go('/starred'))}
-      {item(CalendarDays, 'Events', go('/events'))}
-      {unread.length > 0 &&
-        item(MailOpen, 'Mark all as read', () => markRead(...unread))}
-      {item(Settings, 'Settings', go('/settings'))}
-      <hr className="border-line my-1" />
-      {item(LogOut, 'Sign out', () => void signOut())}
-    </Dialog>
-  );
-}
-
-function ChatMenu({
-  room,
-  at,
-  onClose,
-  onMute,
-}: {
-  room: RoomSummary;
-  at: DOMRect;
-  onClose: () => void;
-  onMute: () => void;
-}) {
-  const { favourite, keepOnTop, archive, markRead, markUnread, deleteChat } =
-    useListActions();
-  const { unmute } = useNotify(room);
-  const leave = useLeaveGroup();
-  const item = (
-    Icon: LucideIcon,
-    words: string,
-    act: () => unknown,
-    red = false,
-  ) => (
-    <button
-      className={`button-plain w-full md:min-h-9 ${red ? 'text-danger' : ''}`}
-      onClick={() => {
-        onClose();
-        act();
-      }}
-    >
-      <Icon size={18} aria-hidden="true" /> {words}
-    </button>
-  );
-  return (
-    <Dialog
-      look="menu"
-      title={`Actions for ${titleOf(room)}`}
-      style={placeNextTo(at, 0)}
-      onClose={onClose}
-    >
-      {room.top
-        ? item(PinOff, 'No longer keep at the top', () =>
-            keepOnTop(room, false),
-          )
-        : item(Pin, 'Keep at the top', () => keepOnTop(room, true))}
-      {room.favourite
-        ? item(HeartOff, 'Remove from favourites', () => favourite(room, false))
-        : item(Heart, 'Add to favourites', () => favourite(room, true))}
-      {room.notify === 'off'
-        ? item(Bell, 'Unmute', unmute)
-        : item(BellOff, 'Mute', onMute)}
-      {isNew(room)
-        ? item(MailOpen, 'Mark as read', () => markRead(room))
-        : item(Mail, 'Mark as unread', () => markUnread(room))}
-      {room.archived
-        ? item(ArchiveRestore, 'Take out of the archive', () =>
-            archive(room, false),
-          )
-        : item(Archive, 'Archive', () => archive(room, true))}
-      {item(Trash2, 'Delete chat for me', () => deleteChat(room), true)}
-      {!room.person &&
-        (room.role === 'owner'
-          ? item(UsersRound, 'Delete for everyone', () => leave(room), true)
-          : item(LogOut, 'Leave group', () => leave(room), true))}
-    </Dialog>
+    <Menu title="Menu" at={at} onClose={onClose}>
+      <MenuItem Icon={UsersRound} onClick={onNewGroup}>
+        New group
+      </MenuItem>
+      <MenuItem Icon={SquarePen} onClick={onNewChat}>
+        New chat
+      </MenuItem>
+      <MenuLine />
+      <MenuItem Icon={Star} onClick={go('/starred')}>
+        Starred messages
+      </MenuItem>
+      <MenuItem Icon={CalendarDays} onClick={go('/events')}>
+        Events
+      </MenuItem>
+      {unread.length > 0 && (
+        <MenuItem Icon={MailOpen} onClick={() => markRead(...unread)}>
+          Mark all as read
+        </MenuItem>
+      )}
+      <MenuItem Icon={Settings} onClick={go('/settings')}>
+        Settings
+      </MenuItem>
+      <MenuLine />
+      <MenuItem Icon={LogOut} onClick={() => void signOut()}>
+        Sign out
+      </MenuItem>
+    </Menu>
   );
 }
 
@@ -530,6 +454,7 @@ function RoomLink({
   me,
   open,
   notSent,
+  draft,
   onOpen,
 }: {
   room: RoomSummary;
@@ -537,6 +462,8 @@ function RoomLink({
   open: boolean;
   /** Something you wrote here is still waiting or was refused. */
   notSent: boolean;
+  /** What you began to write here, or null. Empty when there are only files. */
+  draft: string | null;
   onOpen: () => void;
 }) {
   const { name, person, lastMessage, unread, marked, mentions, online } = room;
@@ -547,20 +474,16 @@ function RoomLink({
       to={`/chat/${name}`}
       state={{ came: true }}
       onClick={onOpen}
-      className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${
-        open ? 'bg-tint' : 'hover:bg-field'
+      className={`flex items-center gap-3 rounded-2xl px-2.5 py-2.5 transition-colors ${
+        open ? 'chat-open' : 'hover:bg-field'
       }`}
     >
       <span className="relative">
-        {person ? (
-          <Avatar user={person} size={44} />
-        ) : (
-          <RoomTile room={room} size={44} />
-        )}
+        <ChatPicture room={room} size={46} />
         {/* More than just yourself. */}
         {online > 1 && (
           <span
-            className={`bg-online absolute -right-0.5 -bottom-0.5 box-content size-2.5 rounded-full border-2 ${open ? 'border-tint' : 'border-side'}`}
+            className={`bg-online absolute -right-0.5 -bottom-0.5 box-content size-2.5 rounded-full border-2 ${open ? 'border-raised' : 'border-side'}`}
           />
         )}
       </span>
@@ -614,6 +537,11 @@ function RoomLink({
           {notSent ? (
             <span className="text-danger truncate font-semibold">
               A message is not sent
+            </span>
+          ) : draft !== null ? (
+            <span className="truncate">
+              <span className="text-brand font-semibold">Draft</span>
+              {draft && `: ${draft}`}
             </span>
           ) : (
             <span className="truncate">{lastLine(room, me)}</span>

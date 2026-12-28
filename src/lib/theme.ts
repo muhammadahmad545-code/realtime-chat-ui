@@ -19,18 +19,33 @@ export const BACKDROPS = {
   glow: 'Glow',
 };
 export type Backdrop = keyof typeof BACKDROPS;
+export const SIZES = {
+  small: 'Small',
+  normal: 'Normal',
+  large: 'Large',
+  larger: 'Larger',
+};
+export type Size = keyof typeof SIZES;
 
 export interface Look {
   theme: Theme;
   colour: Colour;
   backdrop: Backdrop;
+  size: Size;
 }
 /** What it is without a choice. That is not stored. */
-const USUAL: Look = { theme: 'system', colour: 'petrol', backdrop: 'plain' };
+const USUAL: Look = {
+  theme: 'system',
+  colour: 'petrol',
+  backdrop: 'plain',
+  size: 'normal',
+};
+const PARTS = Object.keys(USUAL) as (keyof Look)[];
 const KNOWN = {
   theme: ['light', 'dark'],
   colour: Object.keys(COLOURS),
   backdrop: Object.keys(BACKDROPS),
+  size: Object.keys(SIZES),
 };
 const keyOf = (part: keyof Look) => `realtime-chat.${part}`;
 
@@ -47,10 +62,11 @@ export function useLook() {
     theme: saved('theme'),
     colour: saved('colour'),
     backdrop: saved('backdrop'),
+    size: saved('size'),
   }));
   const change = (next: Partial<Look>) => {
     const now = { ...look, ...next };
-    for (const part of ['theme', 'colour', 'backdrop'] as const) {
+    for (const part of PARTS) {
       if (now[part] === USUAL[part]) store.remove(keyOf(part));
       else store.set(keyOf(part), now[part]);
     }
@@ -62,6 +78,7 @@ export function useLook() {
     root.classList.toggle('dark', dark);
     root.dataset.colour = now.colour;
     root.dataset.backdrop = now.backdrop;
+    root.dataset.size = now.size;
     setLook(now);
   };
   return [look, change] as const;

@@ -14,13 +14,15 @@ import {
   withoutGone,
   type Gone,
 } from './messages';
-import type { Member, Message, RoomDetails, RoomInfo, User } from './types';
+import type {
+  HistoryPage,
+  Member,
+  Message,
+  RoomDetails,
+  RoomInfo,
+  User,
+} from './types';
 
-interface HistoryPage {
-  messages: Message[];
-  hasMore: boolean;
-  hasNewer: boolean;
-}
 type JoinReply =
   | { ok: true; online: string[]; readers: Record<string, string> }
   | { ok: false; error: string; status: number };

@@ -29,6 +29,7 @@ import {
   type PushSettings,
 } from './push';
 import { useSession, type Session } from './session';
+import { chime } from './sound';
 import type {
   LaterMessage,
   Membership,
@@ -68,6 +69,10 @@ interface ChatContext {
   drafts: Map<string, string>;
   /** Files that are not sent yet, by chat. */
   attached: Map<string, Attachment>;
+  /** Changes them. A picture can be ready after its chat was closed. */
+  attach: (room: string, files: Attachment) => void;
+  /** The chats that have such files. */
+  withFiles: Set<string>;
   /** Ids of the messages you starred. */
   saved: Set<string>;
   /** Your messages that are sent later, soonest first. */
@@ -76,6 +81,7 @@ interface ChatContext {
   reminders: Reminder[];
   /** No notifications until then. */
   pausedUntil: string | null;
+  setPausedUntil: (until: string | null) => void;
   /** Changes in forms that are not saved yet, see useDraft. */
   forms: Map<string, object>;
   /** The conversation that was open last, to come back to. */
@@ -85,7 +91,6 @@ interface ChatContext {
   loadRooms: () => void;
   loadInbox: () => void;
   markRead: (room: string) => void;
-  /** Shows a change in your list at once, before the server has it. */
   /** Shows your own choice for a chat at once. */
   choose: (room: string, change: Partial<Membership>) => void;
   /** Those choices, for chats that are not on your list because nobody wrote yet. */
@@ -180,6 +185,17 @@ export function ChatProvider({
   const [inboxError, setInboxError] = useState('');
   const [kept] = useState(() => keptFor(me.username));
   const { drafts, attached, forms } = kept;
+  const [withFiles, setWithFiles] = useState(() => new Set(attached.keys()));
+  const attach = useCallback(
+    (room: string, files: Attachment) => {
+      const any =
+        files.pictures?.length || files.documents?.length || files.voice;
+      if (any) attached.set(room, files);
+      else attached.delete(room);
+      setWithFiles(new Set(attached.keys()));
+    },
+    [attached],
+  );
   const [outbox, setOutbox] = useState<OutgoingMessage[]>(() =>
     // What was still waiting when the last sign-in ended goes out now.
     kept.outbox
@@ -195,7 +211,13 @@ export function ChatProvider({
   const [saved, setSaved] = useState<Set<string>>(() => new Set());
   const [later, setLater] = useState<LaterMessage[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [pausedUntil, setPausedUntil] = useState<string | null>(null);
+  const [pausedUntil, showPause] = useState<string | null>(null);
+  /** Goes up with each change, so an answer from before it does not undo it. */
+  const pauses = useRef(0);
+  const setPausedUntil = useCallback((until: string | null) => {
+    pauses.current += 1;
+    showPause(until);
+  }, []);
   const pausedNow = useRef(pausedUntil);
   useEffect(() => {
     pausedNow.current = pausedUntil;
@@ -345,7 +367,9 @@ export function ChatProvider({
       if (away) return;
       const timer = window.setTimeout(() => {
         soon.delete(timer);
-        if (reading.current !== room && !isPaused()) show();
+        if (reading.current === room || isPaused()) return;
+        chime();
+        show();
       }, NOTIFY_AFTER_MS);
       soon.set(timer, room);
     };
@@ -359,9 +383,10 @@ export function ChatProvider({
       loadInbox();
       loadLater();
       loadReminders();
+      const before = pauses.current;
       call<PushSettings>('/push')
         .then((settings) => {
-          setPausedUntil(settings.pausedUntil);
+          if (pauses.current === before) setPausedUntil(settings.pausedUntil);
           return syncPush(call, settings);
         })
         .then(tellAway)
@@ -582,6 +607,7 @@ export function ChatProvider({
     socket,
     token,
     session.user.username,
+    setPausedUntil,
     call,
     loadRooms,
     loadInbox,
@@ -867,10 +893,13 @@ export function ChatProvider({
       outbox,
       drafts,
       attached,
+      attach,
+      withFiles,
       saved,
       later,
       reminders,
       pausedUntil,
+      setPausedUntil,
       forms,
       lastChat,
       setLastChat,
@@ -899,10 +928,13 @@ export function ChatProvider({
       outbox,
       drafts,
       attached,
+      attach,
+      withFiles,
       saved,
       later,
       reminders,
       pausedUntil,
+      setPausedUntil,
       forms,
       lastChat,
       setLastChat,

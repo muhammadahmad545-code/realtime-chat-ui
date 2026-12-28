@@ -19,15 +19,14 @@ import { useLoad } from '../lib/useLoad';
 import { useMine, useNotify } from '../lib/useNotify';
 import MuteDialog, { notifyText } from './MuteDialog';
 import type { PanelName } from './RoomPanel';
+import SwitchInput from './SwitchInput';
 
 const ROW =
-  'hover:bg-field flex min-h-12 w-full items-center gap-3.5 px-4 py-2 text-left font-medium transition-colors';
+  'hover:bg-field focus-visible:-outline-offset-2 flex min-h-12 w-full items-center gap-3.5 px-4 py-2 text-left font-medium transition-colors';
 
 /** Rows that belong together, with a line around them. */
 export const Rows = ({ children }: { children: ReactNode }) => (
-  <div className="border-line divide-line divide-y overflow-hidden rounded-2xl border">
-    {children}
-  </div>
+  <div className="card divide-line divide-y overflow-hidden">{children}</div>
 );
 
 /** Leads to another part of the info. */
@@ -87,14 +86,7 @@ export function Switch({
     <label className={`${ROW} relative cursor-pointer`}>
       <Icon size={20} aria-hidden="true" className="shrink-0" />
       <span className="flex-1">{text}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        className="peer sr-only"
-        checked={on}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span aria-hidden="true" className="switch" />
+      <SwitchInput on={on} onChange={onChange} />
     </label>
   );
 }

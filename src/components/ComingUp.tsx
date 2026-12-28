@@ -9,6 +9,7 @@ import { useLoad } from '../lib/useLoad';
 import { useMinute } from '../lib/useMinute';
 import { EventTime } from './EventCard';
 import Problem from './Problem';
+import { Empty, LoadingRows } from './States';
 
 /** Events that are still to come, soonest first: in one chat, or in all of them. */
 export function useEvents(room?: string) {
@@ -63,26 +64,19 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
     if (!alone) return null;
     if (error) return <Problem text={error} onRetry={reload} />;
     if (!coming) {
-      return (
-        <p role="status" className="text-soft">
-          Loading…
-        </p>
-      );
+      return <LoadingRows />;
     }
     return (
-      <div>
-        <h2 className="text-xl font-bold">Nothing is planned</h2>
-        <p className="text-soft mt-1 max-w-md">
-          Make an event for one of your chats. Everyone there can say if they
-          come, and is reminded before it starts.
-        </p>
-      </div>
+      <Empty Icon={CalendarDays} title="Nothing is planned">
+        Make an event for one of your chats. Everyone there can say if they
+        come, and is reminded before it starts.
+      </Empty>
     );
   }
   return (
     <section aria-label="Coming up" className="mb-8">
-      {!alone && <h2 className="mb-1 text-xl font-bold">Coming up</h2>}
-      <ul className="divide-line divide-y">
+      {!alone && <h2 className="mb-3 text-xl font-bold">Coming up</h2>}
+      <ul className="card-list">
         {coming.map(({ message, room }) => {
           const event = message.event!;
           const answer = event.answers.going.includes(me.username)
@@ -93,7 +87,7 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
                 ? 'You cannot come'
                 : 'You have not answered yet';
           return (
-            <li key={message._id} className="relative py-3">
+            <li key={message._id} className="relative">
               <p dir="auto" className="mb-2 font-semibold wrap-anywhere">
                 {plainText(message.content)}
               </p>
@@ -151,7 +145,7 @@ export function EventList({
 }) {
   const { coming, error, reload } = useEvents(room);
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!coming) return <p className="text-soft">Loading…</p>;
+  if (!coming) return <LoadingRows />;
   if (!coming.length) {
     return (
       <p className="text-soft">
@@ -160,9 +154,9 @@ export function EventList({
     );
   }
   return (
-    <ul aria-label="Events" className="divide-line divide-y">
+    <ul aria-label="Events" className="card-list">
       {coming.map(({ message }) => (
-        <li key={message._id} className="relative py-3 first:pt-0">
+        <li key={message._id} className="relative">
           <button
             className="whole-row mb-2 text-left font-semibold wrap-anywhere"
             dir="auto"

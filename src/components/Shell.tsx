@@ -17,6 +17,7 @@ import Dialog from './Dialog';
 import Shortcuts from './Shortcuts';
 
 const YOUR_CHATS = 'your chats';
+const icon = (Icon: LucideIcon) => <Icon size={22} aria-hidden="true" />;
 
 /** Where "Chats" leads: next to the list, the conversation you had open is still there. */
 function useChatsPath() {
@@ -128,24 +129,21 @@ export default function Shell({
       : { to, state: { back: here } };
   const item = (
     to: string,
-    Icon: LucideIcon,
+    picture: ReactNode,
     text: string,
     count = 0,
+    /** Also on the pages below it. */
     inside?: boolean,
   ) => (
     <NavLink
       {...(inside ? { to } : link(to))}
-      end
+      end={to !== '/settings'}
       aria-current={inside ? 'page' : undefined}
       className={({ isActive }) =>
-        `relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors md:w-full md:flex-none md:py-2 ${
-          (inside ?? isActive)
-            ? 'bg-white/14 text-white'
-            : 'text-on-deep/75 hover:bg-white/8 hover:text-white'
-        }`
+        `nav-item ${(inside ?? isActive) ? 'nav-item-on' : ''}`
       }
     >
-      <Icon size={22} aria-hidden="true" />
+      <span className="nav-picture">{picture}</span>
       {text}
       {count > 0 && (
         <span className="bg-accent text-on-accent absolute top-1 left-1/2 ml-1.5 min-w-4.5 rounded-full px-1 text-center text-[0.68rem] leading-4.5 font-bold">
@@ -160,7 +158,7 @@ export default function Shell({
     <div className="flex h-dvh flex-col-reverse md:flex-row">
       <nav
         aria-label="Main"
-        className={`bg-deep flex shrink-0 gap-1 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-22 md:flex-col md:px-2 md:py-4 ${hideNavOnPhone ? 'max-md:hidden' : ''}`}
+        className={`nav flex shrink-0 gap-1 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-[88px] md:flex-col md:px-2 md:py-4 ${hideNavOnPhone ? 'max-md:hidden' : ''}`}
       >
         <Link
           to={chats}
@@ -169,23 +167,12 @@ export default function Shell({
         >
           <img src="/icon.svg" alt="" className="size-10" />
         </Link>
-        {item(chats, MessagesSquare, 'Chats', unread, inChats)}
-        {item('/discover', Compass, 'Discover')}
-        {item('/inbox', Bell, 'Inbox', notices)}
-        {item('/starred', Star, 'Starred')}
-        <NavLink
-          {...link('/settings')}
-          className={({ isActive }) =>
-            `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors md:mt-auto md:w-full md:flex-none md:py-2 ${
-              isActive
-                ? 'bg-white/14 text-white'
-                : 'text-on-deep/75 hover:bg-white/8 hover:text-white'
-            }`
-          }
-        >
-          <Avatar user={me} size={24} />
-          Settings
-        </NavLink>
+        {item(chats, icon(MessagesSquare), 'Chats', unread, inChats)}
+        {item('/discover', icon(Compass), 'Discover')}
+        {item('/inbox', icon(Bell), 'Inbox', notices)}
+        {item('/starred', icon(Star), 'Starred')}
+        <span className="grow max-md:hidden" />
+        {item('/settings', <Avatar user={me} size={24} />, 'Settings')}
       </nav>
       <div className="min-h-0 min-w-0 flex-1">{children}</div>
       {helping && (
@@ -228,7 +215,7 @@ export function Page({
   );
   const look = 'button-plain -ml-3 mb-3 max-w-full';
   return (
-    <main className="h-full overflow-y-auto">
+    <main className="bg-canvas h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-12 sm:px-8 sm:pt-10">
         {state?.back ? (
           <button className={look} onClick={() => navigate(-1)}>
@@ -239,7 +226,7 @@ export function Page({
             {back}
           </Link>
         )}
-        <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
           {action}
         </div>

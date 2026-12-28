@@ -159,7 +159,7 @@ export default function DrawDialog({
           {Object.entries(COLOURS).map(([name, value]) => (
             <label
               key={name}
-              title={name}
+              data-tip={name}
               className="border-line has-checked:ring-brand has-focus-visible:outline-brand relative grid size-9 cursor-pointer place-items-center rounded-full border has-checked:ring-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-4"
               style={{ background: value }}
             >
@@ -179,7 +179,7 @@ export default function DrawDialog({
           {Object.keys(PENS).map((name, i) => (
             <label
               key={name}
-              title={name}
+              data-tip={name}
               className="hover:bg-field has-checked:bg-tint has-focus-visible:outline-brand relative grid size-10 cursor-pointer place-items-center rounded-xl has-focus-visible:outline-2"
             >
               <input
@@ -203,7 +203,6 @@ export default function DrawDialog({
             type="button"
             className="icon-button"
             aria-label="Undo"
-            title="Undo"
             disabled={!lines.length}
             onClick={() => setLines(lines.slice(0, -1))}
           >
@@ -213,7 +212,6 @@ export default function DrawDialog({
             type="button"
             className="icon-button"
             aria-label="Start again"
-            title="Start again"
             disabled={!lines.length}
             onClick={() => setLines([])}
           >

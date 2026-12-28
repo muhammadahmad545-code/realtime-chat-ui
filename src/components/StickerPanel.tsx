@@ -125,7 +125,7 @@ export default function StickerPanel({
               type="button"
               className={CELL}
               aria-label={`Send sticker: ${stickerName(name)}`}
-              title={stickerName(name)}
+              data-tip={stickerName(name)}
               onClick={() => onPick(name)}
             >
               <Sticker sticker={name} size="100%" />

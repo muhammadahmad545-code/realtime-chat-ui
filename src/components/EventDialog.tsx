@@ -107,8 +107,8 @@ export default function EventDialog({
             dir="auto"
             value={place}
             onChange={(event) => setPlace(event.target.value)}
-            placeholder="An address opens on a map"
-            maxLength={120}
+            placeholder="Address, map link or call link"
+            maxLength={500}
             autoComplete="off"
           />
         </div>

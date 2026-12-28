@@ -1,6 +1,9 @@
 import { Fragment, type ReactNode } from 'react';
 import { EVERYONE, splitText, type TextPart } from '../lib/messages';
 
+/** Longer addresses take up several lines and tell nobody anything. */
+const LONG_LINK = 60;
+
 /** A message with links, names and styles. Nothing in it is ever treated as HTML. */
 export default function MessageText({
   text,
@@ -15,12 +18,15 @@ export default function MessageText({
 }) {
   const show = (part: TextPart): ReactNode => {
     if (part.href) {
+      const long = part.text.length > LONG_LINK;
       return (
         <a
           href={part.href}
           target="_blank"
           rel="noopener noreferrer nofollow"
-          className="underline underline-offset-2"
+          // A long address stays on one line; copying it still copies all of it.
+          className={`underline underline-offset-2 ${long ? 'inline-block max-w-full truncate align-bottom' : ''}`}
+          data-tip={long ? part.text : undefined}
         >
           {part.text}
         </a>

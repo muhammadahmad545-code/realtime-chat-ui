@@ -164,6 +164,9 @@ export async function member(room: string) {
 
 export const messagesIn = (page: Page) =>
   page.getByRole('list', { name: 'Messages', exact: true });
+/** The newest message with this text. The days around the messages are lists too. */
+export const messageWith = (page: Page, text: string) =>
+  messagesIn(page).getByRole('listitem').filter({ hasText: text }).last();
 export const box = (page: Page) =>
   page.getByRole('textbox', { name: /^Message / });
 export const roomLink = (page: Page, room: string) =>
@@ -200,12 +203,9 @@ export async function openPanel(page: Page, button: string | RegExp) {
 
 /** Opens the menu of the message with this text. */
 export async function actionsFor(page: Page, text: string) {
-  const message = messagesIn(page).getByRole('listitem').filter({
-    hasText: text,
-  });
-  await message.last().hover();
+  const message = messageWith(page, text);
+  await message.hover();
   await message
-    .last()
     .getByRole('button', { name: /^Actions for this message/ })
     .click();
   return page.getByRole('dialog', { name: 'Message actions' });

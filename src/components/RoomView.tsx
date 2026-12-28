@@ -1,9 +1,14 @@
 import {
   ArrowDown,
   ArrowLeft,
+  CalendarSearch,
   EllipsisVertical,
+  ImageIcon,
+  Info,
   Lock,
+  Pin,
   Search,
+  Star,
   Timer,
   UsersRound,
 } from 'lucide-react';
@@ -18,7 +23,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useChat } from '../lib/chat';
-import { dayName, untilTime } from '../lib/dates';
+import { dayName, idAt, inSentence, untilTime } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import {
   canEdit,
@@ -35,13 +40,14 @@ import {
   seenBy,
   sentence,
   titleOf,
-  toRows,
+  toDays,
   type Gone,
 } from '../lib/messages';
-import type { Answer, Member, Message, User } from '../lib/types';
+import type { Answer, HistoryPage, Member, Message, User } from '../lib/types';
 import { stillAt } from '../lib/stillAt';
 import { useUi } from '../lib/ui';
 import { useRoom, type Problem } from '../lib/useRoom';
+import { useStar } from '../lib/useStar';
 import Avatar from './Avatar';
 import Celebration from './Celebration';
 import ChatMenu from './ChatMenu';
@@ -49,7 +55,9 @@ import { NextEvent } from './ComingUp';
 import Composer from './Composer';
 import DeleteDialog from './DeleteDialog';
 import ForwardDialog from './ForwardDialog';
+import GoToDay from './GoToDay';
 import MessageItem, { OutgoingItem } from './MessageItem';
+import { MenuItem } from './Menu';
 import type { MessageActions } from './MessageMenu';
 import MuteDialog from './MuteDialog';
 import PeopleDialog from './PeopleDialog';
@@ -150,6 +158,8 @@ export default function RoomView({ name }: { name: string }) {
   /** Where the button of the three dots is, when its menu is open. */
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [muting, setMuting] = useState(false);
+  const [pickingDay, setPickingDay] = useState(false);
+  const star = useStar();
   const pictures = useMemo(
     () => messages.filter((message) => message.image),
     [messages],
@@ -170,7 +180,7 @@ export default function RoomView({ name }: { name: string }) {
   const role = room?.role ?? 'member';
   const muted = !!room?.mutedUntil;
   const silent = !!room && !mayWrite(room);
-  const rows = useMemo(() => toRows(messages), [messages]);
+  const days = useMemo(() => toDays(messages), [messages]);
   const saved = useMemo(
     () => new Set(messages.map((m) => m.clientId).filter(Boolean)),
     [messages],
@@ -181,7 +191,10 @@ export default function RoomView({ name }: { name: string }) {
   const myLast = messages.findLast((m) => m.sender === me.username);
   const missed = atBottom
     ? 0
-    : messages.filter((m) => m._id > leftAt && m.sender !== me.username).length;
+    : hasNewer
+      ? (chat.rooms?.find((one) => one.name === name)?.unread ?? 0)
+      : messages.filter((m) => m._id > leftAt && m.sender !== me.username)
+          .length;
   /** The first message you had not read when you came in. */
   const firstNew =
     r.readBefore &&
@@ -338,6 +351,24 @@ export default function RoomView({ name }: { name: string }) {
     setAtBottom(true);
   };
 
+  /** Shows the first message of a day, or of the next day that has one. */
+  const goToDay = (day: Date, begin: boolean) =>
+    attempt(async () => {
+      const { messages } = await call<HistoryPage>(
+        `/chat/${name}?around=${idAt(day)}`,
+      );
+      const start = day.toISOString();
+      const first =
+        messages.find(({ createdAt }) => createdAt >= start) ?? messages.at(-1);
+      if (!first) return toast('Nothing is written here yet');
+      if (!begin && dayName(first.createdAt) !== dayName(start)) {
+        toast(
+          `Nothing was written that day. This is from ${inSentence(first.createdAt)}.`,
+        );
+      }
+      await jump(first._id);
+    });
+
   const jump = async (id: string) => {
     stick.current = false;
     goingDown.current = false;
@@ -382,13 +413,7 @@ export default function RoomView({ name }: { name: string }) {
       ),
     report: setReporting,
     forward: setForwarding,
-    save: (message: Message, on: boolean) =>
-      attempt(
-        () => call(`/saved/${message._id}`, { method: on ? 'PUT' : 'DELETE' }),
-        on
-          ? 'Starred. You find it under Starred messages.'
-          : 'The star is removed',
-      ),
+    save: star,
     info: ({ _id }: Message) => setPeople({ id: _id, of: 'info' }),
     votes: ({ _id }: Message) => setPeople({ id: _id, of: 'votes' }),
     vote: (message: Message, options: number[]) =>
@@ -586,11 +611,11 @@ export default function RoomView({ name }: { name: string }) {
     <div className="flex h-full min-w-0">
       <section
         aria-label={direct ? `Conversation with ${title}` : `Group ${title}`}
-        className="flex min-w-0 flex-1 flex-col"
+        className="bg-canvas relative flex min-w-0 flex-1 flex-col"
       >
         <header
           ref={header}
-          className="border-line flex items-center gap-1 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-4"
+          className="border-line bg-raised @container relative z-20 flex items-center gap-1 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-4"
         >
           <Link
             to="/"
@@ -629,21 +654,20 @@ export default function RoomView({ name }: { name: string }) {
             </span>
           </button>
           <button
-            className="icon-button"
+            // With large text on a small phone the name needs the room. The info has both.
+            className="icon-button @max-[18.9rem]:hidden"
             onClick={() => toggle('search')}
             aria-pressed={panel === 'search'}
             aria-label="Search messages"
-            title="Search messages"
           >
             <Search size={20} />
           </button>
           {!direct && (
             <button
-              className="icon-button flex w-auto gap-1.5 px-3 font-semibold tabular-nums"
+              className="icon-button flex w-auto gap-1.5 px-3 font-semibold tabular-nums @max-[18.9rem]:hidden"
               onClick={() => toggle('people')}
               aria-pressed={panel === 'people'}
               aria-label={`Members, ${online} online`}
-              title={`Members, ${online} online`}
             >
               <UsersRound size={20} />
               {online}
@@ -656,7 +680,6 @@ export default function RoomView({ name }: { name: string }) {
             }
             disabled={!room}
             aria-label="Chat menu"
-            title="Chat menu"
             aria-haspopup="dialog"
           >
             <EllipsisVertical size={21} />
@@ -742,46 +765,58 @@ export default function RoomView({ name }: { name: string }) {
                 </div>
               )}
               <ol aria-label="Messages">
-                {rows.map(({ message, newDay, first, last }) => {
-                  const mine = message.sender === me.username;
-                  const seen = mine ? seenBy(message, r.readers) : [];
-                  return (
-                    <Fragment key={message._id}>
-                      {newDay && (
-                        <li className="text-soft mt-6 text-center text-sm font-medium">
-                          {dayName(message.createdAt)}
-                        </li>
-                      )}
-                      {message._id === firstNew && (
-                        <li className="mt-5 flex items-center gap-3 text-sm font-semibold">
-                          <span className="bg-accent h-0.5 flex-1 rounded-full" />
-                          New
-                          <span className="bg-accent h-0.5 flex-1 rounded-full" />
-                        </li>
-                      )}
-                      <MessageItem
-                        message={message}
-                        first={first || message._id === firstNew}
-                        last={last}
-                        me={me.username}
-                        role={role}
-                        muted={muted}
-                        silent={silent}
-                        seenText={
-                          seen.length
-                            ? direct
-                              ? 'Seen'
-                              : `Seen by ${listNames(seen.map(nameOf))}`
-                            : 'Sent'
-                        }
-                        showSeen={message === myLast}
-                        found={found === message._id}
-                        saved={chat.saved.has(message._id)}
-                        actions={actions}
-                      />
-                    </Fragment>
-                  );
-                })}
+                {days.map(({ day, rows }) => (
+                  <li key={day}>
+                    {/* Stays on top while you look at this day. */}
+                    <div className="pointer-events-none sticky top-0 z-10 mt-6 flex justify-center">
+                      <button
+                        // A finger that aims at the message below must not open it; the menu has it too.
+                        className="day pointer-events-auto pointer-coarse:pointer-events-none"
+                        data-tip="Go to another day"
+                        onClick={() => setPickingDay(true)}
+                      >
+                        {dayName(rows[0]!.message.createdAt)}
+                      </button>
+                    </div>
+                    <ol>
+                      {rows.map(({ message, first, last }) => {
+                        const mine = message.sender === me.username;
+                        const seen = mine ? seenBy(message, r.readers) : [];
+                        return (
+                          <Fragment key={message._id}>
+                            {message._id === firstNew && (
+                              <li className="mt-5 flex items-center gap-3 text-sm font-semibold">
+                                <span className="bg-accent h-0.5 flex-1 rounded-full" />
+                                New
+                                <span className="bg-accent h-0.5 flex-1 rounded-full" />
+                              </li>
+                            )}
+                            <MessageItem
+                              message={message}
+                              first={first || message._id === firstNew}
+                              last={last}
+                              me={me.username}
+                              role={role}
+                              muted={muted}
+                              silent={silent}
+                              seenText={
+                                seen.length
+                                  ? direct
+                                    ? 'Seen'
+                                    : `Seen by ${listNames(seen.map(nameOf))}`
+                                  : 'Sent'
+                              }
+                              showSeen={message === myLast}
+                              found={found === message._id}
+                              saved={chat.saved.has(message._id)}
+                              actions={actions}
+                            />
+                          </Fragment>
+                        );
+                      })}
+                    </ol>
+                  </li>
+                ))}
                 {waiting.map((item) => (
                   <OutgoingItem
                     key={item.clientId}
@@ -795,13 +830,16 @@ export default function RoomView({ name }: { name: string }) {
           </div>
           {(!atBottom || hasNewer) && (
             <button
-              className={`shadow-float absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full px-4 text-sm font-semibold ${missed ? 'bg-accent text-on-accent' : 'bg-raised text-ink'}`}
+              className={`shadow-float absolute right-4 bottom-3 z-20 flex min-h-11 items-center gap-2 rounded-full text-sm font-semibold transition hover:-translate-y-0.5 sm:right-6 ${missed ? 'bg-accent text-on-accent px-4' : 'bg-raised text-ink border-line size-11 justify-center border'}`}
+              data-tip={missed ? undefined : 'Newest messages'}
               onClick={() => void goToNewest()}
             >
-              <ArrowDown size={18} />
-              {missed
-                ? `${missed} new ${missed === 1 ? 'message' : 'messages'}`
-                : 'Newest messages'}
+              <ArrowDown size={19} aria-hidden="true" />
+              {missed ? (
+                `${missed} new ${missed === 1 ? 'message' : 'messages'}`
+              ) : (
+                <span className="sr-only">Newest messages</span>
+              )}
             </button>
           )}
         </div>
@@ -838,12 +876,12 @@ export default function RoomView({ name }: { name: string }) {
         {other && (other.username === GONE || room?.blocked) ? (
           <CannotWrite person={other} />
         ) : muted ? (
-          <p className="bg-field text-soft m-3 rounded-2xl px-4 py-3 text-center sm:mx-5">
+          <p className="closed-box">
             An admin has muted you until {untilTime(room!.mutedUntil!)}. You can
             still read.
           </p>
         ) : silent ? (
-          <p className="bg-field text-soft m-3 rounded-2xl px-4 py-3 text-center sm:mx-5">
+          <p className="closed-box">
             Only admins can write in this group. You can react and vote.
           </p>
         ) : (
@@ -996,11 +1034,38 @@ export default function RoomView({ name }: { name: string }) {
       )}
       {menu && room && (
         <ChatMenu
+          title="Chat menu"
           room={room}
           at={menu}
+          shift={250}
           onClose={() => setMenu(null)}
-          onPanel={setPanel}
           onMute={() => setMuting(true)}
+        >
+          {(
+            [
+              [Info, direct ? 'Contact info' : 'Group info', 'about'],
+              [Search, 'Search', 'search'],
+              [ImageIcon, 'Media, links and docs', 'shared'],
+              [Star, 'Starred messages', 'starred'],
+              [Pin, 'Pinned messages', 'pins'],
+            ] as const
+          ).map(([Icon, text, part]) => (
+            <MenuItem key={part} Icon={Icon} onClick={() => setPanel(part)}>
+              {text}
+            </MenuItem>
+          ))}
+          <MenuItem Icon={CalendarSearch} onClick={() => setPickingDay(true)}>
+            Go to a day
+          </MenuItem>
+        </ChatMenu>
+      )}
+      {pickingDay && room && (
+        <GoToDay
+          since={
+            messages[0] && !r.hasMore ? messages[0].createdAt : room.createdAt
+          }
+          onClose={() => setPickingDay(false)}
+          onGo={(day, begin) => void goToDay(day, begin)}
         />
       )}
       {muting && room && (
@@ -1025,7 +1090,7 @@ function CannotWrite({ person }: { person: User }) {
   const block = useBlock();
   const gone = person.username === GONE;
   return (
-    <div className="bg-field text-soft m-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3 text-center sm:mx-5">
+    <div className="closed-box flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
       <p>
         {gone
           ? 'This person deleted their account. You can still read the messages.'
@@ -1050,7 +1115,7 @@ function Loading() {
       {[56, 40, 64, 32].map((width, i) => (
         <div
           key={width}
-          className={`bg-field h-11 animate-pulse rounded-2xl ${i % 3 === 2 ? 'ml-auto' : ''}`}
+          className={`skeleton h-11 rounded-2xl ${i % 3 === 2 ? 'ml-auto' : ''}`}
           style={{ width: `${width}%` }}
         />
       ))}

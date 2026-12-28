@@ -3,6 +3,7 @@ import type { User } from '../../lib/types';
 import { useLoad } from '../../lib/useLoad';
 import Avatar from '../Avatar';
 import Problem from '../Problem';
+import { LoadingRows } from '../States';
 
 /** They cannot write to you or invite you. */
 export default function Blocked() {
@@ -11,7 +12,7 @@ export default function Blocked() {
     events: ['blocked'],
   });
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <p className="text-soft">Loading…</p>;
+  if (!data) return <LoadingRows />;
   if (!data.length) {
     return (
       <p className="text-soft">

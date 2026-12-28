@@ -4,11 +4,13 @@
 
 A real-time chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [realtime-chat-api](https://github.com/muhammadahmad545-code/realtime-chat-api) (NestJS and MongoDB).
 
-![A group with a mention, a sticker, a poll and the group info](docs/screenshots/chat.png)
+![A group with a poll, an event and the group info](docs/screenshots/chat.png)
 
-| Dark colours                                                      | A direct message                                                                                        | Find a group                                    |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| ![The same group in dark colours](docs/screenshots/chat-dark.png) | ![A conversation between two people, with a document and the contact info](docs/screenshots/direct.png) | ![Public groups](docs/screenshots/discover.png) |
+![The start screen: what is new and what is planned next](docs/screenshots/home.png)
+
+| Dark colours                                                      | A direct message                                                                         | Find a group                                    |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| ![The same group in dark colours](docs/screenshots/chat-dark.png) | ![A conversation between two people, with the contact info](docs/screenshots/direct.png) | ![Public groups](docs/screenshots/discover.png) |
 
 ![Stickers, for everyone and your own](docs/screenshots/stickers.png)
 
@@ -23,17 +25,18 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Groups**: public groups anyone can find and join, or private groups that only invited people know about. Each has a name, a picture or an emoji, and a description. Invite someone by username, with a link that you can replace, or by showing a QR code.
 - **Direct messages**: search for a username, or choose from the people you know, and write to one person. Block someone you do not want to hear from.
 - **Notes to yourself**: a chat that only you can see, for lists, links and files.
+- **Start screen**: what is new, what is planned next, and one click to write to someone, start or find a group, or invite a friend.
 - **Your chats**: show all, the unread ones, your favourites or only groups. The menu with the three dots leads to a new group, your starred messages, events and the settings.
 - **Messages**: text, pictures, documents, stickers, emoji, answers, reactions, editing, deleting and pins. Languages written from right to left, such as Urdu, are shown correctly.
 - **Documents**: PDF, Word, Excel, PowerPoint, text and zip files up to 10 MB, several at once.
 - **Stickers**: send one from the set that is there, make your own from a picture or a drawing, and keep the ones others send you.
 - **Voice messages**: record up to five minutes, listen before you send, skip through and play faster.
 - **Polls**: ask a question with up to ten answers. Votes appear live, everyone can see who chose what, and you can end the poll.
-- **Events**: plan a dinner or a match with a time, a length and a place. Everyone says if they come, the next event is on top of the chat, and all your events are on one page. One click opens Google Calendar with everything filled in, a file does the same for other calendars, and an address opens on a map. Those who come are reminded half an hour before.
+- **Events**: plan a dinner or a match with a time, a length and a place. Everyone says if they come, the next event is on top of the chat, and all your events are on one page. One click opens Google Calendar with everything filled in, a file does the same for other calendars, and the place is a button that opens the map or the call. Those who come are reminded half an hour before.
 - **Reminders**: be told about a message again in an hour, tomorrow or at any time.
 - **Pictures and drawings**: send up to ten pictures at once, draw on them or on empty paper, and look through all pictures of a chat on the whole screen.
 - **Forward and star**: send a copy of a message to other chats, or star it to find it again on your private list.
-- **Search everything**: one search for all your chats and the messages in them, or inside one chat. A result opens the chat at that message. Ctrl+K (Command+K on a Mac) starts it from any page.
+- **Search everything**: one search for all your chats and the messages in them, or inside one chat. A result opens the chat at that message. Ctrl+K (Command+K on a Mac) starts it from any page. "Go to a day" shows what was written on any date.
 - **Send later**: write a message now and choose when it goes out. Until then only you can see it, change it or send it at once.
 - **Group info and contact info**: who is in it, what it is about, the pictures, documents, links, recordings and events shared there, your starred messages, and the groups you and a person have in common.
 - **Mute**: silence a chat for eight hours, a week or always, and choose if mentions still reach you.
@@ -43,15 +46,17 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Delete a chat**: from your own list, with all its messages, while everyone else keeps theirs. You stay in a group, and a chat comes back with the next message. The owner can also delete a group for everyone.
 - **Your order**: keep the chats you use most at the top, mark a chat as unread to come back to it, and archive those you do not need now. They stay apart and quiet.
 - **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
-- **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. Pause them for an hour, eight hours or until the morning.
+- **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. A soft sound for new messages, if you turn it on. Pause them for an hour, eight hours or until the morning.
 - **Running a group**: call everybody with `@everyone`, let only admins write, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
 - **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Every chat has its own queue, so a big file in one does not hold up the others, and a file on its way shows how far it is and can be stopped. Anything you missed is loaded.
 - **Invite a friend**: a link and a QR code that lead to a chat with you, also for someone without an account.
 - **Always current**: groups, people, reports and lists change on screen as they happen, without reloading.
 - **Easy to move around**: every page has a way back to where you were. Panels and dialogs close with a click outside or Escape, one at a time.
-- **Nothing typed is lost**: half-written messages, profile changes and group settings are kept while you look at something else, and a dialog asks before it throws text away.
-- **Your look**: light or dark, six colours and five backgrounds for your chats.
+- **Easy to understand**: every button with only a picture says what it does, when you point at it or reach it with the keyboard.
+- **Undo**: take back archiving a chat, moving it to the top or removing a star.
+- **Nothing typed is lost**: half-written messages (marked as a draft in your list), profile changes and group settings are kept while you look at something else, and a dialog asks before it throws text away.
+- **Your look**: light or dark, six colours, four text sizes and five backgrounds for your chats.
 - **On your home screen**: it can be installed like an app, on a phone or a computer.
 - **Made for fingers**: on a phone, pull a message to the right to answer it, and hold a message or a chat for its menu.
 - **Comfort**: everything works with a keyboard, with shortcuts for the most used things (Ctrl+/ lists them).
@@ -106,6 +111,8 @@ Put the `dist` folder on any host for static websites. The address of the server
 - In the code and in the server a group is called a room.
 - `src/lib/chat.tsx` holds the one live connection, your chats, the inbox and the messages waiting to be sent.
 - A conversation between two people is a room for two without an owner, so it works with the same code. `src/lib/useLoad.ts` loads everything else and keeps it current: on live events, after a lost connection, and when you come back to the tab.
+- `src/lib/place.ts` turns the place of an event into a name and buttons. Only known addresses of maps and calls are called that; any other link shows where it leads.
+- `src/components/Tooltips.tsx` is the one hint for all buttons. A button only needs an `aria-label` or `data-tip`.
 - `src/lib/useRecorder.ts` records voice messages. Leaving the room while recording keeps what was said.
 - `src/lib/useDraft.ts` keeps the unsaved changes of a form. The open side panel is part of the browser's history, so the back button of a phone closes it first.
 - `src/lib/useRoom.ts` opens a room. It starts listening before it loads the history, so nothing sent in between is missed.

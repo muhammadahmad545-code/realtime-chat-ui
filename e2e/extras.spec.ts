@@ -6,6 +6,7 @@ import {
   enter,
   makeRoom,
   messagesIn,
+  messageWith,
   openAs,
   openPanel,
   person,
@@ -231,9 +232,7 @@ test('a message is forwarded to a room and a person', async ({ browser }) => {
       .getByRole('link')
       .filter({ has: cat.page.getByText(chat, { exact: true }) })
       .click();
-    const message = messagesIn(cat.page)
-      .getByRole('listitem')
-      .filter({ hasText: 'Pass this on' });
+    const message = messageWith(cat.page, 'Pass this on');
     await expect(message).toContainText('Forwarded');
     await expect(message).not.toContainText(ann.username);
   }

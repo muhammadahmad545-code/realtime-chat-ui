@@ -10,13 +10,16 @@ import {
 } from '../../lib/desktop-notifications';
 import { isApplePhone, isInstalled } from '../../lib/install';
 import { stopPush, syncPush, type PushSettings } from '../../lib/push';
+import { setSound, soundOn } from '../../lib/sound';
 import { useUi } from '../../lib/ui';
 import { useMinute } from '../../lib/useMinute';
+import SwitchInput from '../SwitchInput';
 
 export default function NotificationSettings() {
   return (
     <>
       <Notifications />
+      <Sound />
       <Pause />
       <p className="text-soft mt-6">
         To mute one chat only, open its menu in the list or its info.
@@ -67,14 +70,7 @@ function Notifications() {
   return (
     <>
       <label className="relative flex cursor-pointer items-center gap-3">
-        <input
-          type="checkbox"
-          role="switch"
-          className="peer sr-only"
-          checked={on}
-          onChange={() => void toggle()}
-        />
-        <span aria-hidden="true" className="switch" />
+        <SwitchInput on={on} onChange={() => void toggle()} />
         <span className="font-semibold">Show notifications on this device</span>
       </label>
       <p className="text-soft mt-2 text-sm">
@@ -93,6 +89,28 @@ function Notifications() {
   );
 }
 
+function Sound() {
+  const [on, setOn] = useState(soundOn);
+  return (
+    <div className="mt-6">
+      <label className="relative flex cursor-pointer items-center gap-3">
+        <SwitchInput
+          on={on}
+          onChange={(next) => {
+            setSound(next);
+            setOn(next);
+          }}
+        />
+        <span className="font-semibold">Play a sound for new messages</span>
+      </label>
+      <p className="text-soft mt-2 text-sm">
+        While Realtime Chat is open. Not for the chat you are reading, and not
+        for chats you muted.
+      </p>
+    </div>
+  );
+}
+
 /** Minutes until it is nine in the morning again. */
 const untilMorning = () => {
   const today = atHour(9, 0);
@@ -101,15 +119,18 @@ const untilMorning = () => {
 };
 
 function Pause() {
-  const { call, pausedUntil } = useChat();
+  const { call, pausedUntil, setPausedUntil } = useChat();
   const { attempt } = useUi();
   useMinute();
   const paused = !!pausedUntil && isAhead(new Date(pausedUntil));
   const pause = (minutes: number, done: string) =>
-    void attempt(
-      () => call('/push/pause', { method: 'PUT', body: { minutes } }),
-      done,
-    );
+    void attempt(async () => {
+      const now = await call<Pick<PushSettings, 'pausedUntil'>>('/push/pause', {
+        method: 'PUT',
+        body: { minutes },
+      });
+      setPausedUntil(now.pausedUntil);
+    }, done);
   const button = (text: string, minutes: () => number) => (
     <button
       className="button-quiet px-3 text-sm"

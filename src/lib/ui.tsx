@@ -1,13 +1,17 @@
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import Dialog from '../components/Dialog';
+import { CTRL } from './keys';
+import { useSession } from './session';
 
 interface Question {
   title: string;
@@ -17,32 +21,58 @@ interface Question {
   cancel?: string;
   danger?: boolean;
 }
+/** A button on a short message, mostly to take something back. */
+interface ToastAction {
+  text: string;
+  act: () => unknown;
+}
 interface UiContext {
   /** Shows a short message at the bottom for a few seconds. */
-  toast: (text: string, isError?: boolean) => void;
+  toast: (text: string, isError?: boolean, action?: ToastAction) => void;
   /** Asks before something that cannot be undone. */
   confirm: (question: Question) => Promise<boolean>;
   /** Runs an action and shows the reason if it fails. True when it worked. */
-  attempt: (action: () => Promise<unknown>, done?: string) => Promise<boolean>;
+  attempt: (
+    action: () => Promise<unknown>,
+    done?: string,
+    /** Takes it back. The message then has a button for it. */
+    undo?: () => unknown,
+  ) => Promise<boolean>;
 }
 const Context = createContext<UiContext | null>(null);
 const TOAST_MS = 4500;
+/** Long enough to read it and reach the button. */
+const ACTION_MS = 8000;
+const TICK_MS = 250;
+interface Shown {
+  text: string;
+  isError: boolean;
+  action?: ToastAction;
+  /** Who can press the button: nobody else sees it after signing out. */
+  token?: string;
+}
+const NOTHING: Shown = { text: '', isError: false };
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  const [message, setMessage] = useState({ text: '', isError: false });
+  const token = useSession().session?.token;
+  const [message, setMessage] = useState(NOTHING);
   const [question, setQuestion] = useState<
     (Question & { answer: (yes: boolean) => void }) | null
   >(null);
   const timer = useRef(0);
 
-  const toast = useCallback((text: string, isError = false) => {
-    clearTimeout(timer.current);
-    setMessage({ text, isError });
-    timer.current = window.setTimeout(
-      () => setMessage({ text: '', isError: false }),
-      TOAST_MS,
-    );
-  }, []);
+  const toast = useCallback(
+    (text: string, isError = false, action?: ToastAction) => {
+      clearTimeout(timer.current);
+      setMessage({ text, isError, action, token });
+      // One with a button closes itself, as it waits for whoever is on the way to it.
+      if (action) return;
+      timer.current = window.setTimeout(() => setMessage(NOTHING), TOAST_MS);
+    },
+    [token],
+  );
+
+  const clear = useCallback(() => setMessage(NOTHING), []);
 
   const confirm = useCallback(
     (next: Question) =>
@@ -59,10 +89,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
   );
 
   const attempt: UiContext['attempt'] = useCallback(
-    async (action, done) => {
+    async (action, done, undo) => {
       try {
         await action();
-        if (done) toast(done);
+        if (done) toast(done, false, undo && { text: 'Undo', act: undo });
         return true;
       } catch (error) {
         toast((error as Error).message, true);
@@ -98,24 +128,66 @@ export function UiProvider({ children }: { children: ReactNode }) {
           </div>
         </Dialog>
       )}
+      {message.action && message.token === token && (
+        <ActionKeys
+          key={message.text}
+          act={message.action.act}
+          onClose={clear}
+        />
+      )}
       <Toast
-        {...message}
-        onClose={() => setMessage({ text: '', isError: false })}
+        {...(message.action && message.token !== token ? NOTHING : message)}
+        onClose={clear}
       />
     </Context.Provider>
   );
+}
+
+/** The time a message with a button stays, and the key that presses the button. */
+function ActionKeys({
+  act,
+  onClose,
+}: {
+  act: () => unknown;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    let left = ACTION_MS;
+    const tick = window.setInterval(() => {
+      if (document.querySelector('.toast:is(:hover, :focus-within)')) return;
+      left -= TICK_MS;
+      if (left <= 0) onClose();
+    }, TICK_MS);
+    const press = (event: KeyboardEvent) => {
+      const undo =
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'z';
+      // In a text field it takes back what was typed.
+      const field = (event.target as Element).closest?.(
+        'input, textarea, [contenteditable]',
+      );
+      if (!undo || (field && 'value' in field && field.value)) return;
+      event.preventDefault();
+      onClose();
+      act();
+    };
+    document.addEventListener('keydown', press);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('keydown', press);
+    };
+  }, [act, onClose]);
+  return null;
 }
 
 /** A popover, because an open dialog covers everything else on the page. */
 function Toast({
   text,
   isError,
+  action,
   onClose,
-}: {
-  text: string;
-  isError: boolean;
-  onClose: () => void;
-}) {
+}: Shown & { onClose: () => void }) {
   const show = useCallback(
     (element: HTMLDivElement | null) => {
       if (element && text) {
@@ -139,7 +211,21 @@ function Toast({
           }}
           className={`toast ${isError ? 'bg-danger text-on-danger' : 'bg-ink text-ground'}`}
         >
-          {text}
+          {isError ? (
+            <CircleAlert size={19} aria-hidden="true" className="shrink-0" />
+          ) : (
+            <CircleCheck size={19} aria-hidden="true" className="shrink-0" />
+          )}
+          <span className="min-w-0 flex-1">{text}</span>
+          {action && (
+            <button
+              className="-my-2 -mr-2 min-h-10 shrink-0 rounded-lg px-3 font-bold underline underline-offset-3 hover:bg-current/15"
+              data-tip={`${CTRL} Z`}
+              onClick={action.act}
+            >
+              {action.text}
+            </button>
+          )}
         </div>
       )}
     </div>

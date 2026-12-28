@@ -161,6 +161,12 @@ export interface ChatName {
   title: string;
   person: User | null;
 }
+/** Some messages of a chat, and whether there are others around them. */
+export interface HistoryPage {
+  messages: Message[];
+  hasMore: boolean;
+  hasNewer: boolean;
+}
 /** A message from any of your chats: one you saved or searched for. */
 export interface MessageInChat {
   message: Message;

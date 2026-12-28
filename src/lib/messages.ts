@@ -135,33 +135,37 @@ const GROUP_MS = 5 * 60_000;
 
 export interface MessageRow {
   message: Message;
-  /** Set on the first message of a day. */
-  newDay: boolean;
   /** First of several messages in a row from one person: shows name and picture. */
   first: boolean;
   /** Last of them: shows the time. */
   last: boolean;
 }
 
-export function toRows(messages: Message[]): MessageRow[] {
-  const day = (message: Message) => new Date(message.createdAt).toDateString();
+const dayOf = (message: Message) => new Date(message.createdAt).toDateString();
+
+/** The messages of each day, and which of them belong together. */
+export function toDays(
+  messages: Message[],
+): { day: string; rows: MessageRow[] }[] {
   const together = (a?: Message, b?: Message) =>
     !!a &&
     !!b &&
     a.sender === b.sender &&
     !b.replyTo &&
-    day(a) === day(b) &&
+    dayOf(a) === dayOf(b) &&
     Date.parse(b.createdAt) - Date.parse(a.createdAt) < GROUP_MS;
 
-  return messages.map((message, i) => {
-    const before = messages[i - 1];
-    return {
+  const days: ReturnType<typeof toDays> = [];
+  messages.forEach((message, i) => {
+    const day = dayOf(message);
+    if (days.at(-1)?.day !== day) days.push({ day, rows: [] });
+    days.at(-1)!.rows.push({
       message,
-      newDay: !before || day(before) !== day(message),
-      first: !together(before, message),
+      first: !together(messages[i - 1], message),
       last: !together(message, messages[i + 1]),
-    };
+    });
   });
+  return days;
 }
 
 /** Who has read up to this message, apart from its sender. */
@@ -331,6 +335,9 @@ export function onlyEmoji(text: string): number {
 export const celebrates = (text: string) =>
   /[🎉🎊🥳]|\bcongrat(s|ulations)\b|\bhappy (birthday|new year)\b/iu.test(text);
 
+/** Something in it is waiting for you. */
+export const isNew = (room: RoomSummary) => room.unread > 0 || room.marked;
+
 /** Chats you keep on top come first; the others stay in their order. */
 export const keptFirst = (rooms: RoomSummary[]) =>
   rooms.toSorted((a, b) => Number(b.top) - Number(a.top));
@@ -394,7 +401,7 @@ export const sentence = (text: string) =>
 export function splitLinks(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let end = 0;
-  for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
     // A full stop, bracket or style sign right after a link belongs to the sentence.
     const url = match[0].replace(/[.,!?;:'"*~]+$|\)+[.,!?;:*~]*$/, (tail) =>
       tail.startsWith(')') && match[0].includes('(') ? tail.slice(0, 1) : '',

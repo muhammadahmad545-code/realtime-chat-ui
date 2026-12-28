@@ -11,6 +11,7 @@ import FileCard from './FileCard';
 import PictureViewer from './PictureViewer';
 import Problem from './Problem';
 import VoicePlayer from './VoicePlayer';
+import { LoadingRows } from './States';
 
 type Kind = 'pictures' | 'files' | 'links' | 'recordings' | 'events';
 interface SharedPage {
@@ -105,7 +106,7 @@ function Things({
   }, [socket]);
 
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <p className="text-soft">Loading…</p>;
+  if (!data) return <LoadingRows />;
   const first = new Set(data.messages.map((m) => m._id));
   const messages = [
     ...data.messages,

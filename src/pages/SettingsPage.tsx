@@ -58,15 +58,15 @@ export default function SettingsPage() {
   return (
     <Shell title={title}>
       <Page title={title} up={{ to: '/settings', text: 'settings' }}>
-        {text && <p className="text-soft -mt-3 mb-6">{text}</p>}
-        {content}
+        {text && <p className="text-soft -mt-3 mb-5">{text}</p>}
+        <div className="card p-5 sm:p-7">{content}</div>
       </Page>
     </Shell>
   );
 }
 
 const ROW =
-  'hover:bg-field flex min-h-16 w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors';
+  '-mx-4 -my-3.5 flex min-h-17 w-[calc(100%+2rem)] items-center gap-4 px-4 py-2.5 text-left transition-colors hover:bg-field focus-visible:-outline-offset-2';
 
 function RowText({
   Icon,
@@ -81,7 +81,7 @@ function RowText({
 }) {
   return (
     <>
-      <span className="bg-tint grid size-11 shrink-0 place-items-center rounded-xl">
+      <span className="bg-tint text-brand grid size-11 shrink-0 place-items-center rounded-xl">
         <Icon size={21} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ function Menu() {
         <Link
           to="/settings/profile"
           state={{ back: 'settings' }}
-          className="bg-field hover:bg-tint mb-4 flex items-center gap-4 rounded-2xl p-4 transition-colors"
+          className="card hover:border-brand/40 mb-4 flex items-center gap-4 p-4 transition-colors"
         >
           <Avatar user={me} size={64} />
           <span className="min-w-0 flex-1">
@@ -145,19 +145,21 @@ function Menu() {
             className="text-soft shrink-0"
           />
         </Link>
-        <ul aria-label="Settings" className="-mx-1 space-y-0.5">
+        <ul aria-label="Your app" className="card-list">
           {page(
             '/settings/appearance',
             Palette,
             'Appearance',
-            'Light or dark, colour, background of your chats',
+            'Light or dark, colour, text size, background',
           )}
           {page(
             '/settings/notifications',
             Bell,
             'Notifications',
-            'On this device, and a pause for all of them',
+            'On this device, sound, and a pause for all of them',
           )}
+        </ul>
+        <ul aria-label="Your things" className="card-list mt-4">
           {page(
             '/events',
             CalendarDays,
@@ -176,6 +178,8 @@ function Menu() {
             'Invite a friend',
             'Your own link and QR code',
           )}
+        </ul>
+        <ul aria-label="Safety" className="card-list mt-4">
           {page(
             '/settings/blocked',
             ShieldBan,
@@ -188,6 +192,8 @@ function Menu() {
             'Account',
             'Password, recovery code, devices, delete account',
           )}
+        </ul>
+        <ul aria-label="On this device" className="card-list mt-4">
           {button(Keyboard, 'Keyboard', 'All keys. Also with Ctrl and /', () =>
             setShowing('keys'),
           )}

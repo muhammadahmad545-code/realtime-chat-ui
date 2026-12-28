@@ -55,11 +55,13 @@ test.describe('events', () => {
     await expect(dialog).toHaveCount(0);
 
     await expect(answer(bob.page, 'I’m coming')).toHaveText(/1 person/);
+    await expect(messagesIn(bob.page).getByRole('time').first()).toHaveText(
+      /^Tomorrow7:00/,
+    );
     await expect(
-      messagesIn(bob.page).getByText(/Tomorrow, 7:00/),
-    ).toBeVisible();
-    await expect(
-      messagesIn(bob.page).getByRole('link', { name: /example.com/ }),
+      messagesIn(bob.page).getByRole('link', {
+        name: 'Open link: example.com',
+      }),
     ).toHaveAttribute('rel', /noopener/);
     await answer(bob.page, 'Maybe').click();
     await answer(bob.page, 'I’m coming').click();
@@ -89,7 +91,7 @@ test.describe('events', () => {
 
     const download = ann.page.waitForEvent('download');
     await messagesIn(ann.page)
-      .getByRole('button', { name: /^File for Apple Calendar/ })
+      .getByRole('button', { name: 'Apple, Outlook' })
       .click();
     const file = await readFile(await (await download).path(), 'utf8');
     expect(file).toContain('SUMMARY:Dinner');

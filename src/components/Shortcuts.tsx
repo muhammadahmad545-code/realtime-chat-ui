@@ -1,6 +1,4 @@
-const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
-const CTRL = isMac ? '⌘' : 'Ctrl';
-const ALT = isMac ? '⌥' : 'Alt';
+import { ALT, CTRL } from '../lib/keys';
 
 const KEYS: [string, string[][]][] = [
   [
@@ -10,6 +8,7 @@ const KEYS: [string, string[][]][] = [
       ['Next chat on the list', ALT, '↓'],
       ['Chat before it', ALT, '↑'],
       ['Close what is open', 'Esc'],
+      ['Take back, while “Undo” shows', CTRL, 'Z'],
       ['Show this list', CTRL, '/'],
     ],
   ],

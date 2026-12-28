@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import { clockTime, dayName, untilTime } from '../lib/dates';
 import { isDirect, preview, titleOf } from '../lib/messages';
@@ -10,7 +10,9 @@ import DirectAbout from './DirectAbout';
 import InviteSection from './InviteSection';
 import Problem from './Problem';
 import RoomSettings, { EditGroup } from './RoomSettings';
+import SearchField from './SearchField';
 import SharedThings from './SharedThings';
+import { LoadingRows } from './States';
 
 export type PanelName =
   'about' | 'people' | 'pins' | 'starred' | 'shared' | 'search' | 'edit';
@@ -76,15 +78,14 @@ export default function RoomPanel({
       ref={ref}
       tabIndex={-1}
       aria-label={room.person ? 'Contact info' : 'Group info'}
-      className="bg-ground border-line fixed inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-88 sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
+      className="bg-canvas border-line panel fixed inset-0 z-30 flex flex-col outline-none sm:left-auto sm:w-[352px] sm:border-l sm:shadow-(--shadow-float) xl:static xl:z-auto xl:shrink-0 xl:shadow-none"
     >
-      <div className="border-line flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 xl:min-h-[4.05rem]">
+      <div className="border-line bg-raised flex items-center gap-0.5 border-b px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 xl:min-h-[4.05rem]">
         {part !== 'about' && (
           <button
             className="icon-button"
             onClick={() => onPanel('about')}
             aria-label={`Back to ${info}`}
-            title={`Back to ${info}`}
           >
             <ArrowLeft size={20} />
           </button>
@@ -238,14 +239,11 @@ function People({
         </div>
       )}
       {room.members.length > MANY && (
-        <input
-          className="field mb-4"
-          type="search"
+        <SearchField
+          label="Search members"
+          className="mb-4"
           value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Search members"
-          aria-label="Search members"
-          maxLength={40}
+          onText={setText}
         />
       )}
       {group(
@@ -303,7 +301,7 @@ function Pins({
   });
 
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <p className="text-soft">Loading…</p>;
+  if (!data) return <LoadingRows />;
   if (!data.length) {
     return (
       <p className="text-soft">
@@ -335,7 +333,7 @@ function Starred({
     events: ['saved', 'message:update', 'messages:gone'],
   });
   if (error) return <Problem text={error} onRetry={reload} />;
-  if (!data) return <p className="text-soft">Loading…</p>;
+  if (!data) return <LoadingRows />;
   const here = data.filter((item) => item.room.name === room);
   if (!here.length) {
     return (
@@ -378,23 +376,12 @@ function SearchMessages({
   const results = typed.length > 1 && typed === query && current ? data : null;
   return (
     <>
-      <div className="relative">
-        <Search
-          size={18}
-          aria-hidden="true"
-          className="text-soft pointer-events-none absolute top-3.5 left-3.5"
-        />
-        <input
-          className="field pl-10"
-          type="search"
-          value={text}
-          onChange={(event) => onText(event.target.value)}
-          placeholder={`Search in ${title}`}
-          aria-label={`Search in ${title}`}
-          maxLength={60}
-          autoFocus
-        />
-      </div>
+      <SearchField
+        label={`Search in ${title}`}
+        value={text}
+        onText={onText}
+        autoFocus
+      />
       {error && <Problem text={error} onRetry={reload} />}
       <p role="status" className="text-soft mt-3 text-sm">
         {!results

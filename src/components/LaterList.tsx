@@ -47,10 +47,10 @@ export default function LaterList({
       <ul
         aria-label="Messages for later"
         hidden={!items.length}
-        className="divide-line divide-y"
+        className="card-list [&[hidden]]:hidden"
       >
         {items.map((item) => (
-          <li key={item._id} className="py-3 first:pt-0">
+          <li key={item._id}>
             <p className="text-soft text-sm">
               {showRoom && (
                 <>
