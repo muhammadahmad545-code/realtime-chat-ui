@@ -56,7 +56,7 @@ export function useEvents(room?: string) {
   return { coming, error, reload };
 }
 
-/** From all your chats: above the inbox, or `alone` on a page of its own. */
+/** From all your chats: above Activity, or `alone` on a page of its own. */
 export default function ComingUp({ alone }: { alone?: boolean }) {
   const { me } = useChat();
   const { coming, error, reload } = useEvents();

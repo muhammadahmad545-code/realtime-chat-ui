@@ -22,8 +22,8 @@ const WHAT = {
   event: 'has an event in',
 };
 
-export default function InboxPage() {
-  const { inbox, inboxError, rooms, call, loadInbox } = useChat();
+export default function ActivityPage() {
+  const { activity, activityError, rooms, call, loadActivity } = useChat();
   useMinute();
   const { attempt } = useUi();
   const navigate = useNavigate();
@@ -32,16 +32,16 @@ export default function InboxPage() {
 
   // Looking at the page is reading it.
   useEffect(() => {
-    if (!inbox?.unread) return;
-    const ids = inbox.items.filter((n) => !n.read).map((n) => n._id);
+    if (!activity?.unread) return;
+    const ids = activity.items.filter((n) => !n.read).map((n) => n._id);
     call('/notifications/read', { method: 'POST' })
       .then(() => {
         setFresh((old) => new Set([...old, ...ids]));
-        loadInbox();
+        loadActivity();
       })
       // It stays marked as new and is tried again next time.
       .catch(() => {});
-  }, [inbox, call, loadInbox]);
+  }, [activity, call, loadActivity]);
 
   /** Reminders and events also come from conversations with one person. */
   const nameOf = (notice: Notice) => {
@@ -60,18 +60,18 @@ export default function InboxPage() {
       () => call(`/rooms/${room}/invitations/me`, { method: 'DELETE' }),
       'Invitation declined',
     );
-    loadInbox();
+    loadActivity();
   };
 
   return (
-    <Shell title="Inbox">
-      <Page title="Inbox">
-        {!inbox && inboxError && (
-          <Problem text={inboxError} onRetry={loadInbox} />
+    <Shell title="Activity">
+      <Page title="Activity">
+        {!activity && activityError && (
+          <Problem text={activityError} onRetry={loadActivity} />
         )}
-        {!inbox && !inboxError && <LoadingRows />}
+        {!activity && !activityError && <LoadingRows />}
         <ComingUp />
-        {inbox?.items.length === 0 && (
+        {activity?.items.length === 0 && (
           <Empty Icon={Bell} title="Nothing here yet">
             When someone writes your @name, answers you, invites you to a group
             or reports a message in a group you run, you find it here. Reminders
@@ -79,7 +79,7 @@ export default function InboxPage() {
           </Empty>
         )}
         <ul aria-label="Notifications" className="card-list">
-          {inbox?.items.map((notice) => (
+          {activity?.items.map((notice) => (
             <li key={notice._id} className="relative flex items-start gap-3.5">
               <Avatar user={notice.from} size={44} />
               <div className="min-w-0 flex-1">

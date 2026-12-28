@@ -75,7 +75,7 @@ test.describe('events', () => {
     ).toBeVisible();
     await ann.page.keyboard.press('Escape');
 
-    // It is on top of the chat, in the details and in the inbox.
+    // It is on top of the chat, in the details and in Activity.
     const next = bob.page.getByRole('button', { name: /^Next event: Dinner/ });
     await expect(next).toBeVisible();
     await openPanel(bob.page, `Group info: ${room}`);
@@ -85,7 +85,7 @@ test.describe('events', () => {
     await expect(panel.getByRole('list', { name: 'Events' })).toContainText(
       'Dinner',
     );
-    await bob.page.getByRole('link', { name: 'Inbox' }).click();
+    await bob.page.getByRole('link', { name: 'Activity' }).click();
     const coming = bob.page.getByRole('region', { name: 'Coming up' });
     await expect(coming).toContainText('You are coming');
 
@@ -115,7 +115,7 @@ test.describe('events', () => {
     browser,
   }) => {
     const ann = await account('ann');
-    const bob = await person(browser, 'bob', '/inbox');
+    const bob = await person(browser, 'bob', '/activity');
     const room = await makeRoom(ann, [bob]);
     const coming = bob.page.getByRole('region', { name: 'Coming up' });
     const { _id } = await ann.api<{ _id: string }>('POST', '/chat/send', {
@@ -167,7 +167,7 @@ test.describe('events', () => {
     await bob.page.goto(`/chat/${name}`);
     await answer(bob.page, 'I can’t').click();
     await expect(answer(ann.page, 'I can’t')).toHaveText(/1 person/);
-    await ann.page.goto('/inbox');
+    await ann.page.goto('/activity');
     await expect(
       ann.page.getByRole('region', { name: 'Coming up' }),
     ).toContainText(bob.username);
@@ -209,12 +209,12 @@ test('a reminder comes back at its time, only for you', async ({ browser }) => {
     bob.page.getByRole('status').filter({ hasText: 'Your reminder' }),
   ).toContainText('Bring the keys');
   await expect(list).toHaveCount(0);
-  await second.goto('/inbox');
+  await second.goto('/activity');
   const notice = second.getByRole('list', { name: 'Notifications' });
   await expect(notice).toContainText('Your reminder');
   await notice.getByRole('link').click();
   await expect(messagesIn(second).getByText('Bring the keys')).toBeVisible();
-  await ann.page.goto('/inbox');
+  await ann.page.goto('/activity');
   await expect(
     ann.page.getByRole('heading', { name: 'Nothing here yet' }),
   ).toBeVisible();

@@ -160,9 +160,9 @@ async function pages(page: Page, check: Check) {
   await check('discover');
   await page.getByRole('button', { name: 'New group' }).click();
   await check('create a room');
-  await page.goto('/inbox');
+  await page.goto('/activity');
   await expect(page.getByRole('button', { name: 'No thanks' })).toBeVisible();
-  await check('inbox');
+  await check('activity');
   await page.goto('/starred');
   await expect(
     page.getByRole('list', { name: 'Messages for later' }),
@@ -402,7 +402,7 @@ async function extras(page: Page, check: Check) {
   await expect(panel.getByRole('list', { name: 'Events' })).toBeVisible();
   await check('shared events');
 
-  await page.goto('/inbox');
+  await page.goto('/activity');
   await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
   await check('coming up');
   await page.goto('/starred');

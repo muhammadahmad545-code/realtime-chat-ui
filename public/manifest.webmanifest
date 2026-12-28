@@ -20,7 +20,7 @@
     }
   ],
   "shortcuts": [
-    { "name": "Inbox", "url": "/inbox" },
+    { "name": "Activity", "url": "/activity" },
     { "name": "Discover groups", "url": "/discover" }
   ]
 }

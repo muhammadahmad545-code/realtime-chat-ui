@@ -319,9 +319,9 @@ test('@everyone calls the whole room', async ({ browser }) => {
   await ann.page.getByRole('option', { name: /Everyone in the group/ }).click();
   await ann.page.keyboard.type('we start now');
   await ann.page.keyboard.press('Enter');
-  const inbox = bob.page.getByRole('link', { name: /^Inbox/ });
-  await expect(inbox).toContainText('1 new');
-  await inbox.click();
+  const activity = bob.page.getByRole('link', { name: /^Activity/ });
+  await expect(activity).toContainText('1 new');
+  await activity.click();
   await expect(
     bob.page.getByRole('list', { name: 'Notifications' }),
   ).toContainText('mentioned you in');
@@ -334,7 +334,7 @@ test('@everyone calls the whole room', async ({ browser }) => {
   await bob.page.keyboard.press('Enter');
   await expect(messagesIn(ann.page).getByText('@everyone hello')).toBeVisible();
   await expect(
-    ann.page.getByRole('link', { name: /^Inbox/ }),
+    ann.page.getByRole('link', { name: /^Activity/ }),
   ).not.toContainText('new');
 });
 

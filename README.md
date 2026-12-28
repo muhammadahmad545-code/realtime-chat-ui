@@ -52,7 +52,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Delete a chat**: from your own list, with all its messages, while everyone else keeps theirs. You stay in a group, and a chat comes back with the next message. The owner can also delete a group for everyone.
 - **Your order**: keep the chats you use most at the top, mark a chat as unread to come back to it, and archive those you do not need now. They stay apart and quiet.
 - **Live details**: who is online, who is typing, who has seen a message and who reacted to it.
-- **Notifications**: an inbox for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. A soft sound for new messages, if you turn it on. Pause them for an hour, eight hours or until the morning.
+- **Notifications**: an Activity page for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. A soft sound for new messages, if you turn it on. Pause them for an hour, eight hours or until the morning.
 - **Running a group**: call everybody with `@everyone`, let only admins write, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
 - **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Every chat has its own queue, so a big file in one does not hold up the others, and a file on its way shows how far it is and can be stopped. Anything you missed is loaded.
@@ -117,7 +117,7 @@ Put the `dist` folder on any host for static websites. The address of the server
 ## How it works
 
 - In the code and in the server a group is called a room.
-- `src/lib/chat.tsx` holds the one live connection, your chats, the inbox and the messages waiting to be sent.
+- `src/lib/chat.tsx` holds the one live connection, your chats, your activity and the messages waiting to be sent.
 - A conversation between two people is a room for two without an owner, so it works with the same code. `src/lib/useLoad.ts` loads everything else and keeps it current: on live events, after a lost connection, and when you come back to the tab.
 - `src/lib/place.ts` turns the place of an event into a name and buttons. Only known addresses of maps and calls are called that; any other link shows where it leads.
 - `src/components/Tooltips.tsx` is the one hint for all buttons. A button only needs an `aria-label` or `data-tip`.

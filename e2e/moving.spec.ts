@@ -27,7 +27,7 @@ for (const width of [1360, 1000]) {
     const other = await makeRoom(ann);
     await bob.api('POST', '/chat/send', { room, content: 'Good morning' });
     await page.setViewportSize({ width, height: 800 });
-    await openAs(page, ann, '/inbox');
+    await openAs(page, ann, '/activity');
     await page.goto(`/chat/${room}`);
     await live(page);
     const panel = panelOf(page);
@@ -93,7 +93,7 @@ test('every page leads back to where you were', async ({ page }) => {
   await expect(page).toHaveURL(`/chat/${room}`);
 
   // "Chats" brings back the open chat instead of an empty page.
-  await menu('Inbox');
+  await menu('Activity');
   await menu('Chats');
   await expect(page).toHaveURL(`/chat/${room}`);
   await menu('Chats');
@@ -178,7 +178,7 @@ test('what you typed in a form is not lost', async ({ page }) => {
   await expect(save).toBeDisabled();
   await page.getByLabel('Status').fill('On a train');
   await expect(page.getByText('Not saved yet')).toBeVisible();
-  await page.getByRole('link', { name: 'Inbox' }).click();
+  await page.getByRole('link', { name: 'Activity' }).click();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('link', { name: new RegExp(ann.username) }).click();
   await expect(page.getByLabel('Status')).toHaveValue('On a train');

@@ -40,7 +40,7 @@ export default function Shell({
   /** In an open chat a phone needs all its height. */
   hideNavOnPhone?: boolean;
 }) {
-  const { me, rooms, inbox, statuses } = useChat();
+  const { me, rooms, activity, statuses } = useChat();
   const { pathname, state } = useLocation() as {
     pathname: string;
     state: CameFrom | null;
@@ -56,7 +56,7 @@ export default function Shell({
           : room.mentions) || Number(room.marked)),
       0,
     ) ?? 0;
-  const notices = inbox?.unread ?? 0;
+  const notices = activity?.unread ?? 0;
   /** People with something you have not seen. */
   const news = statuses.filter((one) => !one.mine && isUnseen(one)).length;
 
@@ -116,7 +116,7 @@ export default function Shell({
   const here =
     {
       '/discover': 'Discover',
-      '/inbox': 'Inbox',
+      '/activity': 'Activity',
       '/starred': 'starred messages',
       '/status': 'Status',
       '/events': 'events',
@@ -175,7 +175,7 @@ export default function Shell({
         {item(chats, icon(MessagesSquare), 'Chats', unread, inChats)}
         {item('/status', icon(CircleDashed), 'Status', news)}
         {item('/discover', icon(Compass), 'Discover')}
-        {item('/inbox', icon(Bell), 'Inbox', notices)}
+        {item('/activity', icon(Bell), 'Activity', notices)}
         {/* A phone has room for five. There it is in the menu above your chats. */}
         <span className="contents max-md:hidden">
           {item('/starred', icon(Star), 'Starred')}

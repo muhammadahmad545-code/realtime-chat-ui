@@ -62,9 +62,9 @@ export interface ChatContext {
   /** Chats you deleted from your list. A search still finds them. */
   offList: RoomSummary[];
   roomsError: string;
-  inbox: { items: Notice[]; unread: number } | null;
-  /** Why there is no inbox to show. */
-  inboxError: string;
+  activity: { items: Notice[]; unread: number } | null;
+  /** Why there is no activity to show. */
+  activityError: string;
   outbox: OutgoingMessage[];
   drafts: Map<string, string>;
   /** Files that are not sent yet, by chat. */
@@ -92,7 +92,7 @@ export interface ChatContext {
   setLastChat: (room: string) => void;
   call: Call;
   loadRooms: () => void;
-  loadInbox: () => void;
+  loadActivity: () => void;
   markRead: (room: string) => void;
   /** Shows your own choice for a chat at once. */
   choose: (room: string, change: Partial<Membership>) => void;
@@ -184,8 +184,8 @@ export function ChatProvider({
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [offList, setOffList] = useState<RoomSummary[]>([]);
   const [roomsError, setRoomsError] = useState('');
-  const [inbox, setInbox] = useState<ChatContext['inbox']>(null);
-  const [inboxError, setInboxError] = useState('');
+  const [activity, setActivity] = useState<ChatContext['activity']>(null);
+  const [activityError, setActivityError] = useState('');
   const [kept] = useState(() => keptFor(me.username));
   const { drafts, attached, forms } = kept;
   const [withFiles, setWithFiles] = useState(() => new Set(attached.keys()));
@@ -279,13 +279,13 @@ export function ChatProvider({
     void load(3);
   }, [call]);
 
-  const loadInbox = useCallback(() => {
-    call<NonNullable<ChatContext['inbox']>>('/notifications')
+  const loadActivity = useCallback(() => {
+    call<NonNullable<ChatContext['activity']>>('/notifications')
       .then((next) => {
-        setInbox(next);
-        setInboxError('');
+        setActivity(next);
+        setActivityError('');
       })
-      .catch((error: Error) => setInboxError(error.message));
+      .catch((error: Error) => setActivityError(error.message));
   }, [call]);
 
   const loadLater = useCallback(() => {
@@ -392,7 +392,7 @@ export function ChatProvider({
       setConnected(true);
       setConnection((n) => n + 1);
       loadRooms();
-      loadInbox();
+      loadActivity();
       loadLater();
       loadReminders();
       void loadStatuses();
@@ -426,7 +426,7 @@ export function ChatProvider({
           ? 'The chat is open in too many places at once. Close some of them.'
           : 'Cannot reach the server. Trying again…';
       setRoomsError(problem);
-      setInboxError(problem);
+      setActivityError(problem);
       // After an answer from the server, it does not try again by itself.
       if (!socket.active) {
         clearTimeout(reconnect);
@@ -545,7 +545,7 @@ export function ChatProvider({
           list.filter((r) => r.name !== room);
         setRooms((list) => list && others(list));
         setOffList(others);
-        loadInbox();
+        loadActivity();
         loadReminders();
         // They can never be sent, and nobody would find them again.
         dropOutbox(room);
@@ -557,7 +557,7 @@ export function ChatProvider({
     );
 
     socket.on('notification', (notice: Notice) => {
-      setInbox((old) => ({
+      setActivity((old) => ({
         items: [notice, ...(old?.items ?? [])],
         unread: (old?.unread ?? 0) + 1,
       }));
@@ -565,7 +565,7 @@ export function ChatProvider({
       const title = notice.title || room;
       const url =
         type === 'invite' || !messageId
-          ? '/inbox'
+          ? '/activity'
           : `/chat/${room}?message=${messageId}`;
       if (type === 'reminder' || type === 'event') {
         // Also when this chat is on screen: it is not about a new message.
@@ -597,7 +597,7 @@ export function ChatProvider({
         ),
       );
     });
-    socket.on('notifications', loadInbox);
+    socket.on('notifications', loadActivity);
     socket.on('profile', (user: Profile) => {
       // Also reaches your own other tabs and devices.
       if (user.username === me) setUser(user, token);
@@ -628,7 +628,7 @@ export function ChatProvider({
     setPausedUntil,
     call,
     loadRooms,
-    loadInbox,
+    loadActivity,
     loadLater,
     loadReminders,
     loadStatuses,
@@ -911,8 +911,8 @@ export function ChatProvider({
       rooms,
       offList,
       roomsError,
-      inbox,
-      inboxError,
+      activity,
+      activityError,
       outbox,
       drafts,
       attached,
@@ -930,7 +930,7 @@ export function ChatProvider({
       setLastChat,
       call,
       loadRooms,
-      loadInbox,
+      loadActivity,
       markRead,
       choose,
       chosen,
@@ -948,8 +948,8 @@ export function ChatProvider({
       rooms,
       offList,
       roomsError,
-      inbox,
-      inboxError,
+      activity,
+      activityError,
       outbox,
       drafts,
       attached,
@@ -967,7 +967,7 @@ export function ChatProvider({
       setLastChat,
       call,
       loadRooms,
-      loadInbox,
+      loadActivity,
       markRead,
       choose,
       chosen,

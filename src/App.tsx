@@ -16,7 +16,7 @@ import WelcomePage from './pages/WelcomePage';
 const ChatPage = lazy(PARTS.chat);
 const DiscoverPage = lazy(PARTS.discover);
 const EventsPage = lazy(PARTS.events);
-const InboxPage = lazy(PARTS.inbox);
+const ActivityPage = lazy(PARTS.activity);
 const InvitePage = lazy(PARTS.invite);
 const PersonPage = lazy(PARTS.person);
 const SettingsPage = lazy(PARTS.settings);
@@ -44,9 +44,10 @@ function Pages() {
           <Route path="/" element={<ChatPage />} />
           <Route path="/chat/:room" element={<ChatPage />} />
           <Route path="/discover" element={<DiscoverPage />} />
-          <Route path="/inbox" element={<InboxPage />} />
+          <Route path="/activity" element={<ActivityPage />} />
           <Route path="/starred" element={<StarredPage />} />
           <Route path="/status" element={<StatusPage />} />
+          <Route path="/inbox" element={<Navigate to="/activity" replace />} />
           <Route path="/saved" element={<Navigate to="/starred" replace />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/settings/:part?" element={<SettingsPage />} />

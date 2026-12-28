@@ -288,7 +288,7 @@ test('every page says so when the server cannot be reached', async ({
   const ann = await account('ann');
   await page.route(/:3210\//, (route) => route.abort());
   await page.routeWebSocket(/:3210\//, (ws) => ws.close());
-  for (const path of ['/', '/discover', '/inbox', '/starred']) {
+  for (const path of ['/', '/discover', '/activity', '/starred']) {
     await openAs(page, ann, path);
     await expect(
       page.getByText('Cannot reach the server').first(),
@@ -297,7 +297,9 @@ test('every page says so when the server cannot be reached', async ({
   }
   // It goes on by itself when the server is back.
   await page.unrouteAll();
+  // Its old address is still in some notifications and shortcuts.
   await openAs(page, ann, '/inbox');
+  await expect(page).toHaveURL('/activity');
   await expect(page.getByText('Cannot reach the server')).toHaveCount(0);
 });
 

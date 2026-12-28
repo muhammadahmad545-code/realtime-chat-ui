@@ -74,7 +74,7 @@ test('make a private group with a picture and people in it', async ({
   // Nobody can guess the address of a private group.
   expect(page.url()).toMatch(/\/chat\/.*family-[a-z0-9]{6,}$/);
 
-  await bob.page.getByRole('link', { name: /Inbox/ }).click();
+  await bob.page.getByRole('link', { name: /Activity/ }).click();
   await expect(bob.page.getByRole('main')).toContainText(title);
   await bob.page.getByRole('button', { name: 'Join' }).click();
   await say(bob.page, 'Home at last');

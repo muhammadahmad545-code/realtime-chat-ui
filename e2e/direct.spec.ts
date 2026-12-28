@@ -233,7 +233,7 @@ test('from the people of a room to your profile and back', async ({ page }) => {
   await expect(page).toHaveURL(`/chat/${room}`);
 });
 
-test('a report about the only owner is in the inbox, and leads to it', async ({
+test('a report about the only owner is in Activity, and leads to it', async ({
   browser,
 }) => {
   const [ann, bob] = await Promise.all([
@@ -251,9 +251,9 @@ test('a report about the only owner is in the inbox, and leads to it', async ({
   );
   await bob.page.getByRole('button', { name: 'Send report' }).click();
 
-  const inbox = ann.page.getByRole('link', { name: /Inbox/ });
-  await expect(inbox).toContainText('1 new');
-  await inbox.click();
+  const activity = ann.page.getByRole('link', { name: /Activity/ });
+  await expect(activity).toContainText('1 new');
+  await activity.click();
   const notice = ann.page
     .getByRole('list', { name: 'Notifications' })
     .getByRole('listitem');

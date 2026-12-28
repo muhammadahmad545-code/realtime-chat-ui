@@ -69,9 +69,9 @@ test('a private room is hidden until you are invited', async ({ browser }) => {
   await ann.page
     .getByRole('button', { name: `Invite ${bob.username}` })
     .click();
-  const inbox = bob.page.getByRole('link', { name: /Inbox/ });
-  await expect(inbox).toContainText('1 new');
-  await inbox.click();
+  const activity = bob.page.getByRole('link', { name: /Activity/ });
+  await expect(activity).toContainText('1 new');
+  await activity.click();
   await bob.page.getByRole('button', { name: 'Join' }).click();
   await expect(bob.page).toHaveURL(`/chat/${room}`);
   await say(bob.page, 'Thanks');
@@ -208,7 +208,7 @@ test('a reported message reaches the people who run the room', async ({
   await bob.page.getByRole('button', { name: 'Send report' }).click();
   await expect(bob.page.getByRole('status').last()).toContainText('Reported');
 
-  await ann.page.getByRole('link', { name: /Inbox/ }).click();
+  await ann.page.getByRole('link', { name: /Activity/ }).click();
   await expect(ann.page.getByRole('main')).toContainText('reported a message');
   await enter(ann.page, room);
   await openPanel(ann.page, /^Group info: /);
@@ -273,7 +273,7 @@ test('hand a room over, and turn an invitation down', async ({ browser }) => {
   await ann.api('POST', `/rooms/${room}/invitations`, {
     username: bob.username,
   });
-  await bob.page.getByRole('link', { name: /Inbox/ }).click();
+  await bob.page.getByRole('link', { name: /Activity/ }).click();
   await bob.page.getByRole('button', { name: 'No thanks' }).click();
   await expect(bob.page.getByText('Nothing here yet')).toBeVisible();
 

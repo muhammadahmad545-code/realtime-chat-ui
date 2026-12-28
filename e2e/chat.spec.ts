@@ -120,7 +120,7 @@ test('answer, react, edit and delete, seen by both', async ({ browser }) => {
   await expect(bobSees.getByText('Message deleted')).toBeVisible();
 });
 
-test('mentions are suggested, marked and land in the inbox', async ({
+test('mentions are suggested, marked and land in Activity', async ({
   browser,
 }) => {
   const [ann, bob] = await Promise.all([
@@ -139,18 +139,18 @@ test('mentions are suggested, marked and land in the inbox', async ({
   await box(ann.page).press('Enter');
 
   await expect(roomLink(bob.page, room)).toContainText('you are mentioned');
-  const inbox = bob.page.getByRole('link', { name: /Inbox/ });
-  await expect(inbox).toContainText('1 new');
-  await inbox.click();
+  const activity = bob.page.getByRole('link', { name: /Activity/ });
+  await expect(activity).toContainText('1 new');
+  await activity.click();
   await expect(bob.page.getByRole('main')).toContainText(
     `${ann.username} mentioned you in`,
   );
-  await expect(inbox).not.toContainText('new');
+  await expect(activity).not.toContainText('new');
   await bob.page.getByRole('main').getByRole('link').click();
   await expect(messagesIn(bob.page)).toContainText('Look at this');
   await bob.page.reload();
   await expect(messagesIn(bob.page)).toContainText('Look at this');
-  await expect(inbox).not.toContainText('new');
+  await expect(activity).not.toContainText('new');
 });
 
 test('notifications follow the choice made for the group', async ({
