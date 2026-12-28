@@ -659,7 +659,7 @@ export default function Composer({
               <span className="block font-semibold">One-time picture</span>
               <span className="text-soft block">
                 {once
-                  ? `${title} can see it only one time. Then it is deleted. They can still take a screenshot.`
+                  ? `${title} can see it only one time. Then it is deleted. They can still take a screenshot, but their username is on the picture.`
                   : `Turn on to let ${title} see it only one time.`}
               </span>
             </span>

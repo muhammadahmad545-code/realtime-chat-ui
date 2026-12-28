@@ -6,7 +6,7 @@ A real-time chat for the browser and the phone. This is the website, built with 
 
 ![A group with an event, a checklist and the group info](docs/screenshots/chat.png)
 
-![The start screen: what is new and what is planned next](docs/screenshots/home.png)
+![The home page: what is new and what is planned next](docs/screenshots/home.png)
 
 ![A game and a shared bill between two people](docs/screenshots/play.png)
 
@@ -31,7 +31,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Voice and video calls**: call the other person in a direct message. Turn the camera on and off, show your screen, and make the call small to go on writing. Missed calls are in the chat, with a button to call back.
 - **Status**: a text on a colour or a picture that the people you write to see for 24 hours. You see who has looked at it, and they can answer.
 - **Notes to yourself**: a chat that only you can see, for lists, links and files.
-- **Start screen**: what is new, what is planned next, and one click to write to someone, start or find a group, or invite a friend.
+- **Home page**: what is new, what is planned next, and one click to write to someone, start or find a group, or invite a friend.
 - **Your chats**: show all, the unread ones, your favourites, only groups, or lists of your own such as Work and Family. The menu with the three dots leads to a new group, your starred messages, events and the settings.
 - **Messages**: text, pictures, documents, stickers, emoji, answers, reactions, editing, deleting and pins. Languages written from right to left, such as Urdu, are shown correctly.
 - **Documents**: PDF, Word, Excel, PowerPoint, text and zip files up to 10 MB, several at once.
@@ -43,7 +43,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Events**: plan a dinner or a match with a time, a length and a place. Everyone says if they come, the next event is on top of the chat, and all your events are on one page. One click opens Google Calendar with everything filled in, a file does the same for other calendars, and the place is a button that opens the map or the call. Those who come are reminded half an hour before.
 - **Games**: play tic-tac-toe or four in a row right in the chat. In a group, whoever makes the first move plays against you and the others watch. You are told when it is your turn.
 - **Split a bill**: write the amount, who paid it (you, someone else or nobody yet) and who shares it, and the app divides it. Everyone ticks off their part, and one page shows what you have to pay and what others have to pay you. It only keeps count: no money goes through the app. Where messages disappear, a bill stays until everyone has paid.
-- **One-time pictures**: in a direct message, the other person can see the picture only one time. Then it is deleted.
+- **One-time pictures**: in a direct message, the other person can see the picture only one time. Then it is deleted. Their username is shown across it, so a screenshot tells who took it.
 - **Reminders**: be told about a message again in an hour, tomorrow or at any time.
 - **Pictures and drawings**: send up to ten pictures at once, draw on them or on empty paper, and look through all pictures of a chat on the whole screen.
 - **Forward and star**: send a copy of a message to other chats, or star it to find it again on your private list.

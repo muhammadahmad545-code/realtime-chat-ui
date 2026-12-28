@@ -98,7 +98,11 @@ test('every page leads back to where you were', async ({ page }) => {
   await expect(page).toHaveURL(`/chat/${room}`);
   await menu('Chats');
   await expect(page).toHaveURL(`/chat/${room}`);
-  await page.getByRole('link', { name: 'Realtime Chat' }).click();
+  // The logo leads to the home page, and "Chats" back to the chat.
+  await menu('Home page');
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: /^Good / })).toBeVisible();
+  await menu('Chats');
   await expect(page).toHaveURL(`/chat/${room}`);
 
   // Opened directly there is no page before it, but still a way out.

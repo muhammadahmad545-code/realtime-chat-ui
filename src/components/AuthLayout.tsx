@@ -27,7 +27,7 @@ export default function AuthLayout({
           <Link
             to="/"
             className="mb-10 inline-block rounded-xl"
-            aria-label="Realtime Chat, start page"
+            aria-label="Realtime Chat, home page"
           >
             <Brand />
           </Link>

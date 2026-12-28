@@ -167,8 +167,9 @@ export default function Shell({
         className={`nav flex shrink-0 gap-1 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:w-[88px] md:flex-col md:px-2 md:py-4 ${hideNavOnPhone ? 'max-md:hidden' : ''}`}
       >
         <Link
-          to={chats}
-          aria-label="Realtime Chat"
+          to="/"
+          aria-label="Home page"
+          data-tip="Home page"
           className="mx-auto mb-4 rounded-xl max-md:hidden"
         >
           <img src="/icon.svg" alt="" className="size-10" />

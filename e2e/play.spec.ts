@@ -264,6 +264,10 @@ test('a one-time picture', async ({ browser }) => {
   expect(
     await picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
   ).toBe(60);
+  // A screenshot shows who took it.
+  await expect(viewer.locator('svg pattern text').first()).toHaveText(
+    `@${bob.username}`,
+  );
   await expect(hers).toContainText('has seen it');
   // Still there while he looks at it, though the message has changed.
   await expect(picture).toBeVisible();
