@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import Dialog from '../Dialog';
-import PasswordField from '../PasswordField';
-import FormError from '../FormError';
 import { useSubmit } from '../../lib/useSubmit';
+import Dialog from '../Dialog';
+import FormError from '../FormError';
+import PasswordField from '../PasswordField';
 
 /** Asks for the password before something that could lock you out. */
 export default function ConfirmPassword({

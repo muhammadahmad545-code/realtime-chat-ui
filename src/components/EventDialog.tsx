@@ -4,9 +4,9 @@ import { isBlank } from '../lib/messages';
 import type { NewEvent } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
-import TimeChoice, { useTime } from './TimeChoice';
 import FormError from './FormError';
 import TextField from './TextField';
+import TimeChoice, { useTime } from './TimeChoice';
 
 const LENGTHS = [
   [0, 'Not sure yet'],

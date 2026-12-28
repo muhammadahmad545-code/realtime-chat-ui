@@ -5,8 +5,8 @@ import { preview } from '../lib/messages';
 import type { Message } from '../lib/types';
 import { useUi } from '../lib/ui';
 import Dialog from './Dialog';
-import TimeChoice, { useTime } from './TimeChoice';
 import FormError from './FormError';
+import TimeChoice, { useTime } from './TimeChoice';
 
 /** Asks when to come back to a message. */
 export default function RemindDialog({

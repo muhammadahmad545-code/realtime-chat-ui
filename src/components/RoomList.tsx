@@ -1,56 +1,36 @@
 import {
   Archive,
   ArrowLeft,
-  BellOff,
-  CalendarDays,
   EllipsisVertical,
-  Heart,
-  ListPlus,
-  Lock,
-  LogOut,
   Mail,
   MailOpen,
   Pencil,
-  Pin,
   Plus,
-  ReceiptText,
-  Settings,
   SquarePen,
-  Star,
-  UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useChat } from '../lib/chat';
-import { useChoice } from '../lib/choices';
 import { listNamesOf } from '../lib/chatLists';
-import { shortTime } from '../lib/dates';
-import {
-  isNew,
-  loudCount,
-  plainText,
-  preview,
-  snippet,
-  titleOf,
-  matches,
-} from '../lib/messages';
-import type { MessageInChat, RoomSummary } from '../lib/types';
+import { useChoice } from '../lib/choices';
+import { isNew, matches, plainText, titleOf } from '../lib/messages';
+import type { RoomSummary } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useLongPress } from '../lib/useLongPress';
 import { useMinute } from '../lib/useMinute';
-import { useSignOut } from '../lib/useSignOut';
-import ChatMenu from './ChatMenu';
 import ChatDialogs, { type ChatDialog } from './ChatDialogs';
-import ChatPicture from './ChatPicture';
+import ChatMenu from './ChatMenu';
+import FoundEverywhere from './FoundEverywhere';
 import ListDialog from './ListDialog';
-import Menu, { MenuItem, MenuLine } from './Menu';
+import MainMenu from './MainMenu';
+import { MenuItem } from './Menu';
 import Problem from './Problem';
+import RoomLink from './RoomLink';
 import SearchField from './SearchField';
 import { LoadingRows } from './States';
 import StatusStrip from './StatusStrip';
 import { useStartChat } from './useStartChat';
 import { useStatusViewer } from './useStatusViewer';
-import { useSearch } from '../lib/useSearch';
 
 export const SEARCH_ID = 'search-chats';
 const KEPT = 'chats';
@@ -356,7 +336,7 @@ export default function RoomList({ current }: { current?: string }) {
             </li>
           ))}
         </ul>
-        {text.trim().length > 1 && <FoundMessages text={text.trim()} />}
+        {text.trim().length > 1 && <FoundEverywhere text={text.trim()} />}
       </div>
       {menu && (
         <ChatMenu
@@ -397,268 +377,5 @@ export default function RoomList({ current }: { current?: string }) {
       )}
       {start.dialogs}
     </section>
-  );
-}
-
-/** Messages with this text, from all your chats. */
-function FoundMessages({ text }: { text: string }) {
-  const { me } = useChat();
-  const { found, query, error, reload } = useSearch<MessageInChat>(
-    text,
-    (query) => `/search?q=${query}`,
-  );
-  return (
-    <section aria-label="Messages found" className="mt-4">
-      <h2 className="px-2 font-bold">Messages</h2>
-      {error && (
-        <div className="px-2">
-          <Problem text={error} onRetry={reload} />
-        </div>
-      )}
-      <p role="status" className="text-soft px-2 text-sm">
-        {error
-          ? ''
-          : !found
-            ? 'Searching…'
-            : found.length
-              ? `${found.length} found, newest first`
-              : 'No messages with that text.'}
-      </p>
-      <ul className="mt-1">
-        {found?.map(({ message, room }) => {
-          const part = snippet(preview(message), query);
-          return (
-            <li key={message._id}>
-              <Link
-                to={`/chat/${room.name}`}
-                state={{ came: true, jump: message._id }}
-                className="hover:bg-field block rounded-xl px-2 py-2"
-              >
-                <span className="flex items-baseline justify-between gap-2">
-                  <span dir="auto" className="truncate font-semibold">
-                    {titleOf(room)}
-                  </span>
-                  <time
-                    className="text-soft shrink-0 text-xs"
-                    dateTime={message.createdAt}
-                  >
-                    {shortTime(message.createdAt)}
-                  </time>
-                </span>
-                <span
-                  dir="auto"
-                  className="text-soft line-clamp-2 text-sm wrap-anywhere"
-                >
-                  {message.sender === me.username
-                    ? 'You: '
-                    : !room.person && `${message.name}: `}
-                  {part.before}
-                  <mark className="text-ink bg-transparent font-bold">
-                    {part.match}
-                  </mark>
-                  {part.after}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** The three dots above your chats. */
-function MainMenu({
-  at,
-  onClose,
-  onNewChat,
-  onNewGroup,
-  onNewList,
-}: {
-  at: DOMRect;
-  onClose: () => void;
-  onNewChat: () => void;
-  onNewGroup: () => void;
-  onNewList: () => void;
-}) {
-  const { rooms } = useChat();
-  const navigate = useNavigate();
-  const { markRead } = useListActions();
-  const signOut = useSignOut();
-  const unread = (rooms ?? []).filter((room) => isNew(room) && !room.archived);
-  const go = (to: string) => () =>
-    navigate(to, { state: { back: 'your chats' } });
-  return (
-    <Menu title="Menu" at={at} onClose={onClose}>
-      <MenuItem Icon={UsersRound} onClick={onNewGroup}>
-        New group
-      </MenuItem>
-      <MenuItem Icon={SquarePen} onClick={onNewChat}>
-        New chat
-      </MenuItem>
-      {!!rooms?.length && (
-        <MenuItem Icon={ListPlus} onClick={onNewList}>
-          New list of chats
-        </MenuItem>
-      )}
-      <MenuLine />
-      <MenuItem Icon={Star} onClick={go('/starred')}>
-        Starred messages
-      </MenuItem>
-      <MenuItem Icon={CalendarDays} onClick={go('/events')}>
-        Events
-      </MenuItem>
-      <MenuItem Icon={ReceiptText} onClick={go('/bills')}>
-        Bills
-      </MenuItem>
-      {unread.length > 0 && (
-        <MenuItem Icon={MailOpen} onClick={() => markRead(...unread)}>
-          Mark all as read
-        </MenuItem>
-      )}
-      <MenuItem Icon={Settings} onClick={go('/settings')}>
-        Settings
-      </MenuItem>
-      <MenuLine />
-      <MenuItem Icon={LogOut} onClick={() => void signOut()}>
-        Sign out
-      </MenuItem>
-    </Menu>
-  );
-}
-
-function lastLine({ lastMessage, person }: RoomSummary, me: string) {
-  if (!lastMessage) return 'No messages yet';
-  if (lastMessage.deleted) return 'Message deleted';
-  const mine = lastMessage.sender === me;
-  // With one other person it is clear who wrote it. A call has its own words.
-  if ((person && !mine) || lastMessage.call) return preview(lastMessage, me);
-  return `${mine ? 'You' : lastMessage.name}: ${preview(lastMessage)}`;
-}
-
-function RoomLink({
-  room,
-  me,
-  open,
-  notSent,
-  draft,
-  onOpen,
-}: {
-  room: RoomSummary;
-  me: string;
-  open: boolean;
-  /** Something you wrote here is still waiting or was refused. */
-  notSent: boolean;
-  /** What you began to write here, or null. Empty when there are only files. */
-  draft: string | null;
-  onOpen: () => void;
-}) {
-  const { name, person, lastMessage, unread, marked, mentions, online } = room;
-  const [previews] = useChoice('previews');
-  useChoice('clock');
-  // A quiet chat still counts, but does not shout.
-  const loud = loudCount(room) > 0;
-  return (
-    <NavLink
-      to={`/chat/${name}`}
-      state={{ came: true }}
-      onClick={onOpen}
-      className={`flex items-center gap-3 tight:py-1 rounded-2xl px-2.5 py-2.5 transition-colors ${
-        open ? 'chat-open' : 'hover:bg-field'
-      }`}
-    >
-      <span className="relative">
-        <ChatPicture room={room} size={48} status />
-        {/* More than just yourself. */}
-        {online > 1 && (
-          <span
-            className={`bg-online absolute -right-0.5 -bottom-0.5 box-content size-2.5 rounded-full border-2 ${open ? 'border-raised' : 'border-side'}`}
-          />
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-1.5">
-          <span
-            dir="auto"
-            className={`truncate ${unread || marked ? 'font-extrabold' : 'font-semibold'}`}
-          >
-            {titleOf(room)}
-          </span>
-          {room.visibility === 'private' && !person && (
-            <Lock
-              size={13}
-              className="text-soft shrink-0"
-              aria-label="Private"
-            />
-          )}
-          {room.favourite && (
-            <Heart
-              size={13}
-              className="text-soft shrink-0"
-              aria-label="Favourite"
-            />
-          )}
-          {room.top && (
-            <Pin
-              size={13}
-              className="text-soft shrink-0"
-              aria-label="At the top"
-            />
-          )}
-          {room.notify === 'off' && (
-            <BellOff
-              size={13}
-              className="text-soft shrink-0"
-              aria-label="Muted"
-            />
-          )}
-          {lastMessage && (
-            <span
-              className={`ml-auto shrink-0 text-xs ${open ? '' : 'text-soft'}`}
-            >
-              {shortTime(lastMessage.createdAt)}
-            </span>
-          )}
-        </span>
-        <span
-          className={`flex items-center gap-2 text-sm ${open ? '' : 'text-soft'}`}
-        >
-          {notSent ? (
-            <span className="text-danger truncate font-semibold">
-              A message is not sent
-            </span>
-          ) : draft !== null ? (
-            <span className="truncate">
-              <span className="text-brand font-semibold">Draft</span>
-              {draft && previews && `: ${draft}`}
-            </span>
-          ) : (
-            previews && <span className="truncate">{lastLine(room, me)}</span>
-          )}
-          {online > (person ? 1 : 0) && (
-            <span className="sr-only">
-              , {person ? 'online' : `${online} online`}
-            </span>
-          )}
-          {marked && !unread && (
-            <span className="bg-accent mr-1 ml-auto size-3 shrink-0 rounded-full">
-              <span className="sr-only">Marked as unread</span>
-            </span>
-          )}
-          {unread > 0 && (
-            <span
-              className={`ml-auto min-w-5 shrink-0 rounded-full px-1.5 text-center text-xs leading-5 font-bold ${loud ? 'bg-accent text-on-accent' : 'bg-field text-ink'}`}
-            >
-              {mentions > 0 && <span aria-hidden="true">@ </span>}
-              {unread > 99 ? '99+' : unread}
-              <span className="sr-only">
-                {' '}
-                unread{mentions > 0 && ', you are mentioned'}
-              </span>
-            </span>
-          )}
-        </span>
-      </span>
-    </NavLink>
   );
 }

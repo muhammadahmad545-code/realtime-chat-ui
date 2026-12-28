@@ -1,12 +1,12 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import FormError from '../components/FormError';
 import Problem from '../components/Problem';
 import RoomTile from '../components/RoomTile';
 import Shell from '../components/Shell';
 import { useChat } from '../lib/chat';
-import { titleOf, membersText } from '../lib/messages';
+import { membersText, titleOf } from '../lib/messages';
 import type { RoomInfo } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
-import FormError from '../components/FormError';
 import { useSubmit } from '../lib/useSubmit';
 
 /** Where an invitation link leads. */

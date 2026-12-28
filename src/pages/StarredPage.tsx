@@ -1,10 +1,11 @@
 import { Star, StarOff } from 'lucide-react';
 import Avatar from '../components/Avatar';
 import LaterList from '../components/LaterList';
+import MessageLink from '../components/MessageLink';
 import ReminderList from '../components/ReminderList';
-import Sticker from '../components/Sticker';
 import Shell, { Page } from '../components/Shell';
 import { Empty, Waiting } from '../components/States';
+import Sticker from '../components/Sticker';
 import { imageUrl } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { clockTime, dayName } from '../lib/dates';
@@ -12,7 +13,6 @@ import { preview, titleOf } from '../lib/messages';
 import type { MessageInChat } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 import { useStar } from '../lib/useStar';
-import MessageLink from '../components/MessageLink';
 
 /** Messages you starred, from all your chats. Only you see this list. */
 export default function StarredPage() {

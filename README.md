@@ -130,7 +130,8 @@ Put the `dist` folder on any host for static websites. The address of the server
 ## How it works
 
 - In the code and in the server a group is called a room.
-- `src/lib/chat.tsx` holds the one live connection, your chats, your activity and the messages waiting to be sent.
+- `src/lib/chat.tsx` holds the one live connection, your chats and your activity. `src/lib/useOutbox.ts` sends your messages, one after the other in each chat, and keeps them while there is no connection.
+- `src/components/RoomView.tsx` is an open chat. Where you are in it is in `src/lib/useMessageScroll.ts`, and what can be done with a message in `src/lib/useMessageActions.ts`.
 - A conversation between two people is a room for two without an owner, so it works with the same code. `src/lib/useLoad.ts` loads everything else and keeps it current: on live events, after a lost connection, and when you come back to the tab.
 - `src/lib/place.ts` turns the place of an event into a name and buttons. Only known addresses of maps and calls are called that; any other link shows where it leads.
 - `src/components/Tooltips.tsx` is the one hint for all buttons. A button only needs an `aria-label` or `data-tip`.

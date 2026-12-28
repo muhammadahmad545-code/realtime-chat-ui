@@ -4,6 +4,7 @@ import { useChat } from '../lib/chat';
 import { useUi } from '../lib/ui';
 import { useLoad } from '../lib/useLoad';
 import { useMakeSticker } from '../lib/useMakeSticker';
+import FileInput from './FileInput';
 import Problem from './Problem';
 import Sticker from './Sticker';
 import { PACK, stickerName } from './StickerPack';
@@ -65,17 +66,11 @@ export default function StickerPanel({
                   <ImagePlus size={20} aria-hidden="true" />
                   Picture
                 </span>
-                <input
-                  type="file"
-                  accept="image/*"
+                <FileInput
                   className="sr-only"
                   aria-label="Make a sticker from a picture"
                   disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (file) void make(file);
-                  }}
+                  onFiles={([file]) => void make(file!)}
                 />
               </label>
             </li>

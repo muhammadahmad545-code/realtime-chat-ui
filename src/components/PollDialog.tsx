@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import type { NewPoll } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
-import GrowingList from './GrowingList';
 import FormError from './FormError';
+import GrowingList from './GrowingList';
 import TextField from './TextField';
 
 const MAX_ANSWERS = 10;

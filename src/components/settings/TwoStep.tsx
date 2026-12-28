@@ -3,13 +3,13 @@ import { useState, type FormEvent } from 'react';
 import { useChat } from '../../lib/chat';
 import { useCopy, useUi } from '../../lib/ui';
 import { useLoad } from '../../lib/useLoad';
+import { useSubmit } from '../../lib/useSubmit';
 import CodeField from '../CodeField';
 import Dialog from '../Dialog';
+import FormError from '../FormError';
 import Problem from '../Problem';
 import QrCode from '../QrCode';
 import ConfirmPassword from './ConfirmPassword';
-import FormError from '../FormError';
-import { useSubmit } from '../../lib/useSubmit';
 
 interface Setup {
   secret: string;

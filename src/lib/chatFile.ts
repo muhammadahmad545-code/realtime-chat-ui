@@ -1,11 +1,10 @@
 import { ApiError } from './api';
-import type { Call } from './chat';
 import { clockTime, longDate } from './dates';
 import { saveFile } from './files';
 import { gameState } from './games';
 import { preview } from './messages';
 import { money } from './money';
-import type { HistoryPage, Message } from './types';
+import type { Call, HistoryPage, Message } from './types';
 
 const PAGE = 100;
 const MOST = 20_000;

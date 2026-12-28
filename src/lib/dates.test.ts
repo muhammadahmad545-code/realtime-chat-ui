@@ -3,9 +3,9 @@ import {
   clockTime,
   greeting,
   idAt,
-  usualTimes,
   timeSpan,
   toLocalInput,
+  usualTimes,
 } from './dates';
 
 const usual = (name: string, now: Date) =>

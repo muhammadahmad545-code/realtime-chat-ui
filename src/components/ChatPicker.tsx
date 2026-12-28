@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useChat } from '../lib/chat';
-import { GONE, mayWrite, titleOf, matches } from '../lib/messages';
+import { GONE, matches, mayWrite, titleOf } from '../lib/messages';
 import type { RoomSummary } from '../lib/types';
 import ChatPicture from './ChatPicture';
 import SearchField from './SearchField';

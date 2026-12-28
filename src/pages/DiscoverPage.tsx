@@ -1,14 +1,13 @@
 import { Compass, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { MAX_TITLE } from '../components/CreateRoomDialog';
 import RoomTile from '../components/RoomTile';
 import SearchField from '../components/SearchField';
 import Shell, { Page } from '../components/Shell';
 import { Empty, Waiting } from '../components/States';
 import { useStartChat } from '../components/useStartChat';
 import { useChat } from '../lib/chat';
-import { keepPlaces, titleOf, membersText } from '../lib/messages';
+import { keepPlaces, MAX_TITLE, membersText, titleOf } from '../lib/messages';
 import { stillAt } from '../lib/stillAt';
 import type { FoundRoom } from '../lib/types';
 import { useUi } from '../lib/ui';

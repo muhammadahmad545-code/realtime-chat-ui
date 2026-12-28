@@ -28,7 +28,7 @@ export interface SignInReply {
   recoveryCode?: string;
 }
 /** Where to go after signing in. */
-export interface ComeFrom {
+interface ComeFrom {
   from?: string;
   /** Only for this person: someone else starts at the beginning. */
   of?: string;

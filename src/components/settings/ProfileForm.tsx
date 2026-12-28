@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { formWith } from '../../lib/api';
 import { useChat } from '../../lib/chat';
 import { preparePicture } from '../../lib/picture';
 import { useSession } from '../../lib/session';
@@ -6,9 +7,9 @@ import type { Profile } from '../../lib/types';
 import { useUi } from '../../lib/ui';
 import { useDraft } from '../../lib/useDraft';
 import Avatar from '../Avatar';
+import FileInput from '../FileInput';
 import SaveBar from '../SaveBar';
 import TextField from '../TextField';
-import { formWith } from '../../lib/api';
 
 export default function ProfileForm() {
   const { me, call } = useChat();
@@ -61,16 +62,10 @@ export default function ProfileForm() {
         <div className="flex flex-wrap gap-2">
           <label className="button-quiet relative focus-within:outline-brand cursor-pointer focus-within:outline-2">
             {me.avatar ? 'Change picture' : 'Add a picture'}
-            <input
-              type="file"
-              accept="image/*"
+            <FileInput
               className="sr-only"
               disabled={busy}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) void choose(file);
-              }}
+              onFiles={([file]) => void choose(file!)}
             />
           </label>
           {me.avatar && (

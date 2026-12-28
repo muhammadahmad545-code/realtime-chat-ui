@@ -72,3 +72,19 @@ export function Waiting({
     <LoadingRows what={what} rows={rows} />
   );
 }
+
+/** Grey boxes in the place of messages. */
+export function LoadingMessages() {
+  return (
+    <div role="status" className="mt-auto space-y-4 pb-2">
+      <span className="sr-only">Loading messages…</span>
+      {[56, 40, 64, 32].map((width, i) => (
+        <div
+          key={width}
+          className={`skeleton h-11 rounded-2xl ${i % 3 === 2 ? 'ml-auto' : ''}`}
+          style={{ width: `${width}%` }}
+        />
+      ))}
+    </div>
+  );
+}

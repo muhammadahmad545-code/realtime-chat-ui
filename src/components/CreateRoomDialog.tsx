@@ -1,22 +1,19 @@
 import { X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { formWith } from '../lib/api';
 import { useChat } from '../lib/chat';
-import { isBlank } from '../lib/messages';
+import { isBlank, MAX_TITLE } from '../lib/messages';
 import type { RoomInfo, User } from '../lib/types';
 import { useSafeClose, useUi } from '../lib/ui';
 import { usePicture } from '../lib/usePicture';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import FormError from './FormError';
 import GroupPicture from './GroupPicture';
 import PeopleSearch from './PeopleSearch';
-import VisibilityPicker from './VisibilityPicker';
-import FormError from './FormError';
 import TextField from './TextField';
-import { formWith } from '../lib/api';
-
-export const MAX_MEMBERS = 500;
-export const MAX_TITLE = 50;
+import VisibilityPicker from './VisibilityPicker';
 
 /** Makes a group: private for people you choose, or public for everyone. */
 export default function CreateRoomDialog({
@@ -193,26 +190,5 @@ export default function CreateRoomDialog({
         {busy ? 'One moment…' : 'Create group'}
       </button>
     </Dialog>
-  );
-}
-
-export function CapacityField({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <TextField
-      label="Most people allowed"
-      className="w-28"
-      type="number"
-      inputMode="numeric"
-      min={2}
-      max={MAX_MEMBERS}
-      value={value}
-      onChange={onChange}
-    />
   );
 }

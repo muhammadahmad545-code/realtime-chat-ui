@@ -3,8 +3,8 @@ import { timeProblem, usualTimes } from '../lib/dates';
 import { isBlank } from '../lib/messages';
 import { useSafeClose } from '../lib/ui';
 import Dialog from './Dialog';
-import TimeChoice, { useTime } from './TimeChoice';
 import FormError from './FormError';
+import TimeChoice, { useTime } from './TimeChoice';
 
 /** Writes a message for a later time, or changes one that waits. */
 export default function LaterDialog({

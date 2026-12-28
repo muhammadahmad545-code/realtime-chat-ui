@@ -190,7 +190,7 @@ export function snippet(text: string, wanted: string) {
 
 const GROUP_MS = 5 * 60_000;
 
-export interface MessageRow {
+interface MessageRow {
   message: Message;
   /** First of several messages in a row from one person: shows name and picture. */
   first: boolean;
@@ -535,3 +535,35 @@ export function splitLinks(text: string): TextPart[] {
   if (end < text.length) parts.push({ text: text.slice(end) });
   return parts;
 }
+
+/** In a private group only the owner and admins can. */
+export const mayInvite = (room: RoomDetails) =>
+  room.role !== 'member' || room.visibility === 'public';
+
+/** Letters in the name of a group. */
+export const MAX_TITLE = 50;
+
+/** Something from another person that came after this message. */
+export const isNewSince = (message: Message, id: string, me: string) =>
+  message._id > id &&
+  message.sender !== me &&
+  !message.deleted &&
+  isNews(message);
+
+/** Behind your own name, in the chat with your notes. */
+const YOU = ' (you)';
+
+/** Someone's new name or picture in the conversation with them. */
+export const withPerson = <T extends { person: User | null }>(
+  room: T,
+  user: User,
+): T =>
+  room.person?.username === user.username
+    ? {
+        ...room,
+        // In your notes to yourself the server adds this to your name.
+        person: room.person.name.endsWith(YOU)
+          ? { ...user, name: user.name + YOU }
+          : user,
+      }
+    : room;

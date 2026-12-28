@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { preparePicture } from '../lib/picture';
 import type { Picture } from '../lib/types';
+import FileInput from './FileInput';
 import RoomTile from './RoomTile';
 
 const ICONS = [
@@ -65,16 +66,10 @@ export default function GroupPicture({
         )}
         <label className="button-quiet focus-within:outline-brand relative cursor-pointer focus-within:outline-2">
           {picture ? 'Change picture' : 'Choose a picture'}
-          <input
-            type="file"
-            accept="image/*"
+          <FileInput
             className="sr-only"
             disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) void choose(file);
-            }}
+            onFiles={([file]) => void choose(file!)}
           />
         </label>
         {picture && (

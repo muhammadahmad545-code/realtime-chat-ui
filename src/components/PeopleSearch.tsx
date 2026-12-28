@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { User } from '../lib/types';
+import { useSearch } from '../lib/useSearch';
 import Avatar from './Avatar';
 import FormError from './FormError';
-import { useSearch } from '../lib/useSearch';
 
 /** Finds people by name. What can be done with each of them is up to the caller. */
 export default function PeopleSearch({

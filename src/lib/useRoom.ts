@@ -6,13 +6,14 @@ import {
   type RefObject,
 } from 'react';
 import { ApiError } from './api';
-import { useChat, withPerson } from './chat';
+import { useChat } from './chat';
 import {
   applyUpdate,
   catchUp,
   mergeMessages,
-  withUser,
   withoutGone,
+  withPerson,
+  withUser,
   type Gone,
 } from './messages';
 import type {

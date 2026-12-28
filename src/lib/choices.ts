@@ -40,7 +40,7 @@ const onOff = (usual: () => boolean): Kind<boolean> => ({
 const yes = () => true;
 const no = () => false;
 
-export const HOW_MANY_QUICK = 6;
+const HOW_MANY_QUICK = 6;
 
 /** Everything that people can choose on a device. It is only stored there. */
 const KINDS = {

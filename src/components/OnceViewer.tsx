@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
-import { useSession } from '../lib/session';
 import { requestFile } from '../lib/api';
+import { useSession } from '../lib/session';
 import type { Message } from '../lib/types';
 import Dialog from './Dialog';
 

@@ -1,6 +1,6 @@
-import type { Call } from './chat';
 import { notificationsOn } from './desktop-notifications';
 import type { QuietHours } from './quiet';
+import type { Call } from './types';
 
 /** What the server knows about the notifications of this sign-in. */
 export interface PushSettings {
@@ -10,8 +10,7 @@ export interface PushSettings {
   quietHours: QuietHours | null;
 }
 
-export const canPush = () =>
-  'serviceWorker' in navigator && 'PushManager' in window;
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window;
 
 export async function startWorker() {
   if (!('serviceWorker' in navigator)) return;

@@ -1,8 +1,7 @@
-import type { Attachment } from './chat';
-import type { OutgoingMessage } from './types';
+import type { Attachment, OutgoingMessage } from './types';
 
 /** What someone wrote and nobody else has yet. Only in memory, never on the device. */
-export interface Kept {
+interface Kept {
   username: string;
   drafts: Map<string, string>;
   /** Files that are not sent yet, by chat. */

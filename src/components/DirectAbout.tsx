@@ -2,17 +2,17 @@ import { Ban, Trash2 } from 'lucide-react';
 import { CALL_KINDS, canCallIn } from '../lib/callKinds';
 import { useCalls } from '../lib/calls';
 import { useChat } from '../lib/chat';
-import { longDate, lastSeen } from '../lib/dates';
+import { lastSeen, longDate } from '../lib/dates';
 import { useBlock } from '../lib/direct';
 import { GONE, isOwnNotes } from '../lib/messages';
 import type { Contact, RoomDetails, User } from '../lib/types';
+import type { PanelName } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import { useMinute } from '../lib/useMinute';
 import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
 import GroupsInCommon from './GroupsInCommon';
 import PersonPicture from './PersonPicture';
-import type { PanelName } from './RoomPanel';
 import TimerChoice from './TimerChoice';
 
 /** Contact info: who you are writing with, and everything about this conversation. */

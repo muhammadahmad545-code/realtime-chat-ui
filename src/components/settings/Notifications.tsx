@@ -14,10 +14,10 @@ import { isApplePhone, isInstalled } from '../../lib/install';
 import { stopPush, syncPush, type PushSettings } from '../../lib/push';
 import { useUi } from '../../lib/ui';
 import { useMinute } from '../../lib/useMinute';
+import FormError from '../FormError';
 import DailyHours from './DailyHours';
 import { Section, SwitchRow } from './Parts';
 import Sounds from './Sounds';
-import FormError from '../FormError';
 
 export default function NotificationSettings() {
   return (

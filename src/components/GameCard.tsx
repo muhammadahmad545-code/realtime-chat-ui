@@ -1,10 +1,10 @@
 import { Circle, X } from 'lucide-react';
 import { useState } from 'react';
-import { COLUMNS, gameState, GAMES, landing, mayMove } from '../lib/games';
+import { COLUMNS, GAMES, gameState, landing, mayMove } from '../lib/games';
 import type { Game, GameKind, Side } from '../lib/types';
 
 /** A sign as well as a colour, for people who do not see the difference. */
-export function Piece({ side, small }: { side: Side; small?: boolean }) {
+function Piece({ side, small }: { side: Side; small?: boolean }) {
   const Icon = side ? Circle : X;
   return (
     <span

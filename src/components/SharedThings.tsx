@@ -9,8 +9,8 @@ import { useLoad } from '../lib/useLoad';
 import { EventList } from './ComingUp';
 import FileCard from './FileCard';
 import PictureViewer from './PictureViewer';
-import VoicePlayer from './VoicePlayer';
 import { Waiting } from './States';
+import VoicePlayer from './VoicePlayer';
 
 type Kind = 'pictures' | 'files' | 'links' | 'recordings' | 'events';
 interface SharedPage {

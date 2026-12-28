@@ -5,11 +5,11 @@ import { isOver, plainText, titleOf } from '../lib/messages';
 import { useFromChats } from '../lib/useFromChats';
 import { useMinute } from '../lib/useMinute';
 import { EventTime } from './EventCard';
-import { Empty, Waiting } from './States';
 import MessageLink from './MessageLink';
+import { Empty, Waiting } from './States';
 
 /** Events that are still to come, soonest first: in one chat, or in all of them. */
-export function useEvents(room?: string) {
+function useEvents(room?: string) {
   useMinute();
   const { data, error, reload } = useFromChats(
     room ? `/rooms/${room}/events` : '/events',

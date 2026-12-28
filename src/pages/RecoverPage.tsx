@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
+import FormError from '../components/FormError';
 import PasswordField from '../components/PasswordField';
+import TextField from '../components/TextField';
 import { request } from '../lib/api';
 import { pageAfter, useSession, type SignInReply } from '../lib/session';
-import FormError from '../components/FormError';
-import TextField from '../components/TextField';
 import { useSubmit } from '../lib/useSubmit';
 
 /** Choose a new password with the recovery code. */

@@ -17,12 +17,12 @@ import { useState, type ReactNode } from 'react';
 import { imageUrl } from '../lib/api';
 import { BACKDROPS, COLOURS } from '../lib/theme';
 import type { Membership, Message, RoomDetails } from '../lib/types';
+import type { PanelName } from '../lib/types';
 import { useListActions } from '../lib/useListActions';
 import { useLoad } from '../lib/useLoad';
 import { useMine, useNotify } from '../lib/useNotify';
 import ChatDialogs, { type ChatDialog } from './ChatDialogs';
 import { notifyText } from './MuteDialog';
-import type { PanelName } from './RoomPanel';
 import SwitchInput from './SwitchInput';
 
 const ROW =

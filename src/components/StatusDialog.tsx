@@ -1,14 +1,15 @@
 import { ImagePlus, X } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { formWith } from '../lib/api';
 import { useChat } from '../lib/chat';
 import { isBlank } from '../lib/messages';
 import { preparePicture } from '../lib/picture';
 import { COLOURS, type Colour } from '../lib/theme';
-import { usePicture } from '../lib/usePicture';
 import { useSafeClose, useUi } from '../lib/ui';
+import { usePicture } from '../lib/usePicture';
 import Dialog from './Dialog';
+import FileInput from './FileInput';
 import FormError from './FormError';
-import { formWith } from '../lib/api';
 
 const MAX_LENGTH = 300;
 
@@ -131,17 +132,11 @@ export default function StatusDialog({ onClose }: { onClose: () => void }) {
             <ImagePlus size={18} aria-hidden="true" />
             {picture ? 'Another picture' : 'Picture'}
           </button>
-          <input
+          <FileInput
             ref={file}
-            type="file"
-            accept="image/*"
             hidden
             aria-label="Picture for your status"
-            onChange={(event) => {
-              const chosen = event.target.files?.[0];
-              event.target.value = '';
-              if (chosen) void choose(chosen);
-            }}
+            onFiles={([file]) => void choose(file!)}
           />
         </div>
         <FormError text={error} className="mt-3" />

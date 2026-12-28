@@ -1,4 +1,5 @@
 import { ReceiptText } from 'lucide-react';
+import MessageLink from '../components/MessageLink';
 import Shell, { Page } from '../components/Shell';
 import { Empty, Waiting } from '../components/States';
 import { useChat } from '../lib/chat';
@@ -7,7 +8,6 @@ import { money } from '../lib/money';
 import type { MessageInChat } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useFromChats } from '../lib/useFromChats';
-import MessageLink from '../components/MessageLink';
 
 /** One sum for each currency: "PKR 500.00 and $3.00". */
 function total(parts: { amount: number; currency: string }[]): string {

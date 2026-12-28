@@ -1,21 +1,16 @@
 import { ArrowLeft, X } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
-import { clockTime, dayName, untilTime } from '../lib/dates';
-import { isDirect, preview, RANK, titleOf, matches } from '../lib/messages';
-import type { Member, Message, MessageInChat, RoomDetails } from '../lib/types';
-import { useLoad } from '../lib/useLoad';
-import Avatar from './Avatar';
+import { matches, mayInvite, titleOf } from '../lib/messages';
+import type { Member, PanelName, RoomDetails } from '../lib/types';
 import DirectAbout from './DirectAbout';
+import EditGroup from './EditGroup';
+import { Pins, SearchMessages, Starred } from './FoundMessages';
 import InviteSection from './InviteSection';
-import Problem from './Problem';
-import RoomSettings, { EditGroup } from './RoomSettings';
+import MemberList from './MemberList';
+import RoomSettings from './RoomSettings';
 import SearchField from './SearchField';
 import SharedThings from './SharedThings';
-import { Waiting } from './States';
-import { useSearch } from '../lib/useSearch';
 
-export type PanelName =
-  'about' | 'people' | 'pins' | 'starred' | 'shared' | 'search' | 'edit';
 /** Everything starts from the info; the others lead back to it. */
 const TITLES: Record<Exclude<PanelName, 'about'>, string> = {
   people: 'Members',
@@ -142,65 +137,6 @@ export default function RoomPanel({
   );
 }
 
-/** In a private group only the owner and admins can. */
-export const mayInvite = (room: RoomDetails) =>
-  room.role !== 'member' || room.visibility === 'public';
-
-/** Who is in a group, the people who run it first. */
-export function MemberList({
-  people,
-  me,
-  most = Infinity,
-  onPerson,
-}: {
-  people: Member[];
-  me: string;
-  /** Show no more than this many. */
-  most?: number;
-  onPerson: (username: string) => void;
-}) {
-  const sorted = people.toSorted(
-    (a, b) =>
-      RANK[b.role] - RANK[a.role] ||
-      a.user.name.localeCompare(b.user.name, undefined, {
-        sensitivity: 'base',
-      }),
-  );
-  return (
-    <ul>
-      {sorted.slice(0, most).map(({ user, role, online, mutedUntil }) => (
-        <li key={user.username}>
-          <button
-            className="hover:bg-field -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left"
-            onClick={() => onPerson(user.username)}
-          >
-            <Avatar user={user} size={36} online={online} />
-            <span className="min-w-0 flex-1 leading-snug">
-              <span className="block truncate font-medium">
-                {user.name}
-                {user.username === me && (
-                  <span className="text-soft font-normal"> (you)</span>
-                )}
-                {online && <span className="sr-only">, online</span>}
-              </span>
-              {(mutedUntil || user.status) && (
-                <span className="text-soft block truncate text-sm">
-                  {mutedUntil
-                    ? `Muted until ${untilTime(mutedUntil)}`
-                    : user.status}
-                </span>
-              )}
-            </span>
-            {role !== 'member' && (
-              <span className="text-soft text-sm capitalize">{role}</span>
-            )}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function People({
   room,
   me,
@@ -252,145 +188,6 @@ function People({
         found.filter((m) => !m.online),
       )}
       {!found.length && <p className="text-soft">No member with that name.</p>}
-    </>
-  );
-}
-
-function Found({
-  message,
-  onJump,
-}: {
-  message: Message;
-  onJump: (id: string) => void;
-}) {
-  return (
-    <li>
-      <button
-        className="hover:bg-field -mx-2 block w-[calc(100%+1rem)] rounded-xl px-2 py-2.5 text-left"
-        onClick={() => onJump(message._id)}
-      >
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate font-semibold">{message.name}</span>
-          <time
-            className="text-soft shrink-0 text-xs"
-            dateTime={message.createdAt}
-          >
-            {dayName(message.createdAt)}, {clockTime(message.createdAt)}
-          </time>
-        </span>
-        <span dir="auto" className="line-clamp-3 block wrap-anywhere">
-          {preview(message)}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function Pins({
-  room,
-  onJump,
-}: {
-  room: string;
-  onJump: (id: string) => void;
-}) {
-  const { data, error, reload } = useLoad<Message[]>(`/rooms/${room}/pins`, {
-    events: ['message:update', 'messages:gone'],
-  });
-
-  if (!data) return <Waiting error={error} onRetry={reload} />;
-  if (!data.length) {
-    return (
-      <p className="text-soft">
-        Nothing is pinned yet.{' '}
-        {isDirect(room)
-          ? 'Both of you can pin messages worth finding again.'
-          : 'The owner and admins can pin messages worth finding again.'}
-      </p>
-    );
-  }
-  return (
-    <ul aria-label="Pinned messages">
-      {data.map((message) => (
-        <Found key={message._id} message={message} onJump={onJump} />
-      ))}
-    </ul>
-  );
-}
-
-/** Those of your starred messages that are from this chat. */
-function Starred({
-  room,
-  onJump,
-}: {
-  room: string;
-  onJump: (id: string) => void;
-}) {
-  const { data, error, reload } = useLoad<MessageInChat[]>('/saved', {
-    events: ['saved', 'message:update', 'messages:gone'],
-  });
-  if (!data) return <Waiting error={error} onRetry={reload} />;
-  const here = data.filter((item) => item.room.name === room);
-  if (!here.length) {
-    return (
-      <p className="text-soft">
-        Nothing is starred here yet. Open the menu next to a message and choose
-        “Star”. Only you can see what you starred.
-      </p>
-    );
-  }
-  return (
-    <ul aria-label="Starred messages">
-      {here.map(({ message }) => (
-        <Found key={message._id} message={message} onJump={onJump} />
-      ))}
-    </ul>
-  );
-}
-
-function SearchMessages({
-  room,
-  title,
-  text,
-  onText,
-  onJump,
-}: {
-  room: string;
-  title: string;
-  text: string;
-  onText: (text: string) => void;
-  onJump: (id: string) => void;
-}) {
-  const {
-    found: results,
-    tooShort,
-    error,
-    reload,
-  } = useSearch<Message>(text, (query) => `/rooms/${room}/search?q=${query}`);
-  return (
-    <>
-      <SearchField
-        label={`Search in ${title}`}
-        value={text}
-        onText={onText}
-        autoFocus
-      />
-      {error && <Problem text={error} onRetry={reload} />}
-      <p role="status" className="text-soft mt-3 text-sm">
-        {!results
-          ? tooShort
-            ? 'Type at least two letters.'
-            : error
-              ? ''
-              : 'Searching…'
-          : results.length === 0
-            ? 'No messages with that text.'
-            : `${results.length} ${results.length === 1 ? 'message' : 'messages'}, newest first`}
-      </p>
-      <ul className="mt-1" aria-label="Messages found">
-        {results?.map((message) => (
-          <Found key={message._id} message={message} onJump={onJump} />
-        ))}
-      </ul>
     </>
   );
 }

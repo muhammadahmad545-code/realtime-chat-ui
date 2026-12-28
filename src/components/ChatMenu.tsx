@@ -19,11 +19,11 @@ import { useChat } from '../lib/chat';
 import { useBlock } from '../lib/direct';
 import { GONE, isOwnNotes, titleOf } from '../lib/messages';
 import type { RoomDetails, RoomSummary } from '../lib/types';
+import { useLeaveGroup } from '../lib/useLeaveGroup';
 import { useListActions } from '../lib/useListActions';
 import { useMine, useNotify } from '../lib/useNotify';
 import type { ChatDialog } from './ChatDialogs';
 import Menu, { MenuItem, MenuLine } from './Menu';
-import { useLeaveGroup } from './RoomSettings';
 
 /** What you can do with a chat: from your list, and from the open chat itself. */
 export default function ChatMenu({

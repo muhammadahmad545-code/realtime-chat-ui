@@ -5,14 +5,14 @@ import { longDate, timeAgo } from '../../lib/dates';
 import { useSession } from '../../lib/session';
 import { useUi } from '../../lib/ui';
 import { useLoad } from '../../lib/useLoad';
+import { useSubmit } from '../../lib/useSubmit';
 import Dialog from '../Dialog';
+import FormError from '../FormError';
 import PasswordField from '../PasswordField';
 import RecoveryCode from '../RecoveryCode';
+import { Waiting } from '../States';
 import ConfirmPassword from './ConfirmPassword';
 import TwoStep from './TwoStep';
-import { Waiting } from '../States';
-import FormError from '../FormError';
-import { useSubmit } from '../../lib/useSubmit';
 
 /** Everything about getting into your account, and out of it. */
 export default function Account() {

@@ -3,18 +3,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import CodeField from '../components/CodeField';
+import FileInput from '../components/FileInput';
+import FormError from '../components/FormError';
 import PasswordField from '../components/PasswordField';
-import { request, formWith } from '../lib/api';
+import TextField from '../components/TextField';
+import { formWith, request } from '../lib/api';
 import { invitedBy } from '../lib/invited';
 import { preparePicture } from '../lib/picture';
 import { pageAfter, useSession, type SignInReply } from '../lib/session';
-import { usePicture } from '../lib/usePicture';
 import { useDebounced } from '../lib/useDebounced';
-import FormError from '../components/FormError';
-import TextField from '../components/TextField';
+import { usePicture } from '../lib/usePicture';
 import { useSubmit } from '../lib/useSubmit';
 
-export const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
+const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
 
 /** Sign in, or with `isNew` create an account. */
 export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
@@ -125,14 +126,9 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
               </span>
               <span className="text-soft block text-sm">Optional</span>
             </span>
-            <input
-              type="file"
-              accept="image/*"
+            <FileInput
               className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void choose(file);
-              }}
+              onFiles={([file]) => void choose(file!)}
             />
           </label>
         )}

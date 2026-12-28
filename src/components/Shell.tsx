@@ -13,9 +13,9 @@ import { useChat } from '../lib/chat';
 import { loudCount, titleOf } from '../lib/messages';
 import { isUnseen } from '../lib/statuses';
 import { useSideBySide } from '../lib/useMedia';
-import { SEARCH_ID } from './RoomList';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
+import { SEARCH_ID } from './RoomList';
 import Shortcuts from './Shortcuts';
 
 const YOUR_CHATS = 'your chats';
@@ -192,7 +192,7 @@ export default function Shell({
 }
 
 /** What the page before this one was called. */
-export interface CameFrom {
+interface CameFrom {
   back?: string;
 }
 

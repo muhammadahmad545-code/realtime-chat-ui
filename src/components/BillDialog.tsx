@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { listNames } from '../lib/messages';
 import {
   currencies,
   money,
@@ -7,7 +8,6 @@ import {
   toHundredths,
   usualCurrency,
 } from '../lib/money';
-import { listNames } from '../lib/messages';
 import type { NewBill, User } from '../lib/types';
 import { useSafeClose } from '../lib/ui';
 import Avatar from './Avatar';

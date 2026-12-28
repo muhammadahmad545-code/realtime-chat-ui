@@ -17,7 +17,7 @@ export interface Contact extends Profile {
   groups: Pick<RoomInfo, 'name' | 'title' | 'icon' | 'picture'>[];
 }
 
-export interface MessageImage {
+interface MessageImage {
   id: string;
   width?: number;
   height?: number;
@@ -376,3 +376,33 @@ export interface Picture {
   width: number;
   height: number;
 }
+
+/** The parts of the panel next to a chat. */
+export type PanelName =
+  'about' | 'people' | 'pins' | 'starred' | 'shared' | 'search' | 'edit';
+
+/** Asks the server something as the person who is signed in. */
+export type Call = <T = void>(
+  path: string,
+  options?: { method?: string; body?: object; signal?: AbortSignal },
+) => Promise<T>;
+
+/** What goes with the next message of a chat. */
+export interface Attachment {
+  pictures?: Picture[];
+  voice?: Voice;
+  documents?: File[];
+  /** The picture can be looked at once. */
+  once?: boolean;
+}
+/** Without what is only known once it is on its way. */
+export type NewMessage = Omit<
+  OutgoingMessage,
+  | 'clientId'
+  | 'createdAt'
+  | 'uploadId'
+  | 'progress'
+  | 'error'
+  | 'offline'
+  | 'sent'
+>;

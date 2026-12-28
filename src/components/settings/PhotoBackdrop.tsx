@@ -10,6 +10,7 @@ import {
 } from '../../lib/choices';
 import { toDataAddress } from '../../lib/picture';
 import { useUi } from '../../lib/ui';
+import FileInput from '../FileInput';
 import { ChoiceSlider } from './Parts';
 
 /** A photo of your own behind the chats. It never leaves this device. */
@@ -57,17 +58,11 @@ export default function PhotoBackdrop() {
           </button>
         )}
       </div>
-      <input
+      <FileInput
         ref={file}
-        type="file"
-        accept="image/*"
         className="hidden"
         aria-label="Photo behind your chats"
-        onChange={({ target }) => {
-          const picked = target.files?.[0];
-          target.value = '';
-          if (picked) void take(picked);
-        }}
+        onFiles={([file]) => void take(file!)}
       />
       <p className="text-soft mt-2 text-sm">
         Your photo stays on this device. Nobody else can see it, and signing out
