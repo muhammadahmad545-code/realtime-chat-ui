@@ -1,9 +1,10 @@
-import { MessageCircle } from 'lucide-react';
+import { Flag, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import Problem from '../components/Problem';
 import Shell from '../components/Shell';
+import { useReport } from '../components/useReport';
 import { useChat } from '../lib/chat';
 import { useOpenDirect } from '../lib/direct';
 import type { Contact } from '../lib/types';
@@ -14,6 +15,7 @@ export default function PersonPage() {
   const { username = '' } = useParams();
   const { me } = useChat();
   const openDirect = useOpenDirect();
+  const report = useReport();
   const [busy, setBusy] = useState(false);
   const {
     data: person,
@@ -101,6 +103,22 @@ export default function PersonPage() {
             {mine ? 'Back to your link' : 'Your chats'}
           </Link>
         )}
+        {person && !mine && report.possible && (
+          <button
+            className="button-plain w-full justify-center"
+            onClick={() =>
+              report.start({
+                kind: 'person',
+                id: person.username,
+                name: person.name,
+              })
+            }
+          >
+            <Flag size={18} aria-hidden="true" />
+            {report.textFor(person.name)}
+          </button>
+        )}
+        {report.dialog}
       </main>
     </Shell>
   );

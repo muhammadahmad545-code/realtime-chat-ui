@@ -20,6 +20,7 @@ const DiscoverPage = lazy(PARTS.discover);
 const EventsPage = lazy(PARTS.events);
 const ActivityPage = lazy(PARTS.activity);
 const InvitePage = lazy(PARTS.invite);
+const OwnerPage = lazy(PARTS.owner);
 const PersonPage = lazy(PARTS.person);
 const SettingsPage = lazy(PARTS.settings);
 const StarredPage = lazy(PARTS.starred);
@@ -55,6 +56,7 @@ function Pages() {
           <Route path="/bills" element={<BillsPage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/settings/:part?" element={<SettingsPage />} />
+          <Route path="/owner" element={<OwnerPage />} />
           <Route path="/u/:username" element={<PersonPage />} />
           <Route path="/invite/:code" element={<InvitePage />} />
         </Route>

@@ -42,6 +42,7 @@ export default defineConfig({
         // All the tests come from one address.
         AUTH_ATTEMPTS: '1000',
         REQUESTS_PER_MINUTE: '10000',
+        SITE_OWNER: 'site-owner',
       },
       timeout: 120_000,
     },

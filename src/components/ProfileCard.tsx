@@ -1,4 +1,4 @@
-import { Ban, MessageCircle } from 'lucide-react';
+import { Ban, Flag, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useChat } from '../lib/chat';
@@ -12,6 +12,7 @@ import Dialog from './Dialog';
 import GroupsInCommon from './GroupsInCommon';
 import PersonPicture from './PersonPicture';
 import Problem from './Problem';
+import { useReport } from './useReport';
 
 const MUTES = [
   [10, '10 minutes'],
@@ -40,98 +41,118 @@ export default function ProfileCard({
   });
   const openDirect = useOpenDirect();
   const block = useBlock();
+  const report = useReport();
   // In the conversation with them, these are already there.
   const direct = room?.person?.username === username;
   const member = room?.members.find((m) => m.user.username === username);
   const manage = member && runsOver(room, username) ? member : null;
 
   return (
-    <Dialog title={person?.name ?? username} onClose={onClose}>
-      {error && <Problem text={error} onRetry={reload} />}
-      {!person && !error && (
-        <p role="status" className="text-soft">
-          Loading…
-        </p>
-      )}
-      {person && (
-        <>
-          <div className="flex items-center gap-4">
-            <PersonPicture user={person} size={72} online={member?.online} />
-            <div className="min-w-0">
-              <p className="text-soft truncate">@{person.username}</p>
-              {person.status && (
-                <p className="font-medium wrap-anywhere">{person.status}</p>
-              )}
-              {member && (member.online || member.role !== 'member') && (
-                <p className="text-soft text-sm">
-                  {[
-                    member.online && 'Online',
-                    member.role === 'owner' && 'Owner of this group',
-                    member.role === 'admin' && 'Admin of this group',
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                </p>
-              )}
-            </div>
-          </div>
-          {person.bio && (
-            <p dir="auto" className="mt-4 wrap-anywhere whitespace-pre-wrap">
-              {person.bio}
-            </p>
-          )}
-          <p className="text-soft mt-4 text-sm">
-            Here since {longDate(person.since)}
+    <>
+      <Dialog title={person?.name ?? username} onClose={onClose}>
+        {error && <Problem text={error} onRetry={reload} />}
+        {!person && !error && (
+          <p role="status" className="text-soft">
+            Loading…
           </p>
-          {username === me.username && (
-            <Link
-              to="/settings/profile"
-              state={{ back: room ? titleOf(room) : 'your chats' }}
-              className="button-quiet mt-4"
-            >
-              Edit your profile
-            </Link>
-          )}
-          {username !== me.username && !direct && (
-            <div className="mt-5 flex flex-wrap gap-2">
-              {!person.blocked && (
-                <button
-                  className="button"
-                  onClick={async () => {
-                    if (await openDirect(username)) onClose();
-                  }}
-                >
-                  <MessageCircle size={18} aria-hidden="true" />
-                  Message
-                </button>
-              )}
-              <button
-                className="button-quiet"
-                onClick={() => void block(person, !person.blocked)}
+        )}
+        {person && (
+          <>
+            <div className="flex items-center gap-4">
+              <PersonPicture user={person} size={72} online={member?.online} />
+              <div className="min-w-0">
+                <p className="text-soft truncate">@{person.username}</p>
+                {person.status && (
+                  <p className="font-medium wrap-anywhere">{person.status}</p>
+                )}
+                {member && (member.online || member.role !== 'member') && (
+                  <p className="text-soft text-sm">
+                    {[
+                      member.online && 'Online',
+                      member.role === 'owner' && 'Owner of this group',
+                      member.role === 'admin' && 'Admin of this group',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                )}
+              </div>
+            </div>
+            {person.bio && (
+              <p dir="auto" className="mt-4 wrap-anywhere whitespace-pre-wrap">
+                {person.bio}
+              </p>
+            )}
+            <p className="text-soft mt-4 text-sm">
+              Here since {longDate(person.since)}
+            </p>
+            {username === me.username && (
+              <Link
+                to="/settings/profile"
+                state={{ back: room ? titleOf(room) : 'your chats' }}
+                className="button-quiet mt-4"
               >
-                <Ban size={18} aria-hidden="true" />
-                {person.blocked ? 'Unblock' : 'Block'}
-              </button>
-            </div>
-          )}
-          {username !== me.username && person.groups.length > 0 && (
-            <div className="mt-6">
-              <GroupsInCommon groups={person.groups} onOpen={onClose} />
-            </div>
-          )}
-        </>
-      )}
-      {manage && room && (
-        <Manage
-          room={room}
-          username={username}
-          name={member!.user.name}
-          role={manage.role}
-          mutedUntil={manage.mutedUntil}
-          onDone={onClose}
-        />
-      )}
-    </Dialog>
+                Edit your profile
+              </Link>
+            )}
+            {username !== me.username && !direct && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {!person.blocked && (
+                  <button
+                    className="button"
+                    onClick={async () => {
+                      if (await openDirect(username)) onClose();
+                    }}
+                  >
+                    <MessageCircle size={18} aria-hidden="true" />
+                    Message
+                  </button>
+                )}
+                <button
+                  className="button-quiet"
+                  onClick={() => void block(person, !person.blocked)}
+                >
+                  <Ban size={18} aria-hidden="true" />
+                  {person.blocked ? 'Unblock' : 'Block'}
+                </button>
+                {report.possible && (
+                  <button
+                    className="button-quiet"
+                    onClick={() => {
+                      if (report.isOwner) onClose();
+                      report.start({
+                        kind: 'person',
+                        id: username,
+                        name: person.name,
+                      });
+                    }}
+                  >
+                    <Flag size={18} aria-hidden="true" />
+                    {report.isOwner ? report.textFor('') : 'Report'}
+                  </button>
+                )}
+              </div>
+            )}
+            {username !== me.username && person.groups.length > 0 && (
+              <div className="mt-6">
+                <GroupsInCommon groups={person.groups} onOpen={onClose} />
+              </div>
+            )}
+          </>
+        )}
+        {manage && room && (
+          <Manage
+            room={room}
+            username={username}
+            name={member!.user.name}
+            role={manage.role}
+            mutedUntil={manage.mutedUntil}
+            onDone={onClose}
+          />
+        )}
+      </Dialog>
+      {report.dialog}
+    </>
   );
 }
 

@@ -19,6 +19,7 @@ const PARTS: { title: string; text: string[] }[] = [
       'The people in the chat. In a public group that is everyone who joins.',
       'Messages travel over a secure connection, but they are not end-to-end encrypted. Whoever runs this website could read them in the database. Do not send passwords or bank details.',
       'Calls go from one device to the other when they can, and are never recorded. The other person’s device then knows your internet address.',
+      'When you report a person or a group, the owner of this website sees your name and what you wrote. Reports are deleted after 90 days.',
     ],
   },
   {

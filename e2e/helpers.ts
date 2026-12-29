@@ -103,6 +103,27 @@ export async function account(name: string): Promise<Account> {
   };
 }
 
+/** Whoever looks after the website: there is one, for all the tests. */
+export async function siteOwner(): Promise<Account> {
+  const body = { username: 'site-owner', password: PASSWORD };
+  // Another test may have made the account.
+  await api('', 'POST', '/auth/register', body).catch(() => {});
+  const reply = await api<{ access_token: string; user: Json }>(
+    '',
+    'POST',
+    '/auth/login',
+    body,
+  );
+  const token = reply.access_token;
+  return {
+    username: body.username,
+    token,
+    code: '',
+    user: reply.user,
+    api: (method, path, body) => api(token, method, path, body),
+  };
+}
+
 /** Opens the app as someone who signed in earlier. */
 export async function openAs(page: Page, who: Account, path = '/') {
   await page.goto('/theme.js');

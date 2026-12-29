@@ -1,10 +1,11 @@
-import { Compass, Plus } from 'lucide-react';
+import { Compass, Flag, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import RoomTile from '../components/RoomTile';
 import SearchField from '../components/SearchField';
 import Shell, { Page } from '../components/Shell';
 import { Empty, Waiting } from '../components/States';
+import { useReport } from '../components/useReport';
 import { useStartChat } from '../components/useStartChat';
 import { useChat } from '../lib/chat';
 import { keepPlaces, MAX_TITLE, membersText, titleOf } from '../lib/messages';
@@ -23,6 +24,7 @@ export default function DiscoverPage() {
   const inAddress = params.get('q') ?? '';
   const [text, setText] = useState(inAddress);
   const start = useStartChat();
+  const report = useReport();
   const query = useDebounced(text.trim());
   const { data, error, current, reload } = useLoad<FoundRoom[]>(
     `/discover?q=${encodeURIComponent(query)}`,
@@ -105,16 +107,30 @@ export default function DiscoverPage() {
               key={room.name}
               room={room}
               onOpen={() => void join(room)}
+              reportText={report.possible ? report.textFor : undefined}
+              onReport={report.start}
             />
           ))}
         </ul>
       </Page>
       {start.dialogs}
+      {report.dialog}
     </Shell>
   );
 }
 
-function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
+function RoomRow({
+  room,
+  onOpen,
+  reportText,
+  onReport,
+}: {
+  room: FoundRoom;
+  onOpen: () => void;
+  /** Not there when nobody would read a report. */
+  reportText?: (title: string) => string;
+  onReport: ReturnType<typeof useReport>['start'];
+}) {
   const title = titleOf({ ...room, person: null });
   const full = !room.joined && room.memberCount >= room.capacity;
   return (
@@ -139,6 +155,18 @@ function RoomRow({ room, onOpen }: { room: FoundRoom; onOpen: () => void }) {
             </span>
           )}
         </p>
+        {/* In your own groups this is in the group info. */}
+        {reportText && !room.joined && (
+          <button
+            className="icon-button ml-auto"
+            aria-label={reportText(title)}
+            onClick={() =>
+              onReport({ kind: 'group', id: room.name, name: title })
+            }
+          >
+            <Flag size={17} aria-hidden="true" />
+          </button>
+        )}
         <button
           className={
             // Your own groups open with a click anywhere on the card.

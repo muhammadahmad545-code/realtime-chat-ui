@@ -235,6 +235,16 @@ export interface RoomSummary extends RoomInfo, Membership {
   marked: boolean;
   mentions: number;
 }
+/** About this website, for you. */
+export interface Site {
+  /** Are you the one who looks after it? */
+  owner: boolean;
+  /** Is there somebody who reads reports? */
+  takesReports: boolean;
+  /** How many reports wait. Only for the owner. */
+  open: number;
+}
+
 export interface FoundRoom extends RoomInfo {
   online: number;
   joined: boolean;

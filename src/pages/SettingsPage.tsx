@@ -12,6 +12,7 @@ import {
   Palette,
   ReceiptText,
   ShieldBan,
+  ShieldCheck,
   Star,
   UserPlus,
   type LucideIcon,
@@ -32,6 +33,7 @@ import Shell, { Page } from '../components/Shell';
 import Shortcuts from '../components/Shortcuts';
 import { useChat } from '../lib/chat';
 import { isApplePhone, isInstalled, useInstall } from '../lib/install';
+import { reportsText, useSite } from '../lib/site';
 import { useSignOut } from '../lib/useSignOut';
 
 /** Each part has a page of its own: its title, what it is for, and what it shows. */
@@ -119,6 +121,7 @@ function Menu() {
   const { me } = useChat();
   const signOut = useSignOut();
   const install = useInstall();
+  const { data: site } = useSite();
   const [showing, setShowing] = useState<'keys' | 'app' | null>(null);
   const page = (to: string, Icon: LucideIcon, title: string, text: string) => (
     <li>
@@ -181,6 +184,18 @@ function Menu() {
             'Enter key, quick emojis, what your list shows',
           )}
         </ul>
+        {site?.owner && (
+          <ul aria-label="Your website" className="card-list mt-4">
+            {page(
+              '/owner',
+              ShieldCheck,
+              'Owner tools',
+              site.open
+                ? reportsText(site.open)
+                : 'Reports, accounts and groups',
+            )}
+          </ul>
+        )}
         <ul aria-label="Your things" className="card-list mt-4">
           {page(
             '/events',

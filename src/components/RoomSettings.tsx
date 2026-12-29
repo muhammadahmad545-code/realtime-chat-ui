@@ -1,4 +1,11 @@
-import { LogOut, Pencil, Trash2, UserPlus, UsersRound } from 'lucide-react';
+import {
+  Flag,
+  LogOut,
+  Pencil,
+  Trash2,
+  UserPlus,
+  UsersRound,
+} from 'lucide-react';
 import { longDate } from '../lib/dates';
 import { mayInvite, membersText, titleOf } from '../lib/messages';
 import type { PanelName, RoomDetails } from '../lib/types';
@@ -9,6 +16,7 @@ import MemberList from './MemberList';
 import Reports from './Reports';
 import RoomTile from './RoomTile';
 import TimerChoice from './TimerChoice';
+import { useReport } from './useReport';
 
 const SHOWN = 6;
 
@@ -28,6 +36,7 @@ export default function RoomSettings({
 }) {
   const leave = useLeaveGroup();
   const { deleteChat } = useListActions();
+  const report = useReport();
   const staff = room.role !== 'member';
   const owner = room.role === 'owner';
   const title = titleOf(room);
@@ -120,12 +129,27 @@ export default function RoomSettings({
             onClick={() => void leave(room)}
           />
         )}
+        {/* The owner tools only list public groups. */}
+        {report.possible &&
+          !owner &&
+          (!report.isOwner || kind === 'Public') && (
+            <Row
+              Icon={Flag}
+              text={report.textFor('this group')}
+              danger={!report.isOwner}
+              leads={report.isOwner}
+              onClick={() =>
+                report.start({ kind: 'group', id: room.name, name: title })
+              }
+            />
+          )}
       </Rows>
       <p className="text-soft text-sm">
         {owner &&
           'Do you only want to leave? First choose another member and make them the owner. '}
         Made on {longDate(room.createdAt)}, for up to {room.capacity} people.
       </p>
+      {report.dialog}
     </div>
   );
 }

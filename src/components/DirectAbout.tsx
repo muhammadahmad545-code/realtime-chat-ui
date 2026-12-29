@@ -1,4 +1,4 @@
-import { Ban, Trash2 } from 'lucide-react';
+import { Ban, Flag, Trash2 } from 'lucide-react';
 import { CALL_KINDS, canCallIn } from '../lib/callKinds';
 import { useCalls } from '../lib/calls';
 import { useChat } from '../lib/chat';
@@ -14,6 +14,7 @@ import { ChoiceRows, ContentRows, Row, Rows } from './ChatRows';
 import GroupsInCommon from './GroupsInCommon';
 import PersonPicture from './PersonPicture';
 import TimerChoice from './TimerChoice';
+import { useReport } from './useReport';
 
 /** Contact info: who you are writing with, and everything about this conversation. */
 export default function DirectAbout({
@@ -31,6 +32,7 @@ export default function DirectAbout({
   useMinute();
   const block = useBlock();
   const { deleteChat } = useListActions();
+  const report = useReport();
   const gone = person.username === GONE;
   const { data: profile } = useLoad<Contact>(
     gone ? null : `/users/${encodeURIComponent(person.username)}`,
@@ -109,7 +111,23 @@ export default function DirectAbout({
             onClick={() => void block(person, !room.blocked)}
           />
         )}
+        {!gone && !mine && report.possible && (
+          <Row
+            Icon={Flag}
+            text={report.textFor(person.name)}
+            danger={!report.isOwner}
+            leads={report.isOwner}
+            onClick={() =>
+              report.start({
+                kind: 'person',
+                id: person.username,
+                name: person.name,
+              })
+            }
+          />
+        )}
       </Rows>
+      {report.dialog}
     </div>
   );
 }

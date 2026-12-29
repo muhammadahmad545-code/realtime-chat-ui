@@ -1,30 +1,23 @@
-import { ChevronRight, MailOpen } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { MailOpen } from 'lucide-react';
 import { useChat } from '../lib/chat';
+import NewsLink from './NewsLink';
 
-/** Above your chats: groups that wait for your answer. A number on Activity is easy to miss. */
+/** Groups that wait for your answer. */
 export default function Invited() {
   const { activity } = useChat();
-  const invitations = activity?.items.filter(({ type }) => type === 'invite');
-  const [first, ...others] = invitations ?? [];
+  const invitations =
+    activity?.items.filter(({ type }) => type === 'invite') ?? [];
+  const [first] = invitations;
   if (!first) return null;
   return (
-    <Link
-      to="/activity"
-      state={{ back: 'your chats' }}
-      className="bg-tint mb-3 flex items-center gap-3 rounded-2xl px-3.5 py-3 hover:underline"
-    >
-      <MailOpen size={20} aria-hidden="true" className="text-brand shrink-0" />
-      <span className="min-w-0 flex-1 wrap-anywhere">
-        {others.length ? (
-          `You are invited to ${invitations!.length} groups`
-        ) : (
-          <>
-            {first.from.name} invites you to <strong>{first.title}</strong>
-          </>
-        )}
-      </span>
-      <ChevronRight size={18} aria-hidden="true" className="shrink-0" />
-    </Link>
+    <NewsLink Icon={MailOpen} to="/activity">
+      {invitations.length > 1 ? (
+        `You are invited to ${invitations.length} groups`
+      ) : (
+        <>
+          {first.from.name} invites you to <strong>{first.title}</strong>
+        </>
+      )}
+    </NewsLink>
   );
 }

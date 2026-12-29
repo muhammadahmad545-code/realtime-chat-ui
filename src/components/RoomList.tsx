@@ -22,6 +22,7 @@ import ChatDialogs, { type ChatDialog } from './ChatDialogs';
 import ChatMenu from './ChatMenu';
 import FoundEverywhere from './FoundEverywhere';
 import Invited from './Invited';
+import ReportsWaiting from './ReportsWaiting';
 import ListDialog from './ListDialog';
 import MainMenu from './MainMenu';
 import { MenuItem } from './Menu';
@@ -236,7 +237,12 @@ export default function RoomList({ current }: { current?: string }) {
       </header>
 
       <div className="flex-1 overflow-y-auto px-2 pb-3">
-        {!wanted && filter === 'all' && <Invited />}
+        {!wanted && filter === 'all' && (
+          <>
+            <ReportsWaiting />
+            <Invited />
+          </>
+        )}
         {!!rooms?.length && !wanted && filter === 'all' && statusStrip && (
           <StatusStrip onShow={show} />
         )}
