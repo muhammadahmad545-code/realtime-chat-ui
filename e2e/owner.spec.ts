@@ -56,11 +56,11 @@ test('a reported person is locked out and let in again', async ({
   const report = reportAbout(page, cat.username);
   await expect(report).toContainText('Sends spam all day');
   await expect(report).toContainText(`Reported by ${bob.username}`);
-  await report.getByRole('button', { name: 'See profile' }).click();
+  await report.getByRole('button', { name: /^See the profile/ }).click();
   const profile = page.getByRole('dialog', { name: cat.username });
   await expect(profile.getByText(/^Here since/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await report.getByRole('button', { name: 'Lock account' }).click();
+  await report.getByRole('button', { name: /^Lock the account/ }).click();
   const sure = page.getByRole('dialog');
   await sure.getByRole('button', { name: 'Lock account' }).click();
   await expect(report).toHaveCount(0);
@@ -98,7 +98,7 @@ test('the owner deletes a reported group and an account for good', async ({
   await openAs(page, owner, '/owner');
   const report = reportAbout(page, room);
   await expect(report).toContainText('Public group, 1 member');
-  await report.getByRole('button', { name: 'Delete group' }).click();
+  await report.getByRole('button', { name: /^Delete/ }).click();
   const sure = page.getByRole('dialog', { name: `Delete ${room}?` });
   await sure.getByRole('button', { name: 'Delete group' }).click();
   await expect(report).toHaveCount(0);
@@ -175,4 +175,27 @@ test('reporting from a profile and from the group info', async ({
   await openPanel(bob.page, /^Group info: /);
   await press(bob.page, 'Report this group').click();
   await sendReport(bob.page, room, 'Wrong name');
+});
+
+test('a report reaches the owner on any page, but not about the owner', async ({
+  browser,
+  page,
+}) => {
+  const owner = await siteOwner();
+  await openAs(page, owner, '/starred');
+  await expect(page.getByText('Nothing starred yet')).toBeVisible();
+  const cat = await account('cat');
+  const bob = await person(browser, 'bob', `/u/${cat.username}`);
+  await press(bob.page, `Report ${cat.username}`).click();
+  await sendReport(bob.page, cat.username, 'Rude');
+  await expect(
+    page.getByText(`New report about ${cat.username}`),
+  ).toBeVisible();
+
+  await bob.page.goto(`/u/${owner.username}`);
+  await press(bob.page, `Report ${owner.username}`).click();
+  await press(bob.page, 'Send report').click();
+  await expect(
+    bob.page.getByText('This person reads the reports themselves'),
+  ).toBeVisible();
 });

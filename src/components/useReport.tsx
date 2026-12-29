@@ -27,10 +27,10 @@ export function useReport() {
       isOwner ? 'Open in owner tools' : `Report ${name}`,
     start: (next: Reported) => {
       if (!isOwner) return setAbout(next);
-      const { kind, id, name } = next;
-      const find = encodeURIComponent(kind === 'person' ? id : name);
+      // Several can have the same name, so it looks for the username or address.
+      const { kind, id } = next;
       navigate(
-        `/owner?part=${kind === 'person' ? 'people' : 'groups'}&q=${find}`,
+        `/owner?part=${kind === 'person' ? 'people' : 'groups'}&q=${encodeURIComponent(id)}`,
       );
     },
     dialog: about && (

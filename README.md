@@ -123,7 +123,7 @@ VITE_API_URL=https://your-chat-server npm run build
 
 Put the `dist` folder on any host for static websites. The address of the server becomes part of the build, so build again when it changes. Without it the build stops.
 
-- Every address must show `index.html`, or links to a group do not open. `public/_redirects` says so to hosts that read this file, such as Netlify. Cloudflare Pages does it by itself and tells you that it ignores the rule. Others have a setting for "single-page apps".
+- Every address must show `index.html`, or links to a group do not open. Cloudflare Pages does that by itself. Others have a setting for "single-page apps"; Netlify wants a file `_redirects` with the line `/* /index.html 200`.
 - `public/_headers` stops other websites from showing the chat inside their own page. If your host does not read this file, set the same headers there.
 - `public/sw.js` must not be kept by browsers for long; `_headers` says so.
 - A free server may be asleep when somebody comes. The site wakes it at once and says that it is starting.

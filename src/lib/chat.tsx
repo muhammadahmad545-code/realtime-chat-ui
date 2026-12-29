@@ -123,7 +123,7 @@ const REMOVED: Record<RemovedReason, string> = {
   left: '',
   removed: 'You were removed from',
   banned: 'You were banned from',
-  deleted: 'The owner deleted',
+  deleted: 'This group was deleted:',
 };
 
 /** The live connection and everything the pages share. */
@@ -552,6 +552,13 @@ export function ChatProvider({
       notifySoon(room, show, ['mention', 'bill', 'reply'].includes(type));
     });
     // The board changes by itself; this is for someone who looks at something else.
+    socket.on('site', (news?: { reported?: string }) => {
+      if (!news?.reported) return;
+      toast(`New report about ${news.reported}`, false, {
+        text: 'Look at it',
+        act: () => go('/owner'),
+      });
+    });
     socket.on(
       'game',
       (news: Record<'room' | 'messageId' | 'title' | 'text', string>) => {

@@ -48,7 +48,6 @@ export const SIZES = {
   huge: 'Extra large',
   most: 'Largest',
 };
-export type Size = keyof typeof SIZES;
 export const LETTERS = {
   usual: 'As usual',
   device: 'Like my device',

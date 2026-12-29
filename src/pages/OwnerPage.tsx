@@ -9,7 +9,7 @@ import ConfirmPassword from '../components/settings/ConfirmPassword';
 import Shell, { Page } from '../components/Shell';
 import { Empty, Waiting } from '../components/States';
 import { useChat } from '../lib/chat';
-import { longDate, timeAgo } from '../lib/dates';
+import { inSentence, longDate } from '../lib/dates';
 import { keepPlaces, membersText, titleOf } from '../lib/messages';
 import { useSite } from '../lib/site';
 import { stillAt } from '../lib/stillAt';
@@ -32,9 +32,13 @@ interface SiteReport {
   kind: 'person' | 'group';
   about: string;
   name: string;
+  /** Of a group. */
+  description: string;
   members: number | null;
   isPublic: boolean;
+  /** A username. */
   from: string;
+  fromName: string;
   reason: string;
   createdAt: string;
 }
@@ -99,14 +103,19 @@ export default function OwnerPage() {
 }
 
 function Numbers() {
-  const { data } = useLoad<Numbers>('/owner', { events: ['site'] });
+  const { data, error } = useLoad<Numbers>('/owner', { events: ['site'] });
   const space =
     data?.usedMb &&
     (data.limitMb
       ? `${data.usedMb} of ${data.limitMb} MB`
       : `${data.usedMb} MB`);
   const all: [string, ReactNode, string?][] = [
-    ['Accounts', data?.people, data && `${data.newPeople} new this week`],
+    [
+      'Accounts',
+      data?.people,
+      data &&
+        `${data.newPeople} new this week${data.locked ? `, ${data.locked} locked` : ''}`,
+    ],
     ['Groups', data?.groups],
     ['Messages', data?.messages],
     ['Space used', space || (data && 'Not known')],
@@ -117,13 +126,29 @@ function Numbers() {
         <div key={name} className="card p-4">
           <dt className="text-soft text-sm">{name}</dt>
           <dd className="font-display text-xl font-bold tabular-nums">
-            {value ?? '…'}
+            {value ?? (error ? '–' : '…')}
           </dd>
           {note && <dd className="text-soft text-xs">{note}</dd>}
         </div>
       ))}
     </dl>
   );
+}
+
+/** As many as the server sends at once. */
+const MOST = { reports: 100, people: 50, groups: 60 };
+
+function More({
+  shown,
+  most,
+  hint,
+}: {
+  shown: number;
+  most: number;
+  hint: string;
+}) {
+  if (shown < most) return null;
+  return <p className="text-soft mt-4 text-sm">There may be more. {hint}</p>;
 }
 
 /** The search of a list, kept in the address for the way back. */
@@ -155,7 +180,7 @@ function useOwnerActions() {
     lock: async (username: string, name: string) =>
       (await confirm({
         title: `Lock the account of ${name}?`,
-        text: 'They are signed out everywhere and cannot sign in until you unlock it. Their messages stay.',
+        text: 'They are signed out everywhere and cannot sign in until you unlock it. Their messages stay, but their statuses, their reports and the messages they planned for later are deleted.',
         action: 'Lock account',
         danger: true,
       })) &&
@@ -218,17 +243,30 @@ function Reports() {
                     : `${isPublic ? 'Public' : 'Private'} group, ${membersText(members ?? 0)}`}
                 </span>
               </p>
+              {report.description && (
+                <p dir="auto" className="text-soft text-sm wrap-anywhere">
+                  {report.description}
+                </p>
+              )}
               <p dir="auto" className="mt-1 wrap-anywhere">
                 {report.reason || 'No reason was given.'}
               </p>
               <p className="text-soft mt-1 text-sm wrap-anywhere">
-                Reported by {report.from},{' '}
-                {timeAgo(report.createdAt).toLowerCase()}
+                Reported by{' '}
+                <button
+                  className="link"
+                  onClick={() => setProfile(report.from)}
+                >
+                  {report.fromName}
+                </button>{' '}
+                {report.fromName !== report.from && `(@${report.from}) `}
+                {inSentence(report.createdAt)}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {kind === 'person' ? (
                   <button
                     className="button-quiet button-small"
+                    aria-label={`See the profile of ${name}`}
                     onClick={() => setProfile(about)}
                   >
                     See profile
@@ -239,13 +277,19 @@ function Reports() {
                       className="button-quiet button-small"
                       to={`/chat/${about}`}
                       state={{ came: true }}
+                      aria-label={`Open ${name}`}
                     >
-                      Look at the group
+                      Open the group
                     </Link>
                   )
                 )}
                 <button
                   className="button-quiet button-small text-danger"
+                  aria-label={
+                    kind === 'person'
+                      ? `Lock the account of ${name}`
+                      : `Delete ${name}`
+                  }
                   onClick={async () => {
                     const done =
                       kind === 'person'
@@ -258,6 +302,7 @@ function Reports() {
                 </button>
                 <button
                   className="button-quiet button-small"
+                  aria-label={`Close the report about ${name}`}
                   onClick={async () => {
                     const done = await attempt(
                       () => call(`/owner/reports/${_id}`, { method: 'DELETE' }),
@@ -273,6 +318,11 @@ function Reports() {
           ),
         )}
       </ul>
+      <More
+        shown={data.length}
+        most={MOST.reports}
+        hint="Older reports appear when you close some of these."
+      />
       {profile && (
         <ProfileCard
           username={profile}
@@ -364,6 +414,11 @@ function People() {
           </li>
         ))}
       </ul>
+      <More
+        shown={data?.length ?? 0}
+        most={MOST.people}
+        hint="Search to find older accounts."
+      />
       {removing && (
         <ConfirmPassword
           title={`Delete the account of ${removing.name}?`}
@@ -429,15 +484,20 @@ function Groups() {
                 <p className="text-soft text-sm">
                   {membersText(room.memberCount)}
                 </p>
+                {room.description && (
+                  <p dir="auto" className="text-soft text-sm wrap-anywhere">
+                    {room.description}
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link
                   className="button-quiet button-small"
                   to={`/chat/${room.name}`}
                   state={{ came: true }}
-                  aria-label={`Look at ${title}`}
+                  aria-label={`Open ${title}`}
                 >
-                  Look at it
+                  Open the group
                 </Link>
                 <button
                   className="button-quiet button-small text-danger"
@@ -455,6 +515,11 @@ function Groups() {
           );
         })}
       </ul>
+      <More
+        shown={data?.length ?? 0}
+        most={MOST.groups}
+        hint="Search to find other groups."
+      />
     </>
   );
 }
