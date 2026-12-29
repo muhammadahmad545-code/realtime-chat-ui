@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -41,7 +41,7 @@ jobs:
           path: realtime-chat-api
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version-file: ui/.node-version
           cache: npm
           cache-dependency-path: |
             ui/package-lock.json

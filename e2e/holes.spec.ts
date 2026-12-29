@@ -285,10 +285,14 @@ test('every page says so when the server cannot be reached', async ({
   page,
 }) => {
   const ann = await account('ann');
+  await page.clock.install();
   await page.route(/:3210\//, (route) => route.abort());
   await page.routeWebSocket(/:3210\//, (ws) => ws.close());
   for (const path of ['/', '/discover', '/activity', '/starred']) {
     await openAs(page, ann, path);
+    // It could be asleep, so the site first gives it two minutes to wake up.
+    await expect(page.getByText('Cannot reach the server')).toHaveCount(0);
+    await page.clock.fastForward(121_000);
     await expect(
       page.getByText('Cannot reach the server').first(),
     ).toBeVisible();

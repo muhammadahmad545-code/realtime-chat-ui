@@ -503,7 +503,6 @@ function isAddress(text: string): boolean {
 // Characters that take up no space or look like one, such as a zero-width space.
 const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}\p{Z}\u2800]/gu;
 
-/** Is there nothing to see in it? The server does not accept such a message. */
 /** "1 member", "12 members" */
 export const membersText = (count: number) =>
   `${count} ${count === 1 ? 'member' : 'members'}`;
@@ -512,6 +511,7 @@ export const membersText = (count: number) =>
 export const matches = (wanted: string, ...texts: (string | undefined)[]) =>
   texts.some((text) => text?.toLowerCase().includes(wanted.toLowerCase()));
 
+/** Is there nothing to see in it? The server does not accept such a message. */
 export const isBlank = (text: string) => !text.replace(INVISIBLE, '');
 
 /** With a full stop, unless there is something like it already. */

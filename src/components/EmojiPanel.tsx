@@ -1,5 +1,8 @@
 import EmojiPicker, { EmojiStyle, Theme } from 'emoji-picker-react';
 
+// Always the same list. With a new one the picker starts over and forgets what was typed.
+const NO_OWN_EMOJI: [] = [];
+
 /** In its own file so its large emoji list only loads when it is first opened. */
 export default function EmojiPanel({
   onPick,
@@ -17,6 +20,7 @@ export default function EmojiPanel({
       height="min(24rem, 55dvh)"
       previewConfig={{ showPreview: false }}
       skinTonesDisabled
+      customEmojis={NO_OWN_EMOJI}
     />
   );
 }

@@ -1,6 +1,11 @@
+import { LONG_MS, mayBeAsleep, wake } from './awake';
+
 export const API_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:3000'
 ).replace(/\/$/, '');
+
+/** Gets a sleeping server ready while people are still reading. */
+export const wakeServer = () => wake(`${API_URL}/health`);
 
 /** Pictures and recordings. */
 export const imageUrl = (id: string) => `${API_URL}/images/${id}`;
@@ -45,22 +50,32 @@ export async function request<T>(path: string, options: Options = {}) {
   const isForm = body instanceof FormData;
   if (body && !isForm) headers['Content-Type'] = 'application/json';
 
-  let response: Response;
-  let text: string;
-  try {
-    response = await fetch(API_URL + path, {
-      method,
-      headers,
-      signal,
-      keepalive,
-      body: isForm ? body : body && JSON.stringify(body),
-    });
-    // Here as well it can be stopped, or the connection lost: half an answer is none.
-    text = await response.text();
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new ApiError(UNREACHABLE, 0);
-  }
+  const send = async () => {
+    const slow = setTimeout(() => void wakeServer(), LONG_MS);
+    try {
+      const response = await fetch(API_URL + path, {
+        method,
+        headers,
+        signal,
+        keepalive,
+        body: isForm ? body : body && JSON.stringify(body),
+      });
+      // Here as well it can be stopped, or the connection lost: half an answer is none.
+      return { response, text: await response.text() };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new ApiError(UNREACHABLE, 0);
+    } finally {
+      clearTimeout(slow);
+    }
+  };
+  const { response, text } = await send().catch(async (error) => {
+    // It never got to our server when that was still asleep, so once more is safe.
+    const wasAsleep = error instanceof ApiError && mayBeAsleep();
+    if (!wasAsleep || !(await wakeServer())) throw error;
+    signal?.throwIfAborted();
+    return send();
+  });
 
   const data = parse(text);
   if (!response.ok)

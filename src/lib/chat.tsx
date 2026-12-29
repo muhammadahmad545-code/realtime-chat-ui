@@ -11,6 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL, ApiError, request } from './api';
+import { mayBeAsleep } from './awake';
 import { showNotification } from './desktop-notifications';
 import { keptFor } from './kept';
 import {
@@ -372,8 +373,11 @@ export function ChatProvider({
         error.message === 'too many connections'
           ? 'The chat is open in too many places at once. Close some of them.'
           : 'Cannot reach the server. Trying again…';
-      setRoomsError(problem);
-      setActivityError(problem);
+      // While it may only be starting, there is a note about that instead.
+      if (!mayBeAsleep() || !navigator.onLine) {
+        setRoomsError(problem);
+        setActivityError(problem);
+      }
       // After an answer from the server, it does not try again by itself.
       if (!socket.active) {
         clearTimeout(reconnect);

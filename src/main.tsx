@@ -2,8 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import StartingNote from './components/StartingNote';
 import Tooltips from './components/Tooltips';
 import './index.css';
+import { wakeServer } from './lib/api';
 import { listenForInstall } from './lib/install';
 import { startWorker } from './lib/push';
 import { SessionProvider } from './lib/session';
@@ -20,6 +22,7 @@ for (const type of ['dragover', 'drop'] as const) {
   });
 }
 
+void wakeServer();
 listenForInstall();
 void startWorker();
 
@@ -30,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
         <UiProvider>
           <App />
           <Tooltips />
+          <StartingNote />
         </UiProvider>
       </SessionProvider>
     </BrowserRouter>

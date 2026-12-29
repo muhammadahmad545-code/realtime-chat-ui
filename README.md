@@ -73,7 +73,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Easy to understand**: every button with only a picture says what it does, when you point at it or reach it with the keyboard.
 - **Undo**: take back archiving a chat, moving it to the top or removing a star.
 - **Nothing typed is lost**: half-written messages (marked as a draft in your list), profile changes and group settings are kept while you look at something else, and a dialog asks before it throws text away.
-- **Your look**: light, dark or black, thirteen colours or one you mix yourself, thirteen backgrounds or your own photo, four fonts and text sizes, the shape of messages, and 12 or 24 hours. You see a small chat change while you choose. A chat can also have a colour and a background of its own, which only you see.
+- **Your look**: light, dark or black, thirteen colours or one you mix yourself, thirteen backgrounds or your own photo, twelve fonts, eight text sizes, the shape of messages and the space between them, and 12 or 24 hours. You see a small chat change while you choose. A chat can also have a colour and a background of its own, which only you see.
 - **Your way**: choose what the Enter key does, the six emojis you react with, and what your chat list shows.
 - **On your home screen**: it can be installed like an app, on a phone or a computer.
 - **Made for fingers**: on a phone, pull a message to the right to answer it, and hold a message or a chat for its menu.
@@ -122,9 +122,10 @@ VITE_API_URL=https://your-chat-server npm run build
 
 Put the `dist` folder on any host for static websites. The address of the server becomes part of the build, so build again when it changes. Without it the build stops.
 
-- Every address must show `index.html`, or links to a group do not open. `public/_redirects` says so to hosts that read this file, such as Netlify and Cloudflare Pages. Others have a setting for "single-page apps".
+- Every address must show `index.html`, or links to a group do not open. `public/_redirects` says so to hosts that read this file, such as Netlify. Cloudflare Pages does it by itself and tells you that it ignores the rule. Others have a setting for "single-page apps".
 - `public/_headers` stops other websites from showing the chat inside their own page. If your host does not read this file, set the same headers there.
 - `public/sw.js` must not be kept by browsers for long; `_headers` says so.
+- A free server may be asleep when somebody comes. The site wakes it at once and says that it is starting.
 - Use `https` for both. Browsers only allow recording and notifications there.
 
 ## How it works
