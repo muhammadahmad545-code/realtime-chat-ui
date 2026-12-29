@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   account,
   actionsFor,
@@ -13,18 +13,9 @@ import {
   person,
   roomLink,
   say,
+  two,
 } from './helpers';
 
-/** Two people with the same room open. */
-async function two(browser: Browser) {
-  const [ann, bob] = await Promise.all([
-    person(browser, 'ann'),
-    person(browser, 'bob'),
-  ]);
-  const room = await makeRoom(ann, [bob]);
-  await Promise.all([enter(ann.page, room), enter(bob.page, room)]);
-  return { ann, bob, room };
-}
 const panelOf = (page: Page) =>
   page.getByRole('complementary', { name: /info$/ });
 const search = (page: Page) =>

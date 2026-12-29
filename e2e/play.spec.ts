@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   actionsFor,
+  add,
   box,
   drawPng,
   enter,
@@ -12,16 +13,11 @@ import {
   messageWith,
   PASSWORD,
   person,
+  press,
   roomLink,
   say,
 } from './helpers';
 
-const press = (page: Page, name: string) =>
-  page.getByRole('button', { name, exact: true });
-async function add(page: Page, what: string) {
-  await press(page, 'Add a document, pictures, a poll and more').click();
-  await press(page, what).click();
-}
 type Person = Awaited<ReturnType<typeof person>>;
 async function conversation(one: Person, two: Person) {
   const { name } = await one.api<{ name: string }>('POST', '/direct', {

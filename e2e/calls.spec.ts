@@ -7,6 +7,7 @@ import {
   noSidewaysScroll,
   notesIn,
   person,
+  press,
   roomLink,
   say,
 } from './helpers';
@@ -38,8 +39,6 @@ async function two(browser: Browser) {
   await expect(press(ann.page, 'Voice call')).toBeVisible();
   return { ann, bob, name };
 }
-const press = (page: Page, name: string) =>
-  page.getByRole('button', { name, exact: true });
 const ringing = (page: Page, who: string) =>
   page.getByRole('dialog', { name: `${who} is calling` });
 const callWindow = (page: Page, who: string) =>

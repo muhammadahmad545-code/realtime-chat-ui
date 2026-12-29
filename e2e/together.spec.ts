@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   actionsFor,
+  add,
   box,
   drawPng,
   enter,
@@ -9,16 +10,10 @@ import {
   messagesIn,
   messageWith,
   person,
+  press,
   roomLink,
   say,
 } from './helpers';
-
-const press = (page: Page, name: string) =>
-  page.getByRole('button', { name, exact: true });
-async function add(page: Page, what: string) {
-  await press(page, 'Add a document, pictures, a poll and more').click();
-  await press(page, what).click();
-}
 
 test('a checklist that everyone in the group works on', async ({ browser }) => {
   const [ann, bob] = await Promise.all([

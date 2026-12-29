@@ -12,6 +12,7 @@ import {
   person,
   roomLink,
   say,
+  two,
 } from './helpers';
 
 // A microphone that beeps, and no question whether it may be used.
@@ -24,17 +25,6 @@ test.use({
   },
 });
 const withMicrophone = { permissions: ['microphone'] };
-
-/** Two people in the same open room. */
-async function two(browser: Parameters<typeof person>[0]) {
-  const [ann, bob] = await Promise.all([
-    person(browser, 'ann', '/', withMicrophone),
-    person(browser, 'bob', '/', withMicrophone),
-  ]);
-  const room = await makeRoom(ann, [bob]);
-  await Promise.all([enter(ann.page, room), enter(bob.page, room)]);
-  return { ann, bob, room };
-}
 
 const record = async (page: Page, seconds: number) => {
   await page.getByRole('button', { name: 'Record a voice message' }).click();
@@ -53,7 +43,7 @@ const sound = (page: Page) =>
 test('voice messages are recorded, sent, played and skipped through', async ({
   browser,
 }) => {
-  const { ann, bob, room } = await two(browser);
+  const { ann, bob, room } = await two(browser, withMicrophone);
   await record(ann.page, 3);
   await ann.page.getByRole('button', { name: 'Send recording' }).click();
   // The place to write is back.
@@ -145,7 +135,7 @@ test('without a microphone it says why, and writing still works', async ({
 test('a poll is made, voted in and ended, live for both', async ({
   browser,
 }) => {
-  const { ann, bob } = await two(browser);
+  const { ann, bob } = await two(browser, withMicrophone);
   const { page } = ann;
   await page
     .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
@@ -206,7 +196,7 @@ test('a poll is made, voted in and ended, live for both', async ({
 });
 
 test('a message is forwarded to a room and a person', async ({ browser }) => {
-  const { ann, bob } = await two(browser);
+  const { ann, bob } = await two(browser, withMicrophone);
   const cat = await person(browser, 'cat');
   await bob.api('PATCH', '/users/me', { name: 'Bob Khan' });
   const other = await makeRoom(bob, [cat]);
@@ -241,7 +231,7 @@ test('a message is forwarded to a room and a person', async ({ browser }) => {
 test('saved messages are a private list that leads back to them', async ({
   browser,
 }) => {
-  const { ann, bob, room } = await two(browser);
+  const { ann, bob, room } = await two(browser, withMicrophone);
   await say(ann.page, 'The code of the gate is *4711*');
   const menu = await actionsFor(bob.page, 'gate');
   await menu.getByRole('button', { name: 'Star', exact: true }).click();
@@ -272,7 +262,7 @@ test('saved messages are a private list that leads back to them', async ({
 test('a chat kept at the top stays there when others get messages', async ({
   browser,
 }) => {
-  const { ann, bob, room } = await two(browser);
+  const { ann, bob, room } = await two(browser, withMicrophone);
   const other = await makeRoom(ann, [bob]);
   await ann.api('POST', '/chat/send', { room: other, content: 'one' });
   const names = () =>
@@ -302,7 +292,7 @@ test('a chat kept at the top stays there when others get messages', async ({
 });
 
 test('text can be bold, italic, crossed out or code', async ({ browser }) => {
-  const { ann, bob } = await two(browser);
+  const { ann, bob } = await two(browser, withMicrophone);
   const { page } = ann;
   await box(page).fill('very important');
   await box(page).press('ControlOrMeta+a');
@@ -329,7 +319,7 @@ test('text can be bold, italic, crossed out or code', async ({ browser }) => {
 test('everyone who has seen a message or reacted can be looked up', async ({
   browser,
 }) => {
-  const { ann, bob } = await two(browser);
+  const { ann, bob } = await two(browser, withMicrophone);
   await say(ann.page, 'Look here');
   let menu = await actionsFor(bob.page, 'Look here');
   await menu.getByRole('button', { name: 'React with 🎉' }).click();

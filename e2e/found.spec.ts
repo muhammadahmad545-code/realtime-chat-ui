@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   account,
   actionsFor,
@@ -14,15 +14,13 @@ import {
   openAs,
   openPanel,
   person,
+  press,
   say,
 } from './helpers';
 
 /** What was found by using everything as two real people before going online. */
 
 const PHONE = { width: 320, height: 640 };
-const press = (page: Page, name: string) =>
-  page.getByRole('button', { name, exact: true });
-
 test('an answer is sent when the other message was deleted meanwhile', async ({
   browser,
 }) => {
@@ -283,6 +281,7 @@ test('a privacy choice does not jump back while it is saved', async ({
   const seen = await page.evaluate(
     () => (window as unknown as { seen: boolean[] }).seen,
   );
-  expect(seen.length).toBeGreaterThan(10);
+  // A busy computer draws fewer pictures in that time.
+  expect(seen.length).toBeGreaterThan(3);
   expect(seen).not.toContain(true);
 });

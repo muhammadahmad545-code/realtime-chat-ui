@@ -1,12 +1,12 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import { readFile } from 'node:fs/promises';
 import {
   account,
   actionsFor,
+  add,
   box,
   drawPng,
-  enter,
   makeRoom,
   messagesIn,
   openAs,
@@ -14,25 +14,10 @@ import {
   PASSWORD,
   person,
   say,
+  two,
 } from './helpers';
 import { BACKDROPS } from '../src/lib/theme';
 
-/** Two people with the same room open. */
-async function two(browser: Browser) {
-  const [ann, bob] = await Promise.all([
-    person(browser, 'ann'),
-    person(browser, 'bob'),
-  ]);
-  const room = await makeRoom(ann, [bob]);
-  await Promise.all([enter(ann.page, room), enter(bob.page, room)]);
-  return { ann, bob, room };
-}
-const add = async (page: Page, what: string) => {
-  await page
-    .getByRole('button', { name: 'Add a document, pictures, a poll and more' })
-    .click();
-  await page.getByRole('button', { name: what, exact: true }).click();
-};
 const inSeconds = (seconds: number) =>
   new Date(Date.now() + seconds * 1000).toISOString();
 const answer = (page: Page, name: string) =>

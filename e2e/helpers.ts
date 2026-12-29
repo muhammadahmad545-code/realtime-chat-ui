@@ -263,3 +263,24 @@ export async function noSidewaysScroll(page: Page) {
   );
   expect(extra).toBeLessThanOrEqual(0);
 }
+
+/** The button with exactly this name. */
+export const press = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true });
+
+/** Chooses something from the menu next to the message box. */
+export async function add(page: Page, what: string) {
+  await press(page, 'Add a document, pictures, a poll and more').click();
+  await press(page, what).click();
+}
+
+/** Two people who both have the same group open. */
+export async function two(browser: Browser, options?: BrowserContextOptions) {
+  const [ann, bob] = await Promise.all([
+    person(browser, 'ann', '/', options),
+    person(browser, 'bob', '/', options),
+  ]);
+  const room = await makeRoom(ann, [bob]);
+  await Promise.all([enter(ann.page, room), enter(bob.page, room)]);
+  return { ann, bob, room };
+}
