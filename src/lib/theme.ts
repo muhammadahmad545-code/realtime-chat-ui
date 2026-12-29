@@ -62,6 +62,6 @@ export const SPACES = {
 };
 export const CLOCKS = {
   device: 'Like my device',
-  h12: '5:30 PM',
-  h23: '17:30',
+  h12: '12 hours (5:30 PM)',
+  h23: '24 hours (17:30)',
 };

@@ -47,7 +47,7 @@ test('every look shows at once, stays, and can all be undone', async ({
   await pick(page, 'Shape of messages', 'Square');
   await pick(page, 'Space between messages and chats', 'Closer together');
   await pick(page, 'Background of your chats', 'Zigzag');
-  await page.getByText('Show movement').click();
+  await page.getByText('Animations').click();
   const chosen = {
     'data-colour': 'red',
     'data-letters': 'book',
@@ -187,7 +187,7 @@ test('the time, the last message and statuses in the list', async ({
   await expect(statuses).toBeVisible();
 
   await page.goto('/settings/appearance');
-  await pick(page, 'Time', '17:30');
+  await pick(page, 'How the time is shown', '24 hours (17:30)');
   await page.goto('/settings/chats');
   await page.getByText('Show the last message of each chat').click();
   await page.getByText('Show statuses above your chats').click();

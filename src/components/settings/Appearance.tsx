@@ -133,7 +133,7 @@ export default function Appearance() {
             </span>
           )}
         />
-        <Pick name="clock" legend="Time" names={CLOCKS} />
+        <Pick name="clock" legend="How the time is shown" names={CLOCKS} />
       </Section>
       <Section title="Your chats">
         <Pick
@@ -158,8 +158,8 @@ export default function Appearance() {
       <Section title="More">
         <ChoiceSwitch
           name="movement"
-          title="Show movement"
-          text="Turn this off if things that move or slide bother you."
+          title="Animations"
+          text="Menus and windows slide or fade in when they open. Turn this off to open them without any effect."
         />
         <StartAgain />
       </Section>
