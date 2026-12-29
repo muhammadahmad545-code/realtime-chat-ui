@@ -1,10 +1,35 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/figtree';
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
+/* The fonts to choose from. A browser only loads the ones that are used. */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+@import '@fontsource-variable/nunito/wght.css';
+@import '@fontsource-variable/baloo-2/wght.css';
+@import '@fontsource-variable/lexend/wght.css';
+@import '@fontsource-variable/lora/wght.css';
+@import '@fontsource-variable/caveat/wght.css';
+@import '@fontsource/comic-neue/400.css';
+@import '@fontsource/comic-neue/700.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
-/* Where someone wants more on the screen. */
-@custom-variant tight (&:where([data-space='tight'] *));
+/* Very large text on a phone leaves little room next to a message. */
+@custom-variant cramped {
+  @media (width < 30rem) {
+    &:where(
+      :is([data-size='larger'], [data-size='huge'], [data-size='most']) *
+    ) {
+      @slot;
+    }
+  }
+}
+/* Distances that grow and shrink with the chosen space between messages and chats. */
+@utility mt-space-* {
+  margin-top: calc(var(--spacing) * var(--space) * --value(number));
+}
+@utility py-space-* {
+  padding-block: calc(var(--spacing) * var(--space) * --value(number));
+}
 
 /*
  * Petrol is the colour of the app and of what you say. Marigold only ever means "new".
@@ -250,8 +275,14 @@
 }
 
 /* Everything is measured in rem, so one size changes all of it. */
+[data-size='tiny'] {
+  font-size: 87.5%;
+}
 [data-size='small'] {
   font-size: 93.75%;
+}
+[data-size='bigger'] {
+  font-size: 106.25%;
 }
 [data-size='large'] {
   font-size: 112.5%;
@@ -259,15 +290,73 @@
 [data-size='larger'] {
   font-size: 125%;
 }
+[data-size='huge'] {
+  font-size: 137.5%;
+}
+[data-size='most'] {
+  font-size: 150%;
+}
+
+:root {
+  --space: 1;
+}
+[data-space='least'] {
+  --space: 0.25;
+}
+[data-space='tight'] {
+  --space: 0.5;
+}
+[data-space='wide'] {
+  --space: 1.6;
+}
+[data-space='widest'] {
+  --space: 2.4;
+}
 
 :root,
 [data-letters='usual'] {
   --letters: 'Figtree Variable', system-ui, sans-serif;
   --headings: 'Bricolage Grotesque Variable', 'Figtree Variable', sans-serif;
 }
-/* Fonts that are on the device already, so nothing has to be loaded. */
+[data-letters] {
+  font-size-adjust: none;
+}
 [data-letters='device'] {
   --letters: system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='clean'] {
+  --letters: 'Inter Variable', system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='modern'] {
+  --letters: 'Space Grotesk Variable', system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='round'] {
+  --letters: 'Nunito Variable', system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='playful'] {
+  --letters: 'Baloo 2 Variable', system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='easy'] {
+  --letters: 'Lexend Variable', system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='elegant'] {
+  --letters: 'Lora Variable', Georgia, serif;
+  --headings: var(--letters);
+}
+[data-letters='comic'] {
+  --letters: 'Comic Neue', system-ui, sans-serif;
+  --headings: var(--letters);
+}
+[data-letters='hand'] {
+  --letters: 'Caveat Variable', system-ui, cursive;
+  /* Its letters are small, so they are made as high as those of the others. */
+  font-size-adjust: 0.44;
   --headings: var(--letters);
 }
 [data-letters='book'] {

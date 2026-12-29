@@ -31,7 +31,16 @@ const THEME_ICONS = {
   dark: Moon,
   black: MoonStar,
 };
-const LETTER = { small: 14, normal: 17, large: 20, larger: 24 };
+const LETTER = {
+  tiny: 12,
+  small: 14,
+  normal: 17,
+  bigger: 18.5,
+  large: 20,
+  larger: 23,
+  huge: 26,
+  most: 30,
+};
 const ALL: Choice[] = [
   'theme',
   'colour',

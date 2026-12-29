@@ -124,7 +124,7 @@ export default memo(function MessageItem(props: Props) {
         hold.onTouchCancel();
         swipe.onTouchCancel(event);
       }}
-      className={`message-row group relative flex gap-2.5 ${first ? 'tight:mt-2 mt-4' : 'tight:mt-0.5 mt-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
+      className={`message-row group relative flex gap-2.5 ${first ? 'mt-space-4' : 'mt-space-1'} ${mine ? 'justify-end' : ''} ${props.found ? 'found' : ''}`}
     >
       <Reply
         size={22}
@@ -132,7 +132,7 @@ export default memo(function MessageItem(props: Props) {
         className="message-pull text-soft absolute top-1/2 -left-9"
       />
       {!mine && (
-        <span className="w-9 shrink-0">
+        <span className="cramped:hidden w-9 shrink-0">
           {first && (
             <button
               className="rounded-full"
@@ -153,7 +153,7 @@ export default memo(function MessageItem(props: Props) {
         </span>
       )}
       <div
-        className={`flex max-w-[min(84%,36rem)] min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}
+        className={`cramped:max-w-full flex max-w-[min(84%,36rem)] min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}
       >
         {first && !mine && (
           <button
@@ -398,7 +398,7 @@ export default memo(function MessageItem(props: Props) {
         )}
 
         {(last || message.pinned || message.editedAt || props.saved) && (
-          <span className="on-backdrop text-soft tight:mt-0.5 mt-1 flex items-center gap-1.5 text-xs">
+          <span className="on-backdrop text-soft mt-space-1 flex items-center gap-1.5 text-xs">
             {message.pinned && (
               <span className="flex items-center gap-1">
                 <Pin size={13} aria-hidden="true" /> Pinned

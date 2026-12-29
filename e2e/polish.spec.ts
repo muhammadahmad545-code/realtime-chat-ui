@@ -269,11 +269,11 @@ test('larger text fits, and stays after loading again', async ({ page }) => {
   const size = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
   expect(await size()).toBe('16px');
-  await page.getByText('Larger', { exact: true }).click();
-  expect(await size()).toBe('20px');
+  await page.getByText('Largest', { exact: true }).click();
+  expect(await size()).toBe('24px');
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'Larger' })).toBeChecked();
-  expect(await size()).toBe('20px');
+  await expect(page.getByRole('radio', { name: 'Largest' })).toBeChecked();
+  expect(await size()).toBe('24px');
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 740 });
     for (const path of ['/', `/chat/${room}`, '/settings', '/discover']) {
@@ -289,7 +289,7 @@ test('larger text fits, and stays after loading again', async ({ page }) => {
   await expect(
     page.getByRole('complementary', { name: 'Group info' }),
   ).toBeVisible();
-  expect((await box(page).boundingBox())!.width).toBeGreaterThan(250);
+  expect((await box(page).boundingBox())!.width).toBeGreaterThan(220);
 
   // Even on the smallest phone you see whose chat it is.
   await ann.api('POST', '/chat/send', {

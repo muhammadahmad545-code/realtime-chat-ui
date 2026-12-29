@@ -29,11 +29,11 @@ export default function LookPreview() {
             </p>
           </div>
         </div>
-        <div className="tight:mt-1.5 mt-3 flex flex-col items-end">
+        <div className="mt-space-3 flex flex-col items-end">
           <p className="bubble bubble-mine rounded-br-(--corner-end) px-3.5 py-2">
             And this is what you write
           </p>
-          <p className="on-backdrop text-soft tight:mt-0.5 mt-1 flex items-center gap-1 text-xs">
+          <p className="on-backdrop text-soft mt-space-1 flex items-center gap-1 text-xs">
             {clockTime(EVENING)} <CheckCheck size={15} /> Seen
           </p>
         </div>

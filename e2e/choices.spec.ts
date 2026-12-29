@@ -16,6 +16,7 @@ import {
   roomLink,
   say,
 } from './helpers';
+import { LETTERS, SIZES, SPACES } from '../src/lib/theme';
 
 const pick = (page: Page, group: string, name: string) =>
   page
@@ -233,6 +234,50 @@ test('Enter makes a new line when you want that', async ({ page }) => {
   await expect(send.locator('kbd')).toHaveCount(2);
 });
 
+test('every size, space and font looks different from the others', async ({
+  page,
+}) => {
+  await openAs(page, await account('ann'), '/settings/appearance');
+  const preview = page.getByRole('img', { name: 'How your chats look now' });
+  const height = async () => (await preview.boundingBox())!.height;
+  const growing = async (legend: string, names: Record<string, string>) => {
+    const heights: number[] = [];
+    for (const name of Object.values(names)) {
+      await pick(page, legend, name);
+      heights.push(await height());
+    }
+    expect(heights).toEqual([...new Set(heights)].sort((a, b) => a - b));
+  };
+  await growing('Text size', SIZES);
+  await pick(page, 'Text size', 'Normal');
+  await growing('Space between messages and chats', SPACES);
+
+  const fonts = new Set<string>();
+  for (const name of Object.values(LETTERS)) {
+    await pick(page, 'Font', name);
+    const font = await preview.evaluate((e) => getComputedStyle(e).fontFamily);
+    fonts.add(font);
+    // The ones that come with the site are really there.
+    if (font.includes('Variable') || font.includes('Comic')) {
+      const first = font.split(',')[0]!;
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (first) =>
+              [...document.fonts].some(
+                ({ family, status }) =>
+                  status === 'loaded' &&
+                  family.replace(/"/g, '') === first.replace(/"/g, ''),
+              ),
+            first,
+          ),
+        )
+        .toBe(true);
+    }
+  }
+  expect(fonts.size).toBe(Object.keys(LETTERS).length);
+});
+
 test('your own emoji for quick reactions', async ({ page }) => {
   const ann = await account('ann');
   const room = await makeRoom(ann);
@@ -425,8 +470,8 @@ for (const width of [320, 1280]) {
         colour: 'own',
         hue: '100',
         letters: 'typewriter',
-        size: 'larger',
-        space: 'tight',
+        size: 'most',
+        space: 'widest',
         shape: 'round',
         backdrop: 'evening',
       };

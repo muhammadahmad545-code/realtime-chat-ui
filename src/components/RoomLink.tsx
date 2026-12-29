@@ -44,7 +44,7 @@ export default function RoomLink({
       to={`/chat/${name}`}
       state={{ came: true }}
       onClick={onOpen}
-      className={`flex items-center gap-3 tight:py-1 rounded-2xl px-2.5 py-2.5 transition-colors ${
+      className={`flex items-center gap-3 rounded-2xl py-space-2.5 px-2.5 transition-colors ${
         open ? 'chat-open' : 'hover:bg-field'
       }`}
     >

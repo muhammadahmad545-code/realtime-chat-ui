@@ -37,7 +37,7 @@ export default function BillCard({
   return (
     <div className="w-80 max-w-full px-3.5 pb-3">
       <p
-        className={`font-display leading-tight font-bold tabular-nums wrap-anywhere ${total.length > 12 ? 'text-xl' : 'text-3xl'}`}
+        className={`font-display leading-tight font-bold tabular-nums wrap-anywhere ${total.length > 12 ? 'text-xl' : 'cramped:text-xl text-3xl'}`}
       >
         {total}
       </p>
@@ -106,7 +106,7 @@ function Part({
   text: string;
 }) {
   return (
-    <>
+    <span className="cramped:flex-col cramped:items-stretch cramped:gap-0 flex min-w-0 flex-1 items-center gap-2.5">
       <span className="min-w-0 flex-1">
         <span dir="auto" className="block truncate">
           {name}
@@ -114,7 +114,7 @@ function Part({
         <span className="block text-xs">{text}</span>
       </span>
       <span className="tabular-nums">{amount}</span>
-    </>
+    </span>
   );
 }
 

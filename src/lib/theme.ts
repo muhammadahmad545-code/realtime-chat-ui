@@ -39,16 +39,28 @@ export const BACKDROPS = {
   evening: 'Evening',
 };
 export const SIZES = {
+  tiny: 'Very small',
   small: 'Small',
   normal: 'Normal',
+  bigger: 'A bit larger',
   large: 'Large',
-  larger: 'Larger',
+  larger: 'Very large',
+  huge: 'Extra large',
+  most: 'Largest',
 };
 export type Size = keyof typeof SIZES;
 export const LETTERS = {
   usual: 'As usual',
   device: 'Like my device',
+  clean: 'Clean',
+  modern: 'Modern',
+  round: 'Round',
+  playful: 'Playful',
+  easy: 'Easy to read',
   book: 'Like a book',
+  elegant: 'Elegant',
+  comic: 'Comic',
+  hand: 'Handwriting',
   typewriter: 'Typewriter',
 };
 export const SHAPES = {
@@ -57,8 +69,11 @@ export const SHAPES = {
   square: 'Square',
 };
 export const SPACES = {
-  usual: 'As usual',
+  least: 'Very close',
   tight: 'Closer together',
+  usual: 'As usual',
+  wide: 'More space',
+  widest: 'A lot of space',
 };
 export const CLOCKS = {
   device: 'Like my device',
