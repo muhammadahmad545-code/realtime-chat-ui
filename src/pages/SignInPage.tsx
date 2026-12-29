@@ -206,6 +206,14 @@ export default function SignInPage({ isNew = false }: { isNew?: boolean }) {
           {isNew ? 'Sign in' : 'Create an account'}
         </Link>
       </p>
+      {isNew && (
+        <p className="text-soft mt-2">
+          {/* In a new tab, so that what is typed here stays. */}
+          <Link className="link" to="/your-data" target="_blank">
+            What happens with your data
+          </Link>
+        </p>
+      )}
       {!isNew && code === null && (
         <p className="text-soft mt-2">
           <Link className="link" to="/recover" state={location.state}>

@@ -45,7 +45,7 @@ import {
   type Gone,
 } from '../lib/messages';
 import { stillAt } from '../lib/stillAt';
-import type { Message, PanelName } from '../lib/types';
+import type { Message, PanelName, User } from '../lib/types';
 import { useUi } from '../lib/ui';
 import { useCloseOutside } from '../lib/useCloseOutside';
 import { panelIsBeside } from '../lib/useMedia';
@@ -132,7 +132,7 @@ export default function RoomView({ name }: { name: string }) {
   const [chosenReply, setReplyTo] = useState<Message | null>(null);
   const [chosenEdit, setEditing] = useState<Message | null>(null);
   /** What is open about one message. */
-  const [asked, setAsked] = useState<Asked | null>(null);
+  const [chosenAsk, setAsked] = useState<Asked | null>(null);
   const ask = (what: Asked['what']) => (message: Message) =>
     setAsked({ what, message });
   /** Id of the message whose picture fills the screen. */
@@ -160,6 +160,10 @@ export default function RoomView({ name }: { name: string }) {
   // As they are now. You cannot answer or change what was deleted in the meantime.
   const replyTo = newestOf(messages, chosenReply);
   const editing = newestOf(messages, chosenEdit);
+  const askedNow =
+    chosenAsk && messages.find(({ _id }) => _id === chosenAsk.message._id);
+  const asked =
+    askedNow?.deleted && !chosenAsk?.message.deleted ? null : chosenAsk;
   const quote = useMemo(() => replyTo && toQuote(replyTo), [replyTo]);
   const role = room?.role ?? 'member';
   const muted = !!room?.mutedUntil;
@@ -283,10 +287,15 @@ export default function RoomView({ name }: { name: string }) {
 
   useCloseOutside(!!panel, panelParts, () => setPanel(null));
 
-  const nameOf = (username: string) =>
-    room?.members.find((m) => m.user.username === username)?.user.name ??
-    username;
-  const typing = r.typing.map(nameOf);
+  const personOf = (username: string): User => {
+    const member = room?.members.find((m) => m.user.username === username);
+    if (member) return member.user;
+    // Someone who has left the group since. Their messages still say who they are.
+    const wrote = messages.findLast((m) => m.sender === username);
+    const { name = username, avatar = null } = wrote ?? {};
+    return { username, name, avatar, status: '' };
+  };
+  const typing = r.typing.map((username) => personOf(username).name);
   const toggle = (next: PanelName) => setPanel(panel === next ? null : next);
   /** What your list says, while the rest is still loading. */
   const known = room ?? chat.rooms?.find((one) => one.name === name);
@@ -451,7 +460,7 @@ export default function RoomView({ name }: { name: string }) {
                                   seen.length
                                     ? direct
                                       ? 'Seen'
-                                      : `Seen by ${listNames(seen.map(nameOf))}`
+                                      : `Seen by ${listNames(seen.map((username) => personOf(username).name))}`
                                     : 'Sent'
                                 }
                                 showSeen={message === myLast}
@@ -586,12 +595,10 @@ export default function RoomView({ name }: { name: string }) {
       {asked && (
         <MessageDialogs
           asked={asked}
-          now={
-            messages.find(({ _id }) => _id === asked.message._id) ??
-            asked.message
-          }
+          now={askedNow ?? asked.message}
           room={room}
           readers={r.readers}
+          personOf={personOf}
           mayAnswer={!muted && !readOnly}
           onClose={() => setAsked(null)}
           onDelete={(message, forAll) => void drop(message, forAll)}

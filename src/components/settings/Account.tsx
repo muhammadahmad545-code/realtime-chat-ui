@@ -238,7 +238,8 @@ function DeleteAccount() {
       <p className="text-soft mb-4">
         Your profile and picture are deleted. Your messages stay in the groups
         and conversations without your name. If you own a group, the admin or
-        member who has been there longest becomes the new owner.
+        member who has been there longest becomes the new owner. Nobody can use
+        your username again, not even you.
       </p>
       <button
         className="button-quiet text-danger"

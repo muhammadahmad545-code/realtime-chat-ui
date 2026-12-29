@@ -1,4 +1,4 @@
-import type { Member, User } from '../lib/types';
+import type { User } from '../lib/types';
 import Avatar from './Avatar';
 import Dialog from './Dialog';
 
@@ -12,7 +12,7 @@ export default function PeopleDialog({
   title,
   groups,
   empty,
-  members,
+  personOf,
   onPerson,
   onClose,
 }: {
@@ -20,19 +20,10 @@ export default function PeopleDialog({
   groups: Group[];
   /** What to say when there is nobody at all. */
   empty: string;
-  members: Member[];
+  personOf: (username: string) => User;
   onPerson: (username: string) => void;
   onClose: () => void;
 }) {
-  const people = new Map(members.map(({ user }) => [user.username, user]));
-  // Someone who has left the group since.
-  const personOf = (username: string): User =>
-    people.get(username) ?? {
-      username,
-      name: username,
-      avatar: null,
-      status: '',
-    };
   const filled = groups.filter((group) => group.usernames.length);
   return (
     <Dialog title={title} onClose={onClose}>

@@ -11,6 +11,7 @@ import LandingPage from './pages/LandingPage';
 import RecoverPage from './pages/RecoverPage';
 import SignInPage from './pages/SignInPage';
 import WelcomePage from './pages/WelcomePage';
+import YourDataPage from './pages/YourDataPage';
 
 // Everything behind the sign-in loads when it is needed.
 const BillsPage = lazy(PARTS.bills);
@@ -41,6 +42,7 @@ function Pages() {
         <Route path="/register" element={<SignInPage key="new" isNew />} />
         <Route path="/recover" element={<RecoverPage />} />
         <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/your-data" element={<YourDataPage />} />
         <Route element={<SignedIn />}>
           <Route path="/" element={<ChatPage />} />
           <Route path="/chat/:room" element={<ChatPage />} />

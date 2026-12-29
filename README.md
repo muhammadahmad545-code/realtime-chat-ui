@@ -63,7 +63,7 @@ The people and messages in the screenshots are samples. The app itself starts em
 - **Notifications**: an Activity page for mentions, answers, invitations and reports, unread counts, and notifications on your device if you want them, also while the website is closed. Notifications can hide what a message says. Pause them for an hour, eight hours or until the morning, or set quiet hours for every day.
 - **Sounds**: ten sounds for new messages, one of its own for mentions and for each chat, ringtones for calls, and how loud it all is. They are made in the browser, so there is nothing to load.
 - **Running a group**: call everybody with `@everyone`, let only admins write, make people admins, mute, remove or ban them, handle reported messages, set how many people fit in, or hand the group to someone else.
-- **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account.
+- **Your account**: a username that nobody else has, with ideas when the one you want is taken, a picture, name, status and a few words about you. No email address: a recovery code gets you back in. See where you are signed in, sign out other devices, or delete your account. Nobody else can take the username of a deleted account. A page that everyone can open says what is kept and who can read it.
 - **Privacy**: choose if others see when you are online and what you have read. It works both ways: what you do not show, you do not see of others.
 - **Two-step sign-in**: ask for a code from a free authenticator app as well as your password.
 - **Bad connections**: messages written offline go out by themselves later, in order and never twice. Every chat has its own queue, so a big file in one does not hold up the others, and a file on its way shows how far it is and can be stopped. Anything you missed is loaded.
@@ -152,7 +152,7 @@ Put the `dist` folder on any host for static websites. The address of the server
 - Buttons you may not use are hidden, but the server checks every action again.
 - The built page only runs its own scripts and only talks to its own server (a content security policy, set in `vite.config.ts`). Fonts, icons and emoji come with it; nothing is loaded from other websites.
 
-The sign-in token is kept in the browser's local storage. It lasts 7 days by default and stops working as soon as you sign out.
+The sign-in token is kept in the browser's local storage. It lasts 90 days by default and stops working as soon as you sign out.
 
 ## Tests
 

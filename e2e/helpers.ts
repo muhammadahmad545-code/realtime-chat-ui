@@ -42,6 +42,13 @@ export async function signUpInstead(page: Page) {
   await passWelcome(page);
 }
 
+/** From the settings. */
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: /^Sign out/ }).click();
+  const question = page.getByRole('dialog', { name: 'Sign out now?' });
+  await question.getByRole('button', { name: 'Sign out' }).click();
+}
+
 /** Saves the recovery code and goes on. */
 export async function passWelcome(page: Page) {
   const code = await page.getByTestId('recovery-code').innerText();

@@ -2,6 +2,7 @@ import {
   Bell,
   CalendarDays,
   ChevronRight,
+  Database,
   Download,
   Eye,
   Keyboard,
@@ -224,6 +225,12 @@ function Menu() {
             KeyRound,
             'Account',
             'Password, two-step sign-in, devices, delete account',
+          )}
+          {page(
+            '/your-data',
+            Database,
+            'What happens with your data',
+            'What we keep, and who can read it',
           )}
         </ul>
         <ul aria-label="On this device" className="card-list mt-4">

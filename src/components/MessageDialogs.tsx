@@ -1,6 +1,6 @@
 import { useChat } from '../lib/chat';
 import { isOwnNotes, plainText, runsOver, seenBy } from '../lib/messages';
-import type { Message, RoomDetails } from '../lib/types';
+import type { Message, RoomDetails, User } from '../lib/types';
 import DeleteDialog from './DeleteDialog';
 import ForwardDialog from './ForwardDialog';
 import OnceViewer from './OnceViewer';
@@ -30,6 +30,7 @@ export default function MessageDialogs({
   now,
   room,
   readers,
+  personOf,
   mayAnswer,
   onClose,
   onDelete,
@@ -43,6 +44,7 @@ export default function MessageDialogs({
   room: RoomDetails | null;
   /** The last message that each person has read. */
   readers: Record<string, string>;
+  personOf: (username: string) => User;
   mayAnswer: boolean;
   onClose: () => void;
   onDelete: (message: Message, forAll: boolean) => void;
@@ -57,7 +59,7 @@ export default function MessageDialogs({
       title={title}
       groups={groups}
       empty={empty}
-      members={room?.members ?? []}
+      personOf={personOf}
       onPerson={onPerson}
       onClose={onClose}
     />

@@ -1,5 +1,8 @@
 import { choiceOf } from './choices';
 
+/** From here on a day needs its year. */
+const MONTHS_AGO = 300;
+
 const daysAgo = (date: Date) => {
   const midnight = (d: Date) =>
     Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
@@ -25,7 +28,7 @@ export function dayName(iso: string): string {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-    year: Math.abs(ago) > 300 ? 'numeric' : undefined,
+    year: Math.abs(ago) > MONTHS_AGO ? 'numeric' : undefined,
   });
 }
 
@@ -35,7 +38,11 @@ export function shortTime(iso: string): string {
   const ago = daysAgo(date);
   if (ago === 0) return clockTime(iso);
   if (ago < 7) return date.toLocaleDateString([], { weekday: 'short' });
-  return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return date.toLocaleDateString([], {
+    day: 'numeric',
+    month: 'short',
+    year: ago > MONTHS_AGO ? 'numeric' : undefined,
+  });
 }
 
 /** When something ends: the hour is enough today, later the day matters too. */

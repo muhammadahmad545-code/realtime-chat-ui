@@ -47,7 +47,8 @@ export default function StatusViewer({
   start: string;
   onClose: () => void;
 }) {
-  const { statuses, loadStatuses, rooms, me, call, send } = useChat();
+  const { statuses, loadStatuses, rooms, me, call, send, connected } =
+    useChat();
   const { confirm, attempt, toast } = useUi();
   // They keep their order while you look, although more and more of them are seen.
   const [people] = useState(() =>
@@ -118,7 +119,11 @@ export default function StatusViewer({
         ).name;
       send({ room, content: content.trim(), about });
       setText('');
-      toast(`Sent to ${name}`);
+      toast(
+        connected
+          ? `Sent to ${name}`
+          : `You are offline. Your answer goes to ${name} when you are back online.`,
+      );
     });
   };
   const remove = async (status: Status) => {

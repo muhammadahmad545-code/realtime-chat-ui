@@ -14,6 +14,7 @@ import { useMinute } from '../lib/useMinute';
 
 const WHAT = {
   mention: 'mentioned you in',
+  bill: 'shared a bill with you in',
   reply: 'answered you in',
   invite: 'invites you to',
   report: 'reported a message in',

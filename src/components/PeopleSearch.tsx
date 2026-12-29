@@ -9,6 +9,7 @@ export default function PeopleSearch({
   label,
   autoFocus,
   suggested = [],
+  alone,
   nobody,
   children,
 }: {
@@ -16,6 +17,8 @@ export default function PeopleSearch({
   autoFocus?: boolean;
   /** Shown until something is typed. */
   suggested?: User[];
+  /** They know nobody here yet, so the suggestions are only themselves. */
+  alone?: boolean;
   /** What can be done when nobody has that name. */
   nobody?: ReactNode;
   children: (user: User) => ReactNode;
@@ -47,10 +50,20 @@ export default function PeopleSearch({
         />
       </form>
       <FormError text={error} className="py-1 text-sm" />
-      {suggesting && <h3 className="mt-5 font-bold">People you know</h3>}
+      {suggesting && alone && (
+        <p className="text-soft mt-3 text-sm">
+          You do not know anybody here yet. Type a name, or bring someone along.{' '}
+          {nobody}
+        </p>
+      )}
+      {suggesting && !alone && (
+        <h3 className="mt-5 font-bold">People you know</h3>
+      )}
       <ul
         className="mt-2 space-y-1"
-        aria-label={suggesting ? 'People you know' : 'People found'}
+        aria-label={
+          !suggesting ? 'People found' : alone ? 'You' : 'People you know'
+        }
       >
         {(suggesting ? suggested : people)?.map((user) => (
           <li

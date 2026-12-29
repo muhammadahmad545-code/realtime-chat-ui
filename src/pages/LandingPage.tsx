@@ -189,14 +189,22 @@ export default function LandingPage() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
         <Brand />
-        <a
-          href={CODE}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="py-2 font-semibold underline underline-offset-4"
-        >
-          See the code on GitHub
-        </a>
+        <div className="flex flex-wrap gap-x-6">
+          <Link
+            to="/your-data"
+            className="py-2 font-semibold underline underline-offset-4"
+          >
+            What happens with your data
+          </Link>
+          <a
+            href={CODE}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-2 font-semibold underline underline-offset-4"
+          >
+            See the code on GitHub
+          </a>
+        </div>
       </footer>
     </div>
   );

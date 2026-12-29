@@ -6,6 +6,7 @@ import {
   timeSpan,
   toLocalInput,
   usualTimes,
+  shortTime,
 } from './dates';
 
 const usual = (name: string, now: Date) =>
@@ -57,4 +58,12 @@ it('a moment becomes the first id of that second', () => {
   );
   // Before there were any computers.
   expect(idAt(new Date('1950-01-01'))).toBe('0'.repeat(24));
+});
+
+it('says the year of a day that is long ago', () => {
+  const old = new Date(Date.now() - 400 * 86_400_000);
+  const recent = new Date(Date.now() - 60 * 86_400_000);
+  const year = (date: Date) => String(date.getFullYear());
+  expect(shortTime(old.toISOString())).toContain(year(old));
+  expect(shortTime(recent.toISOString())).not.toContain(year(recent));
 });

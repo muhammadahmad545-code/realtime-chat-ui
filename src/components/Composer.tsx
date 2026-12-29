@@ -1,3 +1,4 @@
+import { hasJustSent, rememberSent } from '../lib/doublePress';
 import { Clock, Mic, Pencil, Plus, Reply, Trash2, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -98,10 +99,13 @@ export default function Composer({
   const chat = useChat();
   const { send, drafts, me, call, later } = chat;
   const { attempt } = useUi();
-  /** A changed message that is not saved yet is kept too, for when they edit it again. */
-  const draft = editing ? `edit ${editing._id}` : room;
+  /**
+   * A changed message that is not saved yet is kept too, for when they edit it again. Not
+   * when it was changed on another device since: that would bring back the old text.
+   */
+  const draft = editing ? `edit ${editing._id} ${editing.content}` : room;
   const [text, setText] = useState(
-    () => drafts.get(draft) ?? editing?.content ?? '',
+    () => drafts.get(draft) || editing?.content || '',
   );
   const [error, setError] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
@@ -247,6 +251,7 @@ export default function Composer({
 
   /** Sends something of its own kind. The text in the box stays for later. */
   const sendThis = (parts: Partial<NewMessage>) => {
+    rememberSent();
     send({ room, content: '', replyTo: replyTo ?? undefined, ...parts });
     onCancel();
     onSent();
@@ -265,6 +270,7 @@ export default function Composer({
   });
   const recording = recorder.starting || recorder.seconds !== null;
   const record = async () => {
+    if (hasJustSent()) return;
     setError('');
     try {
       await recorder.start();
@@ -283,11 +289,13 @@ export default function Composer({
     if (editing) {
       setSaving(true);
       if (await onEdit(editing, text.trim())) {
+        rememberSent();
         drafts.delete(draft);
         onEdited(editing);
       } else setSaving(false);
       return;
     }
+    rememberSent();
     // Each file is a message of its own; the text goes with the first.
     const [first, ...others] = [
       ...pictures.map((picture) => ({ picture })),

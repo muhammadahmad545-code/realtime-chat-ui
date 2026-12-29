@@ -15,6 +15,7 @@ import {
   person,
   roomLink,
   say,
+  signOut,
 } from './helpers';
 import { LETTERS, SIZES, SPACES } from '../src/lib/theme';
 
@@ -156,7 +157,7 @@ test('a photo of your own is behind the chats, until you sign out', async ({
   await page.getByRole('button', { name: 'Show my photo again' }).click();
   await expect(root(page)).toHaveAttribute('data-backdrop', 'photo');
   await page.goto('/settings');
-  await page.getByRole('button', { name: /^Sign out/ }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/login|\/$/);
   expect(
     await page.evaluate(() => localStorage.getItem('realtime-chat.photo')),
@@ -314,6 +315,8 @@ test('your own emoji for quick reactions', async ({ page }) => {
 test('messages, mentions, one chat and sending each have their own sound', async ({
   browser,
 }) => {
+  // It has to listen for a while after each step.
+  test.slow();
   const ann = await account('ann');
   const bob = await person(browser, 'bob', '/');
   const [room, other] = await Promise.all([

@@ -13,6 +13,7 @@ import {
   signUp,
   signUpInstead,
   unique,
+  signOut,
 } from './helpers';
 
 const NEW_PASSWORD = 'battery staple nine';
@@ -39,7 +40,7 @@ test('from the start page to an account, out and in again', async ({
   await expect(page).toHaveURL('/');
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: /^Sign out/ }).click();
+  await signOut(page);
   await expect(page).toHaveURL('/login');
 
   await page.getByLabel('Username').fill(name);
@@ -106,7 +107,7 @@ test('the recovery code sets a new password once', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: /^Sign out/ }).click();
+  await signOut(page);
   await recover(ann.code);
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL('/recover');
@@ -135,7 +136,7 @@ test('signing out in one tab signs out the other', async ({
   const second = await context.newPage();
   await second.goto('/');
   await expect(second.getByRole('heading', { name: 'Chats' })).toBeVisible();
-  await page.getByRole('button', { name: /^Sign out/ }).click();
+  await signOut(page);
   await expect(second.getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 

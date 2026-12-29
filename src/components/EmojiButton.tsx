@@ -27,6 +27,7 @@ export default function EmojiButton({
 }) {
   const [tab, setTab] = useState<'emoji' | 'stickers'>('emoji');
   const panel = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const steady = useSteady({ onOpen });
   useEffect(() => {
     if (!open) return;
@@ -39,7 +40,13 @@ export default function EmojiButton({
           : !panel.current?.contains(event.target as Node);
       if (!outside) return;
       // Escape closes one thing at a time.
-      if (event instanceof KeyboardEvent) event.preventDefault();
+      if (event instanceof KeyboardEvent) {
+        event.preventDefault();
+        // What had the focus in here is about to go.
+        if (panel.current?.contains(document.activeElement)) {
+          button.current?.focus();
+        }
+      }
       steady.onOpen(false);
     };
     document.addEventListener('pointerdown', close);
@@ -57,6 +64,7 @@ export default function EmojiButton({
   return (
     <div ref={panel}>
       <button
+        ref={button}
         type="button"
         className="icon-button"
         aria-label={withStickers ? 'Emoji and stickers' : 'Add an emoji'}

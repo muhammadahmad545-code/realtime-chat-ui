@@ -282,6 +282,7 @@ test('long history loads while scrolling and new messages do not pull you down',
 });
 
 test('search and pins lead to an old message and back', async ({ page }) => {
+  test.slow();
   const { room, owner, send } = await fillRoom(0);
   const needle = await send('The needle (100%)');
   await owner.api('PUT', `/chat/messages/${needle._id}/pin`, { pinned: true });

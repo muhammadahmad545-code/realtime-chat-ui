@@ -54,7 +54,7 @@ export default function ComingUp({ alone }: { alone?: boolean }) {
                 {plainText(message.content)}
               </p>
               <EventTime {...event} />
-              <p className="text-soft mt-2 text-sm">
+              <p className="text-soft mt-2 text-sm wrap-anywhere">
                 <MessageLink message={message} room={room} className="text-ink">
                   {titleOf(room)}
                 </MessageLink>

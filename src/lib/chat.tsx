@@ -549,7 +549,7 @@ export function ChatProvider({
           url,
           go,
         );
-      notifySoon(room, show, type === 'mention' || type === 'reply');
+      notifySoon(room, show, ['mention', 'bill', 'reply'].includes(type));
     });
     // The board changes by itself; this is for someone who looks at something else.
     socket.on(

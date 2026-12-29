@@ -307,7 +307,8 @@ export interface LaterMessage {
 
 export interface Notice {
   _id: string;
-  type: 'mention' | 'reply' | 'invite' | 'report' | 'reminder' | 'event';
+  type:
+    'mention' | 'bill' | 'reply' | 'invite' | 'report' | 'reminder' | 'event';
   room: string;
   /** What the group is called. */
   title: string;

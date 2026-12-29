@@ -98,7 +98,7 @@ export default function DiscoverPage() {
         <ul
           aria-label="Public groups"
           aria-busy={!current}
-          className={`grid gap-3 transition-opacity sm:grid-cols-2 ${current ? '' : 'opacity-60'}`}
+          className={`grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 ${current ? '' : 'opacity-60'}`}
         >
           {data?.map((room) => (
             <RoomRow

@@ -107,8 +107,8 @@ export default function BillDialog({
           maxLength={120}
           autoFocus
         />
-        <div className="flex gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-32 flex-1">
             <TextField
               label="Total amount"
               className="tabular-nums"

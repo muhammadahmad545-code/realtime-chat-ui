@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { imageUrl } from '../lib/api';
-import { clockTime, dayName } from '../lib/dates';
+import { clockTime, dayName, toLocalInput } from '../lib/dates';
 import { savePicture } from '../lib/files';
 import type { Message } from '../lib/types';
 import { useUi } from '../lib/ui';
@@ -56,7 +56,7 @@ export default function PictureViewer({
 
   const save = async () => {
     setSaving(true);
-    const day = message.createdAt.slice(0, 10);
+    const day = toLocalInput(new Date(message.createdAt)).slice(0, 10);
     await attempt(() =>
       savePicture(imageUrl(message.image!.id), `picture-${day}`),
     );

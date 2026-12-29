@@ -106,8 +106,9 @@ function Part({
   text: string;
 }) {
   return (
-    <span className="cramped:flex-col cramped:items-stretch cramped:gap-0 flex min-w-0 flex-1 items-center gap-2.5">
-      <span className="min-w-0 flex-1">
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
+      {/* A long amount goes under the name, so that the name can be read. */}
+      <span className="min-w-0 flex-1 basis-20">
         <span dir="auto" className="block truncate">
           {name}
         </span>

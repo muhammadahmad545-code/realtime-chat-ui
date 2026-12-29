@@ -17,6 +17,7 @@ export default function NewMessageDialog({ onClose }: { onClose: () => void }) {
         <PeopleSearch
           label="Who do you want to write to?"
           autoFocus
+          alone={known?.length === 0}
           suggested={
             known ? [...known, { ...me, name: `${me.name} (you)` }] : []
           }
