@@ -59,3 +59,28 @@ jobs:
         with:
           name: playwright-report
           path: ui/playwright-report
+
+  publish:
+    name: Put the website online
+    needs: [check, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Two pushes close together: the older one must never finish last.
+    concurrency:
+      group: publish
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_API_URL: https://realtime-chat-api-production-36f19fa4.up.railway.app
+      - run: npx --yes wrangler@4.177.0 pages deploy dist --project-name=ahmad-realtime-chat --branch=main
+        env:
+          CLOUDFLARE_ACCOUNT_ID: a58ba57b472034b1f847ea879569f24f
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
