@@ -80,7 +80,7 @@ jobs:
       - run: npm run build
         env:
           VITE_API_URL: https://realtime-chat-api-production-36f19fa4.up.railway.app
-      - run: npx --yes wrangler@4.177.0 pages deploy dist --project-name=ahmad-realtime-chat --branch=main
+      - run: npx --yes wrangler@4.177.0 pages deploy dist --project-name=the-realtime-chat --branch=main
         env:
           CLOUDFLARE_ACCOUNT_ID: a58ba57b472034b1f847ea879569f24f
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
