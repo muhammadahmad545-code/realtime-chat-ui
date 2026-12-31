@@ -4,6 +4,8 @@
 
 A real-time chat for the browser and the phone. This is the website, built with React, TypeScript, Socket.IO and Tailwind CSS. The server is [realtime-chat-api](https://github.com/muhammadahmad545-code/realtime-chat-api) (NestJS and MongoDB).
 
+**Try it: [the-realtime-chat.pages.dev](https://the-realtime-chat.pages.dev)**. No email address needed.
+
 ![A group with an event, a checklist and the group info](docs/screenshots/chat.png)
 
 ![The home page: what is new and what is planned next](docs/screenshots/home.png)
@@ -128,6 +130,8 @@ Put the `dist` folder on any host for static websites. The address of the server
 - `public/sw.js` must not be kept by browsers for long; `_headers` says so.
 - A free server may be asleep when somebody comes. The site wakes it at once and says that it is starting.
 - Use `https` for both. Browsers only allow recording and notifications there.
+
+The live website is on Cloudflare Pages. After every push to `main`, GitHub Actions builds it and sends it there, but only when all tests pass. In a copy of this repo, change the two addresses, the account and the project name at the end of [ci.yml](.github/workflows/ci.yml), and add the secret `CLOUDFLARE_API_TOKEN`, a token that may edit Cloudflare Pages.
 
 ## How it works
 
