@@ -411,11 +411,12 @@ test('quiet hours are quiet, on every device', async ({ browser }) => {
   await expect(page.getByLabel('To', { exact: true })).toHaveValue('07:00');
   await expect(quiet(second)).toBeChecked();
 
-  // All day but two hours, so it does not matter when this test runs.
+  // Most of the day, so it does not matter when this test runs. At half past, because
+  // the start must never be the same as the end, which is 07:00 at first.
   const around = (hours: number) =>
     page.evaluate((hours) => {
       const at = new Date(Date.now() + hours * 3_600_000);
-      return `${String(at.getHours()).padStart(2, '0')}:00`;
+      return `${String(at.getHours()).padStart(2, '0')}:30`;
     }, hours);
   const [from, to] = [await around(-1), await around(-3)];
   await page.getByLabel('From').fill(from);
